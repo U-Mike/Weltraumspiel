@@ -65,7 +65,18 @@ Idee für später: Falls der Grafikchip Multiview kann, beide Augen in einem Dur
   Beenden ohne Absturz.
 - **Nicht geprüft:** alles am echten Gerät, die ARM-Fassungen im Lauf, die Brille, der räumliche Eindruck, die Bildrate.
 
+## VITURE SDK für Kopfbewegung (Recherche für Phase 6)
+
+Quelle: Suchergebnisse zu viture.com/developer. Die Seiten selbst waren gesperrt, vor Phase 6 im Original nachlesen.
+
+- Android wird unterstützt, laut Herstellerseite für armeabi-v7a und arm64-v8a. Viture Pro 2 steht dort mit 3DOF.
+- Android verlangt: Brille über `UsbManager` suchen, Berechtigung vom Nutzer holen, geöffnete Verbindung ans SDK übergeben.
+  Voraussetzung ist also, dass die Diagnose die Brille unter „USB-Geräte“ zeigt.
+- Lizenz: Download nur nach Anfrage beim Hersteller und Zustimmung zu einer Vereinbarung. Laut einem fremden Projekt darf das
+  SDK nicht weitergegeben werden. Dieses Repository ist öffentlich, das SDK dürfte dann nicht hinein.
+  Vereinbarung vor Phase 6 lesen, auch ob eine öffentliche APK das SDK enthalten darf.
+
 ## Zugänge der Bauumgebung
 
-Die Viture-Seiten, die NASA-Seiten und `dl.google.com` waren in der ersten Sitzung gesperrt.
-Deshalb sind Android-Unterstützung, CPU-Typen und Lizenz des VITURE SDK noch nicht im Original geprüft.
+In der Umgebung „Default“ freigegeben: `dl.google.com`, `science.nasa.gov`, `viture.com`, `static.viture.dev`.
+`viture.com` leitet auf `www.viture.com` um, diese Adresse fehlt noch und wird erst für Phase 6 gebraucht.
