@@ -35,10 +35,11 @@ func aktion(n: String) -> void:
 
 func text(inhalt: String, ort: Vector2, groesse := 44, farbe := TEXT, breite := BREITE) -> Label:
 	var l := Label.new()
+	# Erst Umbruch, dann Text: Sonst waechst das Feld auf die volle Textlaenge.
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text = inhalt
 	l.position = ort
 	l.size.x = breite
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", groesse)
 	l.add_theme_color_override("font_color", farbe)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))

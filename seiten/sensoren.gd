@@ -88,6 +88,9 @@ func _auswerten(dauer: float) -> void:
 	if w[9] > 0.0 or w[11] > 0.0:
 		_urteil.text = "Sensoren liefern Daten.\nFolgt der Punkt der Neigung?"
 		_urteil.add_theme_color_override("font_color", GUT)
+	elif w[10] > 0.0:
+		_urteil.text = "Nur die Drehrate kommt an.\nÄndert sie sich beim Drehen?"
+		_urteil.add_theme_color_override("font_color", GUT)
 	elif _zeiger_anzahl > 0:
 		_urteil.text = "Nur die Air-Mouse kommt an, keine Sensorwerte."
 		_urteil.add_theme_color_override("font_color", WARNUNG)

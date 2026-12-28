@@ -58,7 +58,10 @@ func eingabegeraete() -> Dictionary:
 
 
 func sensoren() -> Dictionary:
-	return _lesen("sensoren", {"sensoren": []})
+	var viele := []
+	for i in 12:
+		viele.append({"name": "Beispielsensor mit langem Namen %d" % i})
+	return _lesen("sensoren", {"sensoren": viele})
 
 
 func sensoren_starten() -> void:

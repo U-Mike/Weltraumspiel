@@ -107,11 +107,9 @@ func _ready() -> void:
 func anwenden() -> void:
 	if _material == null:
 		return
-	_material.set_shader_parameter("stereo", Einstellungen.stereo)
-	_material.set_shader_parameter("tauschen", Einstellungen.augen_tauschen)
-	_material.set_shader_parameter("szene", szene_an)
 	# Oberflaeche leicht hinter der Bildebene: entspannter als davor.
-	_material.set_shader_parameter("ui_tiefe", Einstellungen.parallaxe() * 0.25)
+	_material.set_shader_parameter("modus", Vector4(
+		float(Einstellungen.stereo), float(szene_an), float(Einstellungen.augen_tauschen), Einstellungen.parallaxe() * 0.25))
 	var zwei := zwei_augen()
 	_augen[0].render_target_update_mode = SubViewport.UPDATE_ALWAYS if szene_an else SubViewport.UPDATE_DISABLED
 	_augen[1].render_target_update_mode = SubViewport.UPDATE_ALWAYS if szene_an and zwei else SubViewport.UPDATE_DISABLED

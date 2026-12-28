@@ -43,6 +43,15 @@ func oeffnen(neu: Seite) -> void:
 	stereo.ui_wurzel.add_child(seite)
 	seite.start()
 	stereo.ui_neu()
+	_seite_melden(neu)
+
+
+## Meldung im Android-Protokoll, sobald die Seite wirklich zu sehen ist (fuer den Emulatortest).
+func _seite_melden(s: Seite) -> void:
+	for i in 8:
+		await RenderingServer.frame_post_draw
+	if is_instance_valid(s) and s == seite:
+		print("SEITE-SICHTBAR %s" % s.get_script().resource_path.get_file().get_basename())
 
 
 func protokollieren(t: String) -> void:

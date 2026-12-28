@@ -65,25 +65,25 @@ taste() { for t in "$@"; do adb shell input keyevent "$t"; sleep 0.4; done; }
 
 warte_auf APP-BEREIT 1 90
 foto 1_menue 2; laeuft Start
-taste 20 23; foto 2_info; laeuft Geraete-Infos
-taste 22; foto 3_info2; taste 4
-taste 20 23 19 20 24 82; foto 4_tasten; laeuft Tasten-Test
-adb shell input keyevent --longpress 4; sleep 1
-# Der Test verlaesst die Seite nur bei echtem Halten. Darum hier neu starten.
+seite() { warte_auf "SEITE-SICHTBAR $1" "${2:-1}" 60; } # $1 = Seite, $2 = zum wievielten Mal
+taste 20 23; seite info; foto 2_info 1; laeuft Geraete-Infos
+taste 22; foto 3_info2 2; taste 4
+taste 20 23; seite tasten; taste 19 20 21 22 23 82; foto 4_tasten 1; laeuft Tasten-Test
+# Diese Seite verlaesst man nur durch langes Halten, das "input" nicht kann. Darum Neustart.
 adb shell am force-stop "$paket"
 adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null
-warte_auf APP-BEREIT 2 60; sleep 1
-taste 20 20 20 23; foto 5_sensoren 3; laeuft Sensoren; taste 4
-taste 20 23; foto 6_brille; laeuft Brille; taste 4
-taste 20 23 23; foto 7_testbild_3d 4; laeuft 3D-Testbild; taste 4
-taste 20 23; foto 8_testflug_3d 5; laeuft 3D-Testflug; taste 4
-taste 20 23; warte_auf LEISTUNGSTEST-FERTIG 1 150; foto 9_leistung 1; laeuft Leistungstest; taste 4
-taste 20 23; foto 10_ergebnis; taste 22; foto 11_ergebnis2; laeuft Ergebnis; taste 4
+warte_auf APP-BEREIT 2 60
+taste 20 20 20 23; seite sensoren; foto 5_sensoren 2; laeuft Sensoren; taste 4
+taste 20 23; seite brille; foto 6_brille 1; laeuft Brille; taste 4
+taste 20 23; seite testbild; foto 7_testbild_2d 1; taste 23; foto 8_testbild_3d 3; laeuft 3D-Testbild; taste 4
+taste 20 23; seite testflug; foto 9_testflug_3d 2; laeuft 3D-Testflug; taste 4
+taste 20 23; warte_auf LEISTUNGSTEST-FERTIG 1 150; foto 10_leistung 2; laeuft Leistungstest; taste 4
+taste 20 23; seite ergebnis; foto 11_ergebnis 1; taste 22; foto 12_ergebnis2 1; laeuft Ergebnis; taste 4
 taste 4 4; sleep 3
 if adb shell pidof "$paket" > /dev/null; then echo "Hinweis: Prozess nach Beenden noch vorhanden"; else echo "App sauber beendet"; fi
 
 adb logcat -d > "$ziel/logcat.txt"
 echo "--- Meldungen der App:"
 grep -E " godot|Godot" "$ziel/logcat.txt" | grep -E " [EW] " | sort -u -k6 | head -40 || true
-if grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal" "$ziel/logcat.txt"; then echo "FEHLER im Protokoll"; exit 1; fi
+if grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal|linking failed|compilation failed|unable to bind shader" "$ziel/logcat.txt"; then echo "FEHLER im Protokoll"; exit 1; fi
 echo "EMULATORTEST BESTANDEN"
