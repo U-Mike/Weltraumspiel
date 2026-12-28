@@ -24,8 +24,9 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 - App-Bild immer 1920x1080, auch im 3D-Betrieb der Brille. Auf 3D muss also im Menü umgeschaltet werden.
 - Viture Pro 2 wird per USB gesehen (Hersteller 0x35CA, Produkt 0x1301), USB-Host vorhanden.
 - Tasten: Steuerkreuz 19 bis 22, OK 23, Zurück 4. Es kam höchstens **eine Taste gleichzeitig** an, kein schräges Lenken.
-- Sensoren: `lsm6dsr` Beschleunigung und Drehrate, nur als „uncalibrated“ (Typ 35 und 16). Version 0.1.15 fragte die nicht ab,
-  seit Phase 2 schon. Ob Daten kommen, muss der nächste Bericht zeigen. Air-Mouse kommt als Zeiger `uinput-gsensor`.
+- Sensoren: `lsm6dsr` Beschleunigung und Drehrate, nur als „uncalibrated“ (Typ 35 und 16). **Beide liefern Daten** (Bericht 0.1.18),
+  Neigen ist für Phase 6 also möglich. Hoch/runter und Kippen kommt aus der Schwerkraft, links/rechts aus der Drehrate
+  (`skripte/neigung.gd`). Die Richtung nach links/rechts hat der Nutzer noch nicht bestätigt. Air-Mouse: Zeiger `uinput-gsensor`.
 - Bildrate der alten Testszene in 3D: 2x960x540 51, 2x1280x720 42, 2x1920x1080 30 Bilder/s. Kantenglättung 2x kostete nichts.
   Rund 15 ms je Bild fielen unabhängig von der Auflösung an (viele Dreiecke, zwei Vollbild-Durchgänge).
 
@@ -51,10 +52,20 @@ Erfahrungen mit Godot 4.8 Compatibility:
 - `depth_draw_never` schiebt ein Material in den Durchsichtig-Durchgang. Der Himmel muss Tiefe schreiben, sonst verdeckt er Lichter.
 - `VIEWPORT_SIZE` im Vertex-Shader nicht benutzen, die Sterne verschwanden damit.
 
-Ideen für mehr Leistung: Multiview (beide Augen in einem Durchgang, über `XRInterfaceExtension`), Endbild direkt auf den
-Schirm zeichnen (`Stereo.direkt`, wird im Leistungstest gemessen).
+Leistung am Gerät (Bericht 0.1.18, Flug in 3D nur 27 Bilder/s, selbst bei 2x640x360). Daraus gelernt:
+- Der Umweg des Endbilds über Godots Zwischenbild kostet rund 10 ms. Darum jetzt „Schnelle Bildausgabe“ (`Stereo.direkt`).
+  Dabei steht das Bild sonst kopf, das gleicht `shader/ausgabe.gdshader` aus.
+- Rechnen je Bildpunkt ist teuer. Licht daher je Eckpunkt, bei der Erde fest in der Karte (`werkzeuge/erde_backen.py`).
+- Große Asteroiden sind einzelne Knoten, damit Godot alles außerhalb des Blicks weglässt. Leere Mengen werden ausgeblendet.
+- Das Endbild besteht aus Streifen, die Oberfläche wird nur dort gemischt, wo sie etwas zeigt (`Stereo.ui_streifen`).
+- Ein Wechsel der Auflösung ist als kurzer Hänger zu sehen. Darum misst der Flug vorab hinter schwarzem Bild und merkt sich
+  die passende Stufe. Hänger über 45 ms stehen mit Zeitpunkt im Bericht.
+- Am PC (Software-Grafik) sank die Zeit je Bild von 316 auf 114 ms, die Dreiecke je Auge von 87.500 auf 28.800.
+  **Was das am Gerät bringt, ist noch nicht gemessen.** Der Leistungstest lässt jetzt auch einzelne Teile weg.
 
-Grafik neu erzeugen: NASA-Karten laden (Adressen in CREDITS.md), `himmel_erzeugen.py QUELLE ROH`, `netze_erzeugen.py ROH`,
+Weitere Idee: Multiview (beide Augen in einem Durchgang, über `XRInterfaceExtension`).
+
+Grafik neu erzeugen: NASA-Karten laden (Adressen in CREDITS.md), `himmel_erzeugen.py QUELLE ROH`, `erde_backen.py ROH grafik/erde_orbit.jpg`, `netze_erzeugen.py ROH`,
 dann `godot --headless -s res://werkzeuge/netze_bauen.gd -- ROH`. Klänge: `toene_erzeugen.py toene`.
 
 ## Prüfen und bauen

@@ -3,19 +3,21 @@ extends Seite
 
 const FELD := Vector2(1480, 640)
 const FELD_RADIUS := 230.0
+## So weit muss man zeigen, um den Rand des Felds zu erreichen.
+const FELD_WINKEL := deg_to_rad(25.0)
 
 var _werte: Array[Label] = []
 var _urteil: Label
 var _zeiger_wert: Label
 var _punkt: ColorRect
-var _null := Vector3.ZERO
+var _neigung := Neigung.new()
 var _zeit := 0.0
 var _letzte := PackedFloat32Array()
 var _zeiger_anzahl := 0
 
 
 func start() -> void:
-	kopf("Sensoren und Neigen", "Gerät langsam neigen und drehen.     OK: Mitte setzen     Zurück: Menü")
+	kopf("Sensoren und Neigen", "Nach oben, unten, links, rechts zeigen und kippen.     OK: Mitte setzen     Zurück: Menü")
 	var liste: Array = Geraet.sensoren().get("sensoren", [])
 	var namen := PackedStringArray()
 	for s: Dictionary in liste:
@@ -35,7 +37,8 @@ func start() -> void:
 		r.position = FELD - r.size / 2.0 + Vector2(0, 80)
 		add_child(r)
 	_punkt = ColorRect.new()
-	_punkt.size = Vector2(44, 44)
+	_punkt.size = Vector2(110, 26)
+	_punkt.pivot_offset = _punkt.size / 2.0
 	_punkt.color = AKZENT
 	add_child(_punkt)
 	_letzte = Geraet.sensorwerte()
@@ -51,22 +54,18 @@ func ende() -> void:
 
 func aktion(n: String) -> void:
 	if n == "ok":
-		_null = _lage(Geraet.sensorwerte())
+		_neigung.mitte_setzen()
 	else:
 		super(n)
-
-
-## Lage im Raum: Schwerkraft, ersatzweise die Beschleunigung.
-func _lage(w: PackedFloat32Array) -> Vector3:
-	var s := Vector3(w[6], w[7], w[8])
-	return s if s.length() > 1.0 else Vector3(w[0], w[1], w[2])
 
 
 func _process(delta: float) -> void:
 	var w := Geraet.sensorwerte()
 	_grenzen(w)
-	var ab := _lage(w) - _null
-	var ziel := Vector2(clampf(-ab.x / 5.0, -1, 1), clampf(ab.y / 5.0, -1, 1)) * FELD_RADIUS
+	_neigung.schritt(w, delta)
+	var z := _neigung.zeigen / FELD_WINKEL
+	var ziel := Vector2(clampf(z.x, -1, 1), clampf(-z.y, -1, 1)) * FELD_RADIUS
+	_punkt.rotation = _neigung.kippen
 	_punkt.position = FELD + Vector2(0, 80) + ziel - _punkt.size / 2.0
 	haupt.stereo.ui_neu()
 	_zeit += delta
@@ -100,7 +99,7 @@ func _auswerten(dauer: float) -> void:
 	haupt.ergebnisse["beschleunigung"] = w[9] > 0.0
 	haupt.ergebnisse["drehrate"] = w[10] > 0.0
 	if w[9] > 0.0 or w[11] > 0.0:
-		_urteil.text = "Sensoren liefern Daten.\nFolgt der Punkt der Neigung?"
+		_urteil.text = "Sensoren liefern Daten.\nFolgt der Balken deiner Bewegung?"
 		_urteil.add_theme_color_override("font_color", GUT)
 	elif w[10] > 0.0:
 		_urteil.text = "Nur die Drehrate kommt an.\nÄndert sie sich beim Drehen?"

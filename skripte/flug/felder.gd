@@ -3,7 +3,7 @@ extends Node3D
 ## Endloses Asteroidenfeld, lose Bruchstuecke und Kristalle.
 ##
 ## Die Brocken stehen fest in einem Wuerfel, der sich um das Schiff herum wiederholt.
-## Die Lage rechnen Shader (fels.gdshader) und lage() auf gleiche Weise aus.
+## Jeder ist ein eigener Knoten: Von 60 sind meist nur etwa acht im Blick, den Rest laesst Godot weg.
 
 signal zerstoert(ort: Vector3, radius: float, art: String)
 
@@ -23,11 +23,12 @@ var stuecke: Array[Array] = []
 ## Kristalle: [Ort, Tempo, da]
 var kristalle: Array[Array] = []
 
-var _mengen: Array[MultiMesh] = []
+var _brocken: Array[MeshInstance3D] = []
 var _mat: Array[ShaderMaterial] = []
 var _menge_von := PackedInt32Array()
-var _platz := PackedInt32Array()
 var _seite := PackedVector3Array()
+## Kleine Brocken, Bruchstuecke, Meteore, Kristalle
+var _knoten: Array[MultiMeshInstance3D] = []
 var _stueck_menge: MultiMesh
 var _meteor_menge: MultiMesh
 var _kristall_menge: MultiMesh
@@ -36,24 +37,28 @@ var _zufall := RandomNumberGenerator.new()
 
 func _init(keim := 1) -> void:
 	_zufall.seed = keim
-	for s: Array in SORTEN:
-		var mm := _menge(load("res://netze/%s.res" % s[0]), s[1], "fels", FELD)
+	var stein := Himmel.material("brocken", {"oberflaeche": load("res://grafik/oberflaeche.png"), "feld": FELD})
+	_mat.append(stein)
+	for sorte in SORTEN.size():
+		var s: Array = SORTEN[sorte]
 		for i: int in s[1]:
-			_menge_von.append(_mengen.size())
-			_platz.append(i)
+			var k := MeshInstance3D.new()
+			k.mesh = load("res://netze/%s.res" % s[0])
+			k.material_override = stein
+			k.custom_aabb = AABB(Vector3.ONE * -1.35, Vector3.ONE * 2.7)
+			k.basis = Basis(Vector3(_zufall.randfn(), _zufall.randfn(), _zufall.randfn()).normalized(), _zufall.randf() * TAU)
+			add_child(k)
+			_brocken.append(k)
+			_menge_von.append(sorte)
 			orte.append(Vector3(_zufall.randf(), _zufall.randf(), _zufall.randf()) * FELD)
 			radien.append(1.0)
 			leben.append(0.0)
-			_seite.append(Vector3.ZERO)
-			mm.set_instance_custom_data(i, Color(_zufall.randf(), _zufall.randf(), _zufall.randf(), _zufall.randf()))
-		_mengen.append(mm)
-	for i in orte.size():
-		_erneuern(i)
+			_seite.append(Vector3.ONE * 1e6) # Damit der erste Schritt jeden Brocken aufstellt.
 	# Kleine Brocken nur fuers Auge, ohne Treffer.
-	var klein := _menge(load("res://netze/fels_klein.res"), 90, "fels", 170.0)
-	for i in 90:
+	var klein := _menge(load("res://netze/fels_klein.res"), 60, "fels", 150.0)
+	for i in 60:
 		klein.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _zufall.randf_range(0.12, 0.45)),
-			Vector3(_zufall.randf(), _zufall.randf(), _zufall.randf()) * 170.0))
+			Vector3(_zufall.randf(), _zufall.randf(), _zufall.randf()) * 150.0))
 		klein.set_instance_custom_data(i, Color(_zufall.randf(), _zufall.randf(), _zufall.randf(), _zufall.randf()))
 	_stueck_menge = _menge(load("res://netze/fels_mittel.res"), STUECKE, "fels", 0.0)
 	_meteor_menge = _menge(load("res://netze/fels_klein.res"), STUECKE, "fels", 0.0)
@@ -90,6 +95,7 @@ func _menge(netz: Mesh, anzahl: int, shader: String, feld: float) -> MultiMesh:
 	k.material_override = m
 	k.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(k)
+	_knoten.append(k)
 	return mm
 
 
@@ -98,15 +104,13 @@ static func _lage_klein(ort: Vector3, r: float) -> Transform3D:
 
 
 ## Neuer Brocken am selben Platz, sobald der alte weit hinter uns liegt.
-func _erneuern(i: int) -> void:
+func _erneuern(i: int, ort: Vector3) -> void:
 	var s: Array = SORTEN[_menge_von[i]]
 	radien[i] = lerpf(s[2], s[3], pow(_zufall.randf(), 1.8))
 	leben[i] = ceilf(radien[i] * 0.95)
-	_zeigen(i, radien[i])
-
-
-func _zeigen(i: int, r: float) -> void:
-	_mengen[_menge_von[i]].set_instance_transform(_platz[i], _lage_klein(orte[i], r))
+	var k := _brocken[i]
+	k.transform = Transform3D(k.basis.orthonormalized().scaled(Vector3.ONE * radien[i]), ort)
+	k.visible = ort.distance_to(frei_ort) > frei_radius
 
 
 ## Lage des Brockens relativ zum Schiff.
@@ -131,7 +135,7 @@ func schritt(delta: float, zeit: float, schiff: Vector3, vorn: Vector3, ziel: Ar
 	for i in orte.size():
 		var r := lage(i, schiff)
 		if (r - _seite[i]).length_squared() > FELD * FELD * 0.5:
-			_erneuern(i)
+			_erneuern(i, schiff + r)
 		_seite[i] = r
 		if leben[i] <= 0.0:
 			continue
@@ -147,10 +151,12 @@ func schritt(delta: float, zeit: float, schiff: Vector3, vorn: Vector3, ziel: Ar
 		if w < best and d < 135.0:
 			best = w
 			ziel.assign(["fels", i, schiff + r, radien[i]])
+	var da := [false, false]
 	for i in STUECKE:
 		var s: Array = stuecke[i]
 		if s[3] <= 0.0:
 			continue
+		da[1 if s[5] else 0] = true
 		s[0] += s[1] * delta
 		var r: Vector3 = s[0] - schiff
 		var d := r.length()
@@ -167,7 +173,15 @@ func schritt(delta: float, zeit: float, schiff: Vector3, vorn: Vector3, ziel: Ar
 		if w < best and d < 150.0:
 			best = w
 			ziel.assign(["stueck", i, s[0], s[2]])
+	# Leere Mengen ganz weglassen, sonst rechnet der Grafikchip unsichtbare Ecken.
+	_knoten[1].visible = da[0]
+	_knoten[2].visible = da[1]
 	return stoss
+
+
+func alles_zeigen() -> void:
+	for k in _knoten:
+		k.visible = true
 
 
 func _stueck_zeigen(i: int, weg: bool) -> void:
@@ -184,7 +198,7 @@ func treffen(art: String, i: int, schaden: float, zeit: float, schiff: Vector3, 
 		if leben[i] <= 0.0:
 			var ort := schiff + lage(i, schiff)
 			var r := radien[i]
-			_zeigen(i, 0.0)
+			_brocken[i].visible = false
 			if schaden < 100.0 and r > 3.2:
 				_zerbrechen(ort, r, zeit)
 			if belohnen and (r > 6.0 or _zufall.randf() < 0.30):
@@ -242,6 +256,7 @@ func kristalle_schritt(delta: float, schiff: Vector3, tempo: float) -> int:
 		if d < 3.5 or d > 240.0:
 			k[2] = false
 		_kristall_menge.set_instance_transform(i, _lage_klein(k[0], 1.0 if k[2] else 0.0))
+	_knoten[3].visible = kristalle.any(func(k: Array) -> bool: return k[2])
 	return n
 
 

@@ -1,4 +1,5 @@
-# Erzeugt aus NASA-Karten: grafik/erde_tag, erde_daten (R=Wolken G=Nachtlichter B=Meer), mond, milchstrasse und daten/sterne.bin
+# Erzeugt aus NASA-Karten: erde_tag, erde_daten (R=Wolken G=Nachtlichter B=Meer) als Vorstufe fuer erde_backen.py,
+# dazu mond, milchstrasse und sterne.bin
 import sys, numpy as np, OpenEXR
 from PIL import Image
 from scipy import ndimage as nd

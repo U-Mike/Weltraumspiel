@@ -3,16 +3,16 @@ extends Seite
 
 const EINSCHWINGEN := 1.5
 const MESSEN := 5.0
-## Name, Augen, Schaerfestufe, direkte Ausgabe (spart einen Kopiervorgang, nur Android)
+## Name, Augen, Schaerfestufe, direkte Ausgabe (spart einen Kopiervorgang, nur Android), weggelassener Teil
 const STUFEN := [
-	["2D  1280 x 720", 1, 4, false],
-	["3D  2 mal 640 x 360", 2, 0, false],
-	["3D  2 mal 800 x 450", 2, 1, false],
-	["3D  2 mal 960 x 540", 2, 2, false],
-	["3D  2 mal 1120 x 630", 2, 3, false],
-	["3D  2 mal 1280 x 720", 2, 4, false],
-	["3D  2 mal 960 x 540 direkt", 2, 2, true],
-	["3D  2 mal 1280 x 720 direkt", 2, 4, true],
+	["2D  1280 x 720", 1, 4, true, ""],
+	["3D  2 mal 640 x 360", 2, 0, true, ""],
+	["3D  2 mal 960 x 540", 2, 2, true, ""],
+	["3D  2 mal 1280 x 720", 2, 4, true, ""],
+	["  ohne schnelle Ausgabe", 2, 4, false, ""],
+	["  ohne Himmel und Erde", 2, 4, true, "himmel"],
+	["  ohne Asteroiden", 2, 4, true, "felder"],
+	["  ohne Schiff", 2, 4, true, "schiff"],
 ]
 
 var _welt: Flugwelt
@@ -36,6 +36,7 @@ func start() -> void:
 	haupt.stereo.add_sibling(_welt)
 	_welt.vorspann_ueberspringen()
 	haupt.stereo.szene_an = true
+	haupt.stereo.ui_streifen = [Vector2(0.04, 0.17)]
 	haupt.stereo.messen(true)
 	_weiter()
 
@@ -45,7 +46,7 @@ func ende() -> void:
 		_welt.queue_free()
 		_welt = null
 	haupt.stereo.messen(false)
-	haupt.stereo.direkt = false
+	haupt.stereo.direkt = Einstellungen.schnelle_ausgabe
 	haupt.stereo.ui_klein = false
 	haupt.stereo.msaa = Viewport.MSAA_DISABLED
 	Klang.triebwerk(0.0)
@@ -62,7 +63,8 @@ func _weiter() -> void:
 	haupt.stereo.stufe = s[2]
 	haupt.stereo.augen_erzwingen = s[1]
 	haupt.stereo.direkt = s[3]
-	_oben.text = "Leistungstest %d von %d:   %s\nBitte nichts drücken …" % [_nr + 1, STUFEN.size(), s[0]]
+	_welt.weglassen(s[4])
+	_oben.text = "Leistungstest %d von %d:   %s\nBitte nichts drücken …" % [_nr + 1, STUFEN.size(), s[0].strip_edges()]
 	haupt.stereo.ui_neu()
 	print("LEISTUNG-STUFE %d" % _nr)
 
@@ -95,6 +97,7 @@ func _fertig() -> void:
 	haupt.ergebnisse_sichern()
 	ende()
 	haupt.stereo.szene_an = false
+	haupt.stereo.ui_streifen = []
 	haupt.stereo.augen_erzwingen = 0
 	leeren()
 	kopf("Leistungstest – Ergebnis", "Wird gespeichert.     Zurück: Menü")

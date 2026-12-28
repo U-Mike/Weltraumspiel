@@ -7,6 +7,8 @@ const SPLITTER := 140
 
 var _licht: MultiMesh
 var _splitter: MultiMesh
+var _knoten: Array[MultiMeshInstance3D] = []
+var _bis := [0.0, 0.0]
 var _l := 0
 var _s := 0
 var _zufall := RandomNumberGenerator.new()
@@ -14,7 +16,7 @@ var _zufall := RandomNumberGenerator.new()
 
 func _init() -> void:
 	_licht = _menge(QuadMesh.new(), LICHTER, "effekt")
-	_splitter = _menge(load("res://netze/fels_klein.res"), SPLITTER, "truemmer")
+	_splitter = _menge(_splitternetz(), SPLITTER, "truemmer")
 
 
 func _menge(netz: Mesh, anzahl: int, shader: String) -> MultiMesh:
@@ -33,7 +35,29 @@ func _menge(netz: Mesh, anzahl: int, shader: String) -> MultiMesh:
 	k.material_override = Himmel.material(shader)
 	k.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(k)
+	_knoten.append(k)
 	return mm
+
+
+## Achtflaechner: Splitter sind winzig und schnell, mehr sieht man nicht.
+func _splitternetz() -> Mesh:
+	var s := SphereMesh.new()
+	s.radius = 1.0
+	s.height = 2.0
+	s.radial_segments = 4
+	s.rings = 1
+	return s
+
+
+## Je Bild rufen. Ist nichts unterwegs, muss der Grafikchip auch nichts rechnen.
+func schritt(zeit: float) -> void:
+	for i in 2:
+		_knoten[i].visible = zeit < _bis[i]
+
+
+func alles_zeigen() -> void:
+	for k in _knoten:
+		k.visible = true
 
 
 func laser(von: Vector3, nach: Vector3, zeit: float, tempo: float) -> void:
@@ -43,6 +67,7 @@ func laser(von: Vector3, nach: Vector3, zeit: float, tempo: float) -> void:
 	_licht.set_instance_transform(_l, Transform3D(Basis.looking_at(-r / weit, Vector3.UP if absf(r.y) < weit * 0.95 else Vector3.RIGHT), von))
 	_licht.set_instance_custom_data(_l, Color(zeit, weit / tempo, 0, tempo))
 	_licht.set_instance_color(_l, Color(0.25, 1.0, 0.55))
+	_bis[0] = maxf(_bis[0], zeit + weit / tempo)
 
 
 func blitz(ort: Vector3, groesse: float, zeit: float, dauer := 0.45, farbe := Color(1.0, 0.55, 0.2)) -> void:
@@ -50,9 +75,11 @@ func blitz(ort: Vector3, groesse: float, zeit: float, dauer := 0.45, farbe := Co
 	_licht.set_instance_transform(_l, Transform3D(Basis.from_scale(Vector3.ONE * groesse), ort))
 	_licht.set_instance_custom_data(_l, Color(zeit, dauer, 1, 0))
 	_licht.set_instance_color(_l, farbe)
+	_bis[0] = maxf(_bis[0], zeit + dauer)
 
 
 func splittern(ort: Vector3, radius: float, anzahl: int, zeit: float, mitnahme := Vector3.ZERO) -> void:
+	_bis[1] = zeit + 1.5
 	for i in anzahl:
 		_s = (_s + 1) % SPLITTER
 		var r := Vector3(_zufall.randfn(), _zufall.randfn(), _zufall.randfn()).normalized()

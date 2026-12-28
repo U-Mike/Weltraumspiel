@@ -16,16 +16,21 @@ var _zeit := 0.0
 var _ruhig := 0.0
 var _warten := 12.0
 var _seit_hoch := 999.0
+var _gemerkt := -1
 
 
-func _init(stereo: Stereo) -> void:
+## gemerkt: Stufe, mit der der vorige Flug fluessig lief, oder -1.
+func _init(stereo: Stereo, gemerkt := -1) -> void:
 	_stereo = stereo
+	_gemerkt = gemerkt
 	uebernehmen()
 
 
 func uebernehmen() -> void:
 	var fest: Array = FEST_3D if Einstellungen.stereo else FEST_2D
-	_setzen(fest[Einstellungen.qualitaet])
+	var g: Array = GRENZEN_3D if Einstellungen.stereo else GRENZEN_2D
+	var gelernt := Einstellungen.qualitaet == 0 and _gemerkt >= 0
+	_setzen(clampi(_gemerkt, g[0], g[2]) if gelernt else fest[Einstellungen.qualitaet])
 	_ruhig = 0.0
 	_zeit = -1.5
 
@@ -39,6 +44,22 @@ func _setzen(s: int) -> void:
 	_messung.leeren()
 
 
+## Misst hinter dem schwarzen Startbild und senkt gleich, damit spaeter im Bild nichts umgebaut wird.
+## Jeder Wechsel legt neue Bildspeicher an und ist als kurzer Haenger zu sehen.
+func vorab(rate: float) -> bool:
+	var g: Array = GRENZEN_3D if Einstellungen.stereo else GRENZEN_2D
+	if Einstellungen.qualitaet != 0 or rate >= 54.0 or _stereo.stufe <= g[0]:
+		return false
+	_setzen(_stereo.stufe - 1)
+	return true
+
+
+## Verwirft die laufende Messung und wartet kurz.
+func neu_messen() -> void:
+	_messung.leeren()
+	_zeit = -0.5
+
+
 ## Einmal je Bild rufen.
 func bild(delta: float) -> void:
 	_messung.bild()
@@ -49,7 +70,7 @@ func bild(delta: float) -> void:
 	if _zeit < 1.0:
 		return
 	_zeit = 0.0
-	var rate := _messung.schnitt()
+	var rate := _messung.ruhiger_schnitt()
 	_messung.leeren()
 	if Einstellungen.qualitaet != 0:
 		return

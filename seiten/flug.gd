@@ -1,6 +1,8 @@
 extends Seite
 ## Flug im Erdorbit: Anzeige, Pause, Ergebnis.
 
+## Hoechstens so lange bleibt das Bild am Anfang schwarz.
+const LADEN_MAX := 2.5
 const OPTIONEN := preload("res://seiten/optionen.gd")
 
 var welt: Flugwelt
@@ -28,6 +30,13 @@ var _hud_zeit := 0.0
 var _hud_stand := ""
 var _nachricht_rest := 0.0
 var _schlange: Array[Array] = []
+## Vorbereitung hinter schwarzem Bild: gezaehlte Bilder, Dauer in s, Schrift zum Vorzeichnen.
+var _laedt := true
+var _lade_bilder := 0
+var _lade_zeit := 0.0
+var _lade_schrift: Control
+var _haenger := PackedStringArray()
+var _flug_stufe := ""
 
 
 func start() -> void:
@@ -62,7 +71,9 @@ func _starten() -> void:
 	welt.meldung.connect(_melden)
 	haupt.stereo.add_sibling(welt)
 	haupt.stereo.szene_an = true
-	_schaerfe = Schaerfe.new(haupt.stereo)
+	_flug_stufe = _stufe_name()
+	_laden_beginnen()
+	_schaerfe = Schaerfe.new(haupt.stereo, int(haupt.ergebnisse.get(_stufe_name(), -1)))
 	_messung.leeren()
 	_frei = false
 	_schlange = [["ERDORBIT", 3.0, AKZENT], ["Flieg durch die %d Ringe" % Flugwelt.RINGE, 3.2, TEXT],
@@ -72,7 +83,71 @@ func _starten() -> void:
 	_nachricht.text = ""
 	_hud_stand = ""
 	Klang.musik(true)
+
+
+func _stufe_name() -> String:
+	return "stufe_3d" if Einstellungen.stereo else "stufe_2d"
+
+
+func _laden_beginnen() -> void:
+	_laedt = true
+	_lade_bilder = 0
+	_lade_zeit = 0.0
+	_haenger.clear()
+	haupt.stereo.schleier(1.0)
+	haupt.stereo.ui_streifen = []
+	# Auch Buchstaben kosten beim ersten Zeichnen Zeit. Darum alle Groessen des Flugs jetzt einmal zeigen.
+	_lade_schrift = Control.new()
+	add_child(_lade_schrift)
+	for gr: int in [34, 36, 46, 52, 54, 58, 64]:
+		var l := text("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789 .,:!/-›", Vector2(20, 20 + gr * 12 % 900), gr, TEXT, 1880)
+		l.reparent(_lade_schrift, false)
+	haupt.stereo.ui_neu(4)
+
+
+## Zeichnet hinter dem schwarzen Bild alles einmal und sucht die passende Aufloesung.
+func _laden(delta: float) -> void:
+	_lade_bilder += 1
+	_lade_zeit += delta
+	welt.schritt(0.0)
+	if _lade_bilder <= Flugwelt.AUFWAERMEN + 2:
+		_messung.leeren()
+		return
+	if _lade_schrift != null:
+		_lade_schrift.queue_free()
+		_lade_schrift = null
+		haupt.stereo.ui_neu(2)
+	_messung.bild()
+	if _lade_zeit < LADEN_MAX:
+		if _messung.anzahl() < 16:
+			return
+		if _schaerfe.vorab(_messung.ruhiger_schnitt()):
+			_messung.leeren()
+			_lade_bilder = Flugwelt.AUFWAERMEN # Zwei Bilder zum Einschwingen.
+			return
+	_laedt = false
+	_messung.leeren()
+	_schaerfe.neu_messen()
+	haupt.stereo.schleier(0.0)
 	Klang.triebwerk(1.0)
+
+
+## Sagt der Ausgabe, wo die Anzeige gerade etwas zeigt.
+func _streifen_melden() -> void:
+	var s: Array[Vector2] = []
+	if _ergebnis == null:
+		s.append(Vector2(0.045, 0.185))
+		if _nachricht.text != "":
+			s.append(Vector2(0.220, 0.330))
+		if not Einstellungen.cockpit:
+			s.append(Vector2(0.905, 0.970))
+	haupt.stereo.ui_streifen = s
+
+
+## Merkt sich jeden sichtbaren Haenger mit Zeitpunkt fuer den Diagnosebericht.
+func _haenger_merken() -> void:
+	if _messung.letztes() > 45.0 and _haenger.size() < 12:
+		_haenger.append("%.1f s: %d ms (Stufe %d)" % [welt.zeit, roundi(_messung.letztes()), haupt.stereo.stufe])
 
 
 func _bauen() -> void:
@@ -113,12 +188,19 @@ func _schild(t: String, wo: Vector2, gr: int, f: Color, breite: float) -> Label:
 func _process(delta: float) -> void:
 	if _pause != null:
 		return
+	if _laedt:
+		_laden(delta)
+		return
 	welt.eingabe = Eingabe.richtung() * Vector2(1, -1 if Einstellungen.hoch_umkehren else 1) if not automatik else welt.eingabe
 	if not automatik:
 		welt.boost_wunsch = Eingabe.dauer("ok") >= Eingabe.LANG
 	welt.schritt(delta)
-	_schaerfe.bild(delta)
 	_messung.bild()
+	_haenger_merken()
+	# Im Vorspann bleibt die Aufloesung stehen, ein Wechsel waere dort als Haenger zu sehen.
+	if not welt.im_vorspann:
+		_schaerfe.bild(delta)
+	_streifen_melden()
 	haupt.stereo.stimmung(
 		clampf((welt.tempo - Flugwelt.TEMPO * 1.2) / Flugwelt.TEMPO_BOOST, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
 		pow(clampf(-haupt.stereo.global_basis.z.dot(Himmel.SONNE.normalized()), 0.0, 1.0), 14.0) * 0.30)
@@ -238,6 +320,9 @@ func _auf_tafel(t: Control, inhalt: String, wo: Vector2, gr: int, f: Color, brei
 
 
 func _pause_an() -> void:
+	if _laedt:
+		return
+	haupt.stereo.ui_streifen = []
 	_pause = _tafel()
 	_auf_tafel(_pause, "Pause", Vector2(460, 170), 64, AKZENT)
 	_pause_zeilen.clear()
@@ -356,9 +441,11 @@ func _ergebnis_weg() -> void:
 func _protokoll() -> void:
 	if welt.flugzeit < 5.0:
 		return
+	if Einstellungen.qualitaet == 0 and welt.flugzeit > 20.0 and not automatik:
+		haupt.ergebnisse[_flug_stufe] = haupt.stereo.stufe
 	var liste: Array = haupt.ergebnisse.get("fluege", [])
 	liste.append("%s  %d s, %s, %s, Tiefe %d, Schaerfe %s, Verlauf %s | %.1f Bilder/s, zaeh %.1f | %d Punkte, Ringe %d, Asteroiden %d, Kristalle %d, Zusammenstoesse %d" % [
 		Time.get_time_string_from_system(), roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", "Cockpit" if Einstellungen.cockpit else "Aussen",
 		Einstellungen.tiefe, Einstellungen.QUALITAETEN[Einstellungen.qualitaet], _schaerfe.verlauf, _messung.schnitt(), _messung.ein_prozent(),
-		welt.punkte, welt.strecke.treffer, welt.asteroiden, welt.kristalle, welt.zusammenstoesse])
+		welt.punkte, welt.strecke.treffer, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
 	haupt.ergebnisse["fluege"] = liste.slice(-12)

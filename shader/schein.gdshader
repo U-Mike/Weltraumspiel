@@ -12,6 +12,7 @@ void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
 	float g = clamp(1.0 - r, 0.0, 1.0);
-	float strahl = pow(clamp(1.0 - abs(p.y) * 14.0, 0.0, 1.0), 2.0) * g + pow(clamp(1.0 - abs(p.x) * 20.0, 0.0, 1.0), 2.0) * g * 0.5;
+	vec2 q = clamp(1.0 - abs(p) * vec2(20.0, 14.0), 0.0, 1.0);
+	float strahl = (q.y * q.y + q.x * q.x * 0.5) * g;
 	ALBEDO = (farbe * (g * g * g * 0.6 + strahl * 0.25) + mix(farbe, vec3(1.0), 0.8) * smoothstep(kern + 0.03, kern, r) * 2.0) * staerke;
 }

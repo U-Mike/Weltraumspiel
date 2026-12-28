@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded;
-// Asteroiden. Bei feld > 0 wird jeder Brocken rechnerisch um das Schiff herum gespiegelt,
-// so entsteht ein endloses Feld. Dieselbe Rechnung steht in skripte/flug/felder.gd.
+// Viele kleine Brocken in einem Zug (MultiMesh). Bei feld > 0 wird jeder rechnerisch um das
+// Schiff herum gespiegelt, so entsteht ein endloses Feld.
 #include "res://shader/licht.gdshaderinc"
 
 uniform sampler2D oberflaeche : filter_linear_mipmap, repeat_enable;
@@ -9,8 +9,9 @@ uniform vec3 mitte;
 uniform float feld = 0.0;
 uniform vec4 frei = vec4(0.0); // Kugel ohne Asteroiden (Station)
 uniform vec3 gluehen = vec3(0.0);
-varying vec3 n_welt;
-varying vec3 ton;
+varying vec3 sonnig;
+varying vec3 grund;
+varying float s_;
 
 void vertex() {
 	vec3 ort = MODEL_MATRIX[3].xyz;
@@ -23,18 +24,15 @@ void vertex() {
 	}
 	vec3 a = normalize(INSTANCE_CUSTOM.xyz - 0.5);
 	float w = spielzeit * (INSTANCE_CUSTOM.w - 0.5) * 1.1 + INSTANCE_CUSTOM.x * 6.28;
-	float s = sin(w);
-	float c = cos(w);
-	vec3 p = VERTEX;
-	p = p * c + cross(a, p) * s + a * dot(a, p) * (1.0 - c);
-	vec3 n = NORMAL * c + cross(a, NORMAL) * s + a * dot(a, NORMAL) * (1.0 - c);
-	n_welt = n;
-	ton = COLOR.rgb * mix(vec3(0.50, 0.43, 0.37), vec3(0.40, 0.42, 0.46), INSTANCE_CUSTOM.y) * (0.75 + 0.55 * INSTANCE_CUSTOM.z);
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(ort + p * length(MODEL_MATRIX[0].xyz) * sichtbar, 1.0);
+	vec3 n = drehen(NORMAL, a, w);
+	vec3 hell;
+	vec3 dunkel;
+	fels_licht(COLOR.rgb, INSTANCE_CUSTOM.yz, n, hell, dunkel);
+	dunkel += gluehen * 0.8;
+	sonnig = hell;
+	grund = dunkel;
+	s_ = dot(n, sonne);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(ort + drehen(VERTEX, a, w) * length(MODEL_MATRIX[0].xyz) * sichtbar, 1.0);
 }
 
-void fragment() {
-	float d = texture(oberflaeche, UV).g;
-	vec3 f = ton * (0.25 + d * 1.5);
-	ALBEDO = beleuchten(f, normalize(n_welt), 0.012) + gluehen * (0.3 + d);
-}
+void fragment() { ALBEDO = (sonnig * max(s_, 0.0) + grund) * (0.25 + 1.5 * texture(oberflaeche, UV).g); }

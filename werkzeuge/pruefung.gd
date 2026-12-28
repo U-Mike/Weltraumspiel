@@ -23,6 +23,8 @@ func _ready() -> void:
 	await _tasten()
 	await _netz()
 	_himmelsrichtungen()
+	_neigen()
+	await _streifen()
 	await _runde()
 	if a.size() > 1:
 		await _flugfotos()
@@ -163,12 +165,62 @@ func _himmelsrichtungen() -> void:
 		_soll(hat.call(s[1], s[2]), s[0])
 
 
+## Zeigen und Kippen, mit erfundenen Sensorwerten samt Eigendrift.
+func _neigen() -> void:
+	print("Neigen")
+	var drift := Vector3(0.03, -0.02, 0.04)
+	var lauf := func(n: Neigung, g: Vector3, d: Vector3, sekunden: float) -> void:
+		for i in int(sekunden * 60.0):
+			var r := d + drift
+			n.schritt(PackedFloat32Array([g.x, g.y, g.z, r.x, r.y, r.z, 0, 0, 0, 1, 1, 0]), 1.0 / 60.0)
+	var flach := Vector3(0, 0, 9.81)
+	var n := Neigung.new()
+	lauf.call(n, flach, Vector3.ZERO, 3.0)
+	n.mitte_setzen()
+	lauf.call(n, flach, Vector3.ZERO, 10.0)
+	_soll(n.zeigen.length() < 0.02, "Ruhe bleibt Ruhe (%.3f)" % n.zeigen.length())
+	lauf.call(n, flach, Vector3(0, 0, -0.5), 1.0)
+	_soll(absf(n.zeigen.x - 0.5) < 0.05 and absf(n.zeigen.y) < 0.01, "Nach rechts zeigen (%.2f)" % n.zeigen.x)
+	n.mitte_setzen()
+	lauf.call(n, flach, Vector3.ZERO, 0.1)
+	lauf.call(n, Vector3(0, sin(0.4), cos(0.4)) * 9.81, Vector3.ZERO, 1.0)
+	_soll(absf(n.zeigen.y - 0.4) < 0.05, "Nach oben zeigen (%.2f)" % n.zeigen.y)
+
+
+## Das Endbild besteht aus Streifen. Es darf keine Luecke und keine Ueberlappung geben.
+func _streifen() -> void:
+	print("Bildausgabe")
+	Einstellungen.stereo = true
+	var s := _haupt.stereo
+	s.anwenden()
+	s.ui_streifen = [Vector2(0.045, 0.185), Vector2(0.22, 0.33), Vector2(0.905, 0.97)]
+	var gr := get_viewport().get_visible_rect().size
+	var flaeche := 0.0
+	var sauber := true
+	var da := s._streifen.filter(func(k: ColorRect) -> bool: return k.visible)
+	for i in da.size():
+		flaeche += da[i].size.x * da[i].size.y
+		for k in i:
+			sauber = sauber and not (da[i].get_rect() as Rect2).intersects(da[k].get_rect())
+	_soll(da.size() == 14 and sauber and is_equal_approx(flaeche, gr.x * gr.y), "Streifen decken das Bild genau einmal ab")
+	s.ui_streifen = []
+	Einstellungen.stereo = false
+	s.anwenden()
+	await _bilder(1)
+
+
 func _flug(keim: int) -> Seite:
 	var f: Seite = load("res://seiten/flug.gd").new()
 	f.automatik = true
 	f.fester_kurs = keim
 	_haupt.oeffnen(f)
 	f.set_process(false)
+	# Vorbereitung hinter dem schwarzen Bild abwarten.
+	for i in 400:
+		if not f._laedt:
+			break
+		f._process(1.0 / 60.0)
+	_soll(not f._laedt, "Flug ist vorbereitet")
 	return f
 
 

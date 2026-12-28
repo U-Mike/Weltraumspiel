@@ -3,11 +3,11 @@ extends Seite
 
 const LISTE := [
 	["stereo", "Bild"], ["tiefe", "3D-Tiefe"], ["augen_tauschen", "Augen tauschen"], ["cockpit", "Ansicht"],
-	["qualitaet", "Schärfe"], ["bildrate_zeigen", "Bildrate anzeigen"], ["empfindlichkeit", "Lenkung: Empfindlichkeit"],
+	["qualitaet", "Schärfe"], ["schnelle_ausgabe", "Schnelle Bildausgabe"], ["bildrate_zeigen", "Bildrate anzeigen"], ["empfindlichkeit", "Lenkung: Empfindlichkeit"],
 	["hoch_umkehren", "Oben und unten umkehren"], ["lenkhilfe", "Lenkhilfe zum Ring"], ["autofeuer", "Laser feuert von allein"],
 	["ruhige_kamera", "Ruhige Kamera"], ["randabdunklung", "Rand abdunkeln bei Boost"], ["musik", "Musik"], ["effekte", "Effekte"],
 ]
-const HOEHE := 58.0
+const HOEHE := 54.0
 
 var zurueck: Callable
 var _wahl := 0

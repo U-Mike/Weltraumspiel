@@ -2,6 +2,8 @@ class_name Himmel
 extends Node3D
 ## Alles in weiter Ferne: Sterne, Milchstrasse, Sonne, Erde und Mond. Folgt dem Schiff.
 
+## Sonne, Lage und Drehung der Erde stecken auch in der Karte erde_orbit.jpg.
+## Nach einer Aenderung muss werkzeuge/erde_backen.py neu laufen.
 const SONNE := Vector3(-0.80, 0.46, -0.12)
 const ERDE := Vector3(0.30, -0.46, -0.84)
 const MOND := Vector3(-0.33, 0.17, -0.93)
@@ -21,14 +23,13 @@ func _init() -> void:
 	schein.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
 
 	var r := 1650.0
-	var erde := _koerper(_kugel(r, 96, 48), "erde", {
-		"tagbild": load("res://grafik/erde_tag.jpg"), "daten": load("res://grafik/erde_daten.jpg")}, ERDE.normalized() * ERDE_WEIT, self)
+	var erde := _koerper(_kugel(r, 80, 40), "erde", {"karte": load("res://grafik/erde_orbit.jpg")}, ERDE.normalized() * ERDE_WEIT, self)
 	erde.material_override.render_priority = 5
 	# Europa und Afrika liegen am Tag vorn, die Nachtgrenze laeuft durchs Bild.
 	erde.basis = Basis(Vector3(0.35, 0.1, 1.0).normalized(), 0.55) * Basis(Vector3.UP, deg_to_rad(107.0))
-	var luft := _koerper(_kugel(r * 1.045, 96, 48), "luft", {"schaerfe": 3.3}, erde.position, self)
+	var luft := _koerper(_kugel(r * 1.045, 80, 40), "luft", {"schaerfe": 3.3}, erde.position, self)
 	luft.material_override.render_priority = -5
-	var mond := _koerper(_kugel(115.0, 48, 24), "mond", {"bild": load("res://grafik/mond.jpg")}, MOND.normalized() * 3000.0, self)
+	var mond := _koerper(_kugel(115.0, 32, 16), "mond", {"bild": load("res://grafik/mond.jpg")}, MOND.normalized() * 3000.0, self)
 	mond.basis = Basis(Vector3.UP, deg_to_rad(200.0))
 	mond.material_override.render_priority = 5
 	RenderingServer.global_shader_parameter_set("sonne", SONNE.normalized())

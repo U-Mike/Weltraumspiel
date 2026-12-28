@@ -53,8 +53,11 @@ var _augen: Array[SubViewport] = []
 var _kameras: Array[Camera3D] = []
 var _ui: SubViewport
 var _stimmung := Vector2.ZERO
-var _ausgabe: ColorRect
-var _material: ShaderMaterial
+var _schleier := 0.0
+## Streifen, aus denen das Endbild besteht, und ihre Materialien je Haelfte und Art.
+var _streifen: Array[ColorRect] = []
+var _ebene: CanvasLayer
+var _materialien := {}
 var _ui_bilder := 3
 ## Im Flug wird die Oberflaeche sparsamer gezeichnet (1280 x 720).
 var ui_klein := false:
@@ -94,18 +97,10 @@ func _ready() -> void:
 	ui_wurzel.size = Vector2(UI_GROESSE)
 	_ui.add_child(ui_wurzel)
 
-	_material = ShaderMaterial.new()
-	_material.shader = load("res://shader/ausgabe.gdshader")
-	_material.set_shader_parameter("auge_links", _augen[0].get_texture())
-	_material.set_shader_parameter("auge_rechts", _augen[1].get_texture())
-	_material.set_shader_parameter("oberflaeche", _ui.get_texture())
-	var ebene := CanvasLayer.new()
-	add_child(ebene)
-	_ausgabe = ColorRect.new()
-	_ausgabe.material = _material
-	_ausgabe.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_ausgabe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ebene.add_child(_ausgabe)
+	_ebene = CanvasLayer.new()
+	add_child(_ebene)
+	get_viewport().size_changed.connect(_ausgabe_bauen)
+	direkt = Einstellungen.schnelle_ausgabe
 
 	get_viewport().disable_3d = true
 	Einstellungen.geaendert.connect(anwenden)
@@ -114,16 +109,12 @@ func _ready() -> void:
 
 ## Uebernimmt die Einstellungen. Nach jeder Aenderung aufrufen.
 func anwenden() -> void:
-	if _material == null:
+	if _ebene == null:
 		return
-	# Oberflaeche leicht hinter der Bildebene: entspannter als davor.
-	_material.set_shader_parameter("modus", Vector4(
-		float(Einstellungen.stereo), float(szene_an), float(Einstellungen.augen_tauschen), Einstellungen.parallaxe() * 0.25))
 	var zwei := zwei_augen()
 	_augen[0].render_target_update_mode = SubViewport.UPDATE_ALWAYS if szene_an else SubViewport.UPDATE_DISABLED
 	_augen[1].render_target_update_mode = SubViewport.UPDATE_ALWAYS if szene_an and zwei else SubViewport.UPDATE_DISABLED
-	# Wird nur ein Auge gerendert, zeigen beide Haelften dasselbe Bild.
-	_material.set_shader_parameter("auge_rechts", _augen[1 if zwei else 0].get_texture())
+	_ausgabe_bauen()
 	_kameras_stellen()
 	ui_neu()
 
@@ -137,15 +128,79 @@ func augenabstand() -> float:
 	return Einstellungen.parallaxe() * 2.0 * bildebene * tan(deg_to_rad(sichtfeld) / 2.0) * 16.0 / 9.0
 
 
-## Zeichnet das Endbild ohne Umweg direkt auf den Schirm (nur Android, nur im Leistungstest).
+## Zeichnet das Endbild ohne Umweg direkt auf den Schirm (nur Android). Spart am Geraet rund 10 ms je Bild.
 var direkt := false:
 	set(w):
 		if w == direkt or not OS.has_feature("android"):
 			return
 		direkt = w
 		RenderingServer.viewport_set_render_direct_to_screen(get_viewport().get_viewport_rid(), w)
-		# Dabei entfaellt Godots abschliessendes Umdrehen des Bildes.
-		_material.set_shader_parameter("kopfueber", w)
+		_ausgabe_bauen()
+
+## Waagerechte Streifen (oben, unten als Anteil der Bildhoehe), in denen die Oberflaeche etwas zeigt.
+## Leer = ueberall. Alles andere wird ohne Oberflaeche und damit billiger gezeichnet.
+var ui_streifen: Array[Vector2] = []:
+	set(w):
+		if w != ui_streifen:
+			ui_streifen = w
+			_ausgabe_bauen()
+
+
+func _material_fuer(haelfte: int, ui: bool) -> ShaderMaterial:
+	var name_ := "%d%s%s" % [haelfte, szene_an, ui]
+	if not _materialien.has(name_):
+		var m := ShaderMaterial.new()
+		m.shader = Shader.new()
+		var kopf := ("#define MIT_SZENE\n" if szene_an else "") + ("#define MIT_UI\n" if ui else "")
+		m.shader.code = (load("res://shader/ausgabe.gdshader") as Shader).code.replace("render_mode", kopf + "render_mode")
+		m.set_shader_parameter("oberflaeche", _ui.get_texture())
+		_materialien[name_] = m
+	return _materialien[name_]
+
+
+func _ausgabe_bauen() -> void:
+	if _ebene == null:
+		return
+	var gr := get_viewport().get_visible_rect().size
+	var haelften := 2 if Einstellungen.stereo else 1
+	# Streifen mit und ohne Oberflaeche im Wechsel von oben nach unten: [oben, unten, mit]
+	var reihen := []
+	var y := 0.0
+	for b in ui_streifen:
+		reihen.append([y, b.x, false])
+		reihen.append([b.x, b.y, true])
+		y = b.y
+	reihen.append([y, 1.0, ui_streifen.is_empty()])
+	var nr := 0
+	for h in haelften:
+		var auge := 1 - h if Einstellungen.augen_tauschen else h
+		for z: Array in reihen:
+			if _streifen.size() <= nr:
+				var neu := ColorRect.new()
+				neu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_ebene.add_child(neu)
+				_streifen.append(neu)
+			var m := _material_fuer(h, z[2])
+			# Wird nur ein Auge gerendert, zeigen beide Haelften dasselbe Bild.
+			m.set_shader_parameter("szene", _augen[auge if zwei_augen() else 0].get_texture())
+			m.set_shader_parameter("schirm", Vector2.ONE / gr)
+			m.set_shader_parameter("teil", Vector2(haelften, h))
+			# Oberflaeche leicht hinter der Bildebene: entspannter als davor.
+			m.set_shader_parameter("versatz", (0.5 - auge) * Einstellungen.parallaxe() * 0.25 if haelften == 2 else 0.0)
+			m.set_shader_parameter("stimmung", _stimmung)
+			m.set_shader_parameter("schleier", _schleier)
+			m.set_shader_parameter("kopfueber", direkt)
+			var k := _streifen[nr]
+			nr += 1
+			k.visible = true
+			k.material = m
+			# Bei direkter Ausgabe entfaellt Godots abschliessendes Umdrehen, also andersherum stapeln.
+			var oben := roundf((1.0 - (z[1] as float) if direkt else z[0]) * gr.y)
+			var unten := roundf((1.0 - (z[0] as float) if direkt else z[1]) * gr.y)
+			k.position = Vector2(h * gr.x / haelften, oben)
+			k.size = Vector2(gr.x / haelften, unten - oben)
+	for i in range(nr, _streifen.size()):
+		_streifen[i].visible = false
 
 
 func messen(an: bool) -> void:
@@ -181,7 +236,15 @@ func stimmung(rand: float, blendung: float) -> void:
 	var neu := Vector2(snappedf(rand, 0.01), snappedf(blendung, 0.005))
 	if neu != _stimmung:
 		_stimmung = neu
-		_material.set_shader_parameter("stimmung", neu)
+		for m: ShaderMaterial in _materialien.values():
+			m.set_shader_parameter("stimmung", neu)
+
+
+## 1 = Bild ganz schwarz, 0 = normal.
+func schleier(w: float) -> void:
+	_schleier = w
+	for m: ShaderMaterial in _materialien.values():
+		m.set_shader_parameter("schleier", w)
 
 
 func _kameras_stellen() -> void:

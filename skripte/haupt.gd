@@ -53,6 +53,8 @@ func oeffnen(neu: Seite) -> void:
 	stereo.augen_erzwingen = 0
 	stereo.global_transform = Transform3D.IDENTITY
 	stereo.stimmung(0.0, 0.0)
+	stereo.schleier(0.0)
+	stereo.ui_streifen = []
 	stereo.ui_wurzel.add_child(seite)
 	seite.start()
 	stereo.ui_neu()

@@ -36,6 +36,23 @@ func schnitt() -> float:
 	return 1000.0 * _zeiten.size() / summe if summe > 0.0 else 0.0
 
 
+## Bildrate ohne die zwei langsamsten Bilder: Ein einzelner Haenger soll nicht zaehlen.
+func ruhiger_schnitt() -> float:
+	if _zeiten.size() < 8:
+		return schnitt()
+	var s := _zeiten.duplicate()
+	s.sort()
+	var summe := 0.0
+	for i in s.size() - 2:
+		summe += s[i]
+	return 1000.0 * (s.size() - 2) / summe if summe > 0.0 else 0.0
+
+
+## Dauer des letzten Bilds in ms.
+func letztes() -> float:
+	return _zeiten[-1] if not _zeiten.is_empty() else 0.0
+
+
 func schlechtestes() -> float:
 	var m := 0.0
 	for z in _zeiten:

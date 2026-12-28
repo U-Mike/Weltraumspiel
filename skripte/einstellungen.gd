@@ -15,6 +15,8 @@ var augen_tauschen := false
 ## 0 = automatisch, sonst feste Schaerfe.
 var qualitaet := 0
 var bildrate_zeigen := false
+## Endbild ohne Umweg auf den Schirm. Abschaltbar, falls ein Geraet damit Fehler zeigt.
+var schnelle_ausgabe := true
 ## 1 bis 10, Standard 5.
 var empfindlichkeit := 5
 ## Wie im Flugzeug: Taste runter = Nase hoch.
@@ -30,7 +32,7 @@ var effekte := 7
 
 ## Name im Skript -> Bereich in der Datei
 const _FELDER := {
-	"stereo": "anzeige", "tiefe": "anzeige", "augen_tauschen": "anzeige", "qualitaet": "anzeige", "bildrate_zeigen": "anzeige",
+	"stereo": "anzeige", "tiefe": "anzeige", "augen_tauschen": "anzeige", "qualitaet": "anzeige", "bildrate_zeigen": "anzeige", "schnelle_ausgabe": "anzeige",
 	"empfindlichkeit": "steuerung", "hoch_umkehren": "steuerung", "autofeuer": "steuerung", "lenkhilfe": "steuerung",
 	"cockpit": "komfort", "ruhige_kamera": "komfort", "randabdunklung": "komfort", "musik": "ton", "effekte": "ton",
 }

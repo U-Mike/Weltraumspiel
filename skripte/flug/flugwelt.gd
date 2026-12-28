@@ -13,6 +13,8 @@ const IMPULS_WEIT := 75.0
 const IMPULS_PAUSE := 12.0
 const COMBO_ZEIT := 6.0
 const RINGE := 18
+## So viele Bilder lang wird alles einmal vorbereitet.
+const AUFWAERMEN := 6
 
 ## Wird bewegt: der Stereo-Knoten.
 var kopf: Stereo
@@ -70,7 +72,8 @@ var _rohr := 1
 var _schuesse: Array[Array] = []
 var _kreuz_weit := 70.0
 var _boost_an := false
-var _aufwaermen := 6
+var _ohne_schiff := false
+var _aufwaermen := AUFWAERMEN
 var _meteore_bei := [5, 10, 14]
 
 
@@ -139,8 +142,8 @@ func _staub_bauen() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = QuadMesh.new()
-	mm.instance_count = 200
-	for i in 200:
+	mm.instance_count = 150
+	for i in 150:
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(z.randf(), z.randf(), z.randf()) * 70.0))
 		mm.set_instance_custom_data(i, Color(z.randf(), 0, 0, 0))
 	var k := MultiMeshInstance3D.new()
@@ -158,6 +161,13 @@ func vorspann_ueberspringen() -> void:
 	if ort.z > -90.0:
 		ort = Vector3(0, 0, -90)
 	tempo = TEMPO
+
+
+## Fuer den Leistungstest: laesst einen Teil weg, um zu messen, was er kostet.
+func weglassen(teil: String) -> void:
+	_himmel.visible = teil != "himmel"
+	felder.visible = teil != "felder"
+	_ohne_schiff = teil == "schiff"
 
 
 func vervielfacher() -> int:
@@ -383,8 +393,8 @@ func _darstellen(delta: float) -> void:
 	var ruhig := Einstellungen.ruhige_kamera
 	var zittern := Vector3(sin(zeit * 61.0), cos(zeit * 53.0), 0) * _ruetteln * _ruetteln * (0.05 if ruhig else 0.22)
 	_schiff.transform = Transform3D(lage * Basis.from_euler(Vector3(_rate.y * 0.22, -_rate.x * 0.16, _roll)), ort)
-	_schiff.visible = not innen
-	_cockpit.visible = innen
+	_schiff.visible = not innen and not _ohne_schiff
+	_cockpit.visible = innen and not _ohne_schiff
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("treffer", _treffer_licht)
 	var glut := 0.75 + 0.75 * (tempo - TEMPO) / (TEMPO_BOOST - TEMPO) + 0.06 * sin(zeit * 47.0)
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("glut", 1.0 + maxf(glut, 0.0))
@@ -411,6 +421,7 @@ func _darstellen(delta: float) -> void:
 	if kopf != null:
 		kopf.global_transform = blick
 		kopf.bildebene = 15.0
+	_effekte.schritt(zeit)
 	_himmel.folgen(ort)
 	felder.shader_folgen(ort)
 	_staub.set_shader_parameter("mitte", ort)
@@ -425,11 +436,23 @@ func _darstellen(delta: float) -> void:
 	if _aufwaermen > 0:
 		_aufwaermen -= 1
 		_vorbereiten(blick)
+		if _aufwaermen == 0:
+			_alles_zeichnen(false)
+
+
+## Laesst Godot auch alles zeichnen, was gerade nicht im Blick liegt.
+func _alles_zeichnen(an: bool) -> void:
+	for k: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		k.extra_cull_margin = 16384.0 if an else 0.0
 
 
 ## Zeigt in den ersten Bildern alles winzig klein vor der Kamera. So uebersetzt der Grafikchip
-## jeden Shader schon im Vorspann und nicht erst mitten im Flug, was sichtbar haengen wuerde.
+## jeden Shader hinter dem schwarzen Startbild und nicht erst mitten im Flug, was sichtbar haengen wuerde.
 func _vorbereiten(blick: Transform3D) -> void:
+	if _aufwaermen == AUFWAERMEN - 1:
+		_alles_zeichnen(true)
+	_effekte.alles_zeigen()
+	felder.alles_zeigen()
 	for k: Node3D in [_welle, _kreuz, _rahmen, _pfeil, _cockpit]:
 		k.visible = true
 		k.global_transform = Transform3D(blick.basis.scaled(Vector3.ONE * 0.002), blick * Vector3(0, 0, -5))
