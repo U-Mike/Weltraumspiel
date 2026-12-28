@@ -14,10 +14,27 @@ mkdir -p "$ziel"
 echo no | "$werkzeug/avdmanager" create avd --force --name tv --package "$bild" --device tv_1080p > /dev/null
 PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > "$ziel/emulator.log" 2>&1 &
-trap 'adb logcat -d > "$ziel/logcat.txt" 2>/dev/null || true; adb emu kill > /dev/null 2>&1 || true' EXIT
+emulator_nr=$!
+aufraeumen() {
+	timeout 20 adb logcat -d > "$ziel/logcat.txt" 2>/dev/null || true
+	timeout 10 adb emu kill > /dev/null 2>&1 || true
+	sleep 2
+	kill "$emulator_nr" 2>/dev/null || true
+}
+trap aufraeumen EXIT
 
-timeout 400 adb wait-for-device
-timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+echo "Warte auf Android ..."
+SECONDS=0
+until [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+	if [ "$SECONDS" -gt 240 ] || ! kill -0 "$emulator_nr" 2>/dev/null; then
+		echo "FEHLER: Emulator startet nicht (nach $SECONDS s). Seine Meldungen:"
+		tail -n 60 "$ziel/emulator.log"
+		timeout 5 adb devices || true
+		exit 1
+	fi
+	sleep 3
+done
+echo "Android laeuft nach $SECONDS s"
 adb shell getprop ro.build.version.release
 adb install -r "$apk"
 echo "--- Vom TV-Startbildschirm aus startbar:"
