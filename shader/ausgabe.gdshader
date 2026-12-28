@@ -8,7 +8,6 @@ uniform sampler2D auge_rechts : filter_linear, repeat_disable;
 uniform sampler2D oberflaeche : filter_linear, repeat_disable;
 // x = zwei Bildhaelften, y = 3D-Szene zeigen, z = Augen tauschen (je 0 oder 1),
 // w = Tiefe der Oberflaeche als Anteil der Bildbreite, positiv = hinter der Bildebene.
-// Bewusst Zahlen statt "bool": Manche Grafiktreiber lesen bool aus Puffern falsch.
 uniform vec4 modus = vec4(0.0);
 
 void fragment() {

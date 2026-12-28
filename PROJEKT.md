@@ -51,9 +51,19 @@ Idee für später: Falls der Grafikchip Multiview kann, beide Augen in einem Dur
   (prüft Kameras und Tastenlogik, macht Fotos aller Seiten).
 - GitHub Actions (`.github/workflows/apk.yml`) baut bei jedem Push, prüft die APK, bedient sie im Android-TV-Emulator
   (Android 11) und legt sie als Release ab. Version ist `0.1.<Baunummer>`, der Versionscode ist die Baunummer.
+- Emulatorfotos ansehen: Im Protokoll des Emulator-Jobs steht zwischen `BILD-ANFANG` und `BILD-ENDE` eine Übersicht als
+  Base64-JPEG. Die Bildraten dort sagen nichts über das echte Gerät (reine Software-Grafik).
 - Signatur: Secret `SIGNATURSCHLUESSEL` mit dem Inhalt `PASSWORT:BASE64-DER-P12-DATEI`, Alias `weltraumspiel`. Der Nutzer hat
   eine Sicherungskopie. Fingerabdruck (SHA-256) des Zertifikats, beginnt mit `8C:F9:62:BF`. Ohne das Secret gibt es kein Release.
 - Der Paketname `de.weltraumspiel.pilot` und der Schlüssel dürfen sich nie ändern, sonst gehen Updates nicht mehr.
+
+## Geprüft und nicht geprüft (Phase 1)
+
+- Geprüft am PC: Kamera-Rechenwerte (parallel, Bildebene, Tiefenrichtung, runde Kreise), OK kurz/lang, Diagonale, alle Seiten
+  bei 1920x1080 und 3840x1080.
+- Geprüft im Android-TV-Emulator (Android 11, 32 Bit x86): Installation, TV-Startsymbol, Bedienung nur mit Tasten, alle Seiten,
+  Beenden ohne Absturz.
+- **Nicht geprüft:** alles am echten Gerät, die ARM-Fassungen im Lauf, die Brille, der räumliche Eindruck, die Bildrate.
 
 ## Zugänge der Bauumgebung
 
