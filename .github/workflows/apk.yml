@@ -31,6 +31,26 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Signaturschluessel bereitlegen
+        id: schluessel
+        env:
+          SIGNATURSCHLUESSEL: ${{ secrets.SIGNATURSCHLUESSEL }}
+        run: |
+          datei="$RUNNER_TEMP/schluessel.p12"
+          if [ -n "$SIGNATURSCHLUESSEL" ]; then
+            werkzeuge/schluessel_bereitlegen.sh "$datei"
+            echo "echt=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Das Secret SIGNATURSCHLUESSEL fehlt. Es entsteht nur eine Testdatei, keine Veroeffentlichung."
+            printf nurtest > "$datei.passwort"
+            keytool -genkeypair -keystore "$datei" -storetype PKCS12 -storepass nurtest -alias weltraumspiel -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Test"
+            echo "echt=nein" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$datei"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=weltraumspiel"
+          } >> "$GITHUB_ENV"
+
       - name: Godot aus dem Zwischenspeicher
         id: godot
         uses: actions/cache@v4
@@ -86,34 +106,9 @@ jobs:
           v="${APP_VERSION}.${GITHUB_RUN_NUMBER}"
           sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|; s|^version/name=.*|version/name=\"$v\"|" export_presets.cfg
 
-      - name: Signaturschluessel bereitlegen
-        id: schluessel
-        env:
-          # Inhalt: PASSWORT:BASE64-DER-SCHLUESSELDATEI
-          SIGNATURSCHLUESSEL: ${{ secrets.SIGNATURSCHLUESSEL }}
-        run: |
-          datei="$RUNNER_TEMP/schluessel.p12"
-          if [ -n "$SIGNATURSCHLUESSEL" ]; then
-            schluessel="$(printf %s "$SIGNATURSCHLUESSEL" | tr -d '[:space:]')"
-            passwort="${schluessel%%:*}"
-            echo "::add-mask::$passwort"
-            printf %s "${schluessel#*:}" | base64 -d > "$datei"
-            keytool -list -keystore "$datei" -storepass "$passwort" -alias weltraumspiel > /dev/null
-            echo "echt=ja" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Das Secret SIGNATURSCHLUESSEL fehlt. Es entsteht nur eine Testdatei, keine Veroeffentlichung."
-            passwort="nurtest"
-            keytool -genkeypair -keystore "$datei" -storetype PKCS12 -storepass "$passwort" -alias weltraumspiel -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Test"
-            echo "echt=nein" >> "$GITHUB_OUTPUT"
-          fi
-          {
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$datei"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=weltraumspiel"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$passwort"
-          } >> "$GITHUB_ENV"
-
       - name: APKs bauen
         run: |
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$(cat "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH.passwort")"
           mkdir -p ausgabe
           for ziel in Android:Weltraumspiel Emulator:Emulator; do
             timeout 1200 godot --headless --export-release "${ziel%%:*}" "ausgabe/${ziel#*:}.apk" 2>&1 | tail -n 60
