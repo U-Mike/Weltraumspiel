@@ -10,7 +10,7 @@ bild="system-images;android-30;android-tv;x86"
 werkzeug="$ANDROID_HOME/cmdline-tools/latest/bin"
 mkdir -p "$ziel"
 
-yes | "$werkzeug/sdkmanager" --install "$bild" emulator platform-tools > /dev/null
+{ yes || true; } 2>/dev/null | "$werkzeug/sdkmanager" --install "$bild" emulator platform-tools > /dev/null
 echo no | "$werkzeug/avdmanager" create avd --force --name tv --package "$bild" --device tv_1080p > /dev/null
 PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > "$ziel/emulator.log" 2>&1 &
@@ -26,23 +26,36 @@ grep -q "$paket" "$ziel/leanback.txt"
 adb logcat -c
 adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null
 
+# Wartet, bis die App die Meldung $1 zum $2-ten Mal ins Protokoll geschrieben hat, hoechstens $3 Sekunden.
+warte_auf() {
+	for _ in $(seq "$3"); do
+		[ "$(adb logcat -d -s godot:V | grep -c "$1")" -ge "$2" ] && return 0
+		sleep 1
+	done
+	echo "FEHLER: Meldung '$1' kam nicht"
+	adb exec-out screencap -p > "$ziel/99_haengt.png" || true
+	adb logcat -d | grep -iE "AndroidRuntime|DEBUG|godot" | tail -60
+	exit 1
+}
 foto() { sleep "${2:-2}"; adb exec-out screencap -p > "$ziel/$1.png"; echo "Foto $1: $(stat -c %s "$ziel/$1.png") Byte"; }
 laeuft() { adb shell pidof "$paket" > /dev/null || { echo "FEHLER: App laeuft nicht mehr nach: $1"; adb logcat -d | grep -E "AndroidRuntime|DEBUG|godot|Godot" | tail -60; exit 1; }; }
 taste() { for t in "$@"; do adb shell input keyevent "$t"; sleep 0.4; done; }
 
-foto 1_menue 25; laeuft Start
+warte_auf APP-BEREIT 1 90
+foto 1_menue 2; laeuft Start
 taste 20 23; foto 2_info; laeuft Geraete-Infos
 taste 22; foto 3_info2; taste 4
 taste 20 23 19 20 24 82; foto 4_tasten; laeuft Tasten-Test
 adb shell input keyevent --longpress 4; sleep 1
 # Der Test verlaesst die Seite nur bei echtem Halten. Darum hier neu starten.
 adb shell am force-stop "$paket"
-adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null; sleep 20
+adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null
+warte_auf APP-BEREIT 2 60; sleep 1
 taste 20 20 20 23; foto 5_sensoren 3; laeuft Sensoren; taste 4
 taste 20 23; foto 6_brille; laeuft Brille; taste 4
 taste 20 23 23; foto 7_testbild_3d 4; laeuft 3D-Testbild; taste 4
-taste 20 23; foto 8_testflug_3d 10; laeuft 3D-Testflug; taste 4
-taste 20 23; foto 9_leistung 100; laeuft Leistungstest; taste 4
+taste 20 23; foto 8_testflug_3d 5; laeuft 3D-Testflug; taste 4
+taste 20 23; warte_auf LEISTUNGSTEST-FERTIG 1 150; foto 9_leistung 1; laeuft Leistungstest; taste 4
 taste 20 23; foto 10_ergebnis; taste 22; foto 11_ergebnis2; laeuft Ergebnis; taste 4
 taste 4 4; sleep 3
 if adb shell pidof "$paket" > /dev/null; then echo "Hinweis: Prozess nach Beenden noch vorhanden"; else echo "App sauber beendet"; fi

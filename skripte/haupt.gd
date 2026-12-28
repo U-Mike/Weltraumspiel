@@ -23,6 +23,8 @@ func _ready() -> void:
 	protokollieren("Start, Bild %s" % _fenstertext())
 	_fenster_geaendert()
 	menue()
+	await RenderingServer.frame_post_draw
+	print("APP-BEREIT")
 
 
 func menue() -> void:

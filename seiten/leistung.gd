@@ -73,6 +73,9 @@ func _process(delta: float) -> void:
 
 func _fertig() -> void:
 	haupt.ergebnisse["leistung"] = _werte
+	for w: Array in _werte:
+		print("Leistung %s: %.1f Bilder/s, zaeh %.1f" % [w[0], w[1], w[2]])
+	print("LEISTUNGSTEST-FERTIG")
 	haupt.ergebnisse["waerme"] = Geraet.waermestufe()
 	ende()
 	haupt.stereo.szene_an = false
