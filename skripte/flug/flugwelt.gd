@@ -70,6 +70,7 @@ var _rohr := 1
 var _schuesse: Array[Array] = []
 var _kreuz_weit := 70.0
 var _boost_an := false
+var _aufwaermen := 6
 var _meteore_bei := [5, 10, 14]
 
 
@@ -421,6 +422,17 @@ func _darstellen(delta: float) -> void:
 		_welle.transform = Transform3D(Basis.from_scale(Vector3.ONE * lerpf(4.0, IMPULS_WEIT, 1.0 - pow(1.0 - a, 2.5))), ort)
 		(_welle.material_override as ShaderMaterial).set_shader_parameter("staerke", (1.0 - a) * 1.4)
 	_marken(delta, blick)
+	if _aufwaermen > 0:
+		_aufwaermen -= 1
+		_vorbereiten(blick)
+
+
+## Zeigt in den ersten Bildern alles winzig klein vor der Kamera. So uebersetzt der Grafikchip
+## jeden Shader schon im Vorspann und nicht erst mitten im Flug, was sichtbar haengen wuerde.
+func _vorbereiten(blick: Transform3D) -> void:
+	for k: Node3D in [_welle, _kreuz, _rahmen, _pfeil, _cockpit]:
+		k.visible = true
+		k.global_transform = Transform3D(blick.basis.scaled(Vector3.ONE * 0.002), blick * Vector3(0, 0, -5))
 
 
 ## Kamerafahrt am Anfang: Das Schiff verlaesst die Station, dann schwenkt der Blick zur Erde.
