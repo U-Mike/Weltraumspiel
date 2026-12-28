@@ -12,6 +12,8 @@ var ergebnisse := {}
 ## Protokoll der Bildschirmwechsel mit Uhrzeit.
 var protokoll: Array[String] = []
 var menue_wahl := 0
+## Welcher Planet im Hauptmenue zu sehen ist: der zuletzt besuchte.
+var menue_ort := "erde"
 var diagnose_wahl := 0
 
 const ERGEBNIS_DATEI := "user://ergebnisse.txt"

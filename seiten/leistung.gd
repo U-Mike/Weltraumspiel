@@ -3,16 +3,17 @@ extends Seite
 
 const EINSCHWINGEN := 1.5
 const MESSEN := 5.0
-## Name, Augen, Schaerfestufe, direkte Ausgabe (spart einen Kopiervorgang, nur Android), weggelassener Teil
+## Name, Augen, Schaerfestufe, direkte Ausgabe (spart einen Kopiervorgang, nur Android), weggelassener Teil.
+## Gemessen wird mitten in den Saturnringen, die letzte Stufe zum Vergleich im Erdorbit.
 const STUFEN := [
 	["2D  1280 x 720", 1, 4, true, ""],
 	["3D  2 mal 640 x 360", 2, 0, true, ""],
 	["3D  2 mal 960 x 540", 2, 2, true, ""],
 	["3D  2 mal 1280 x 720", 2, 4, true, ""],
-	["  ohne schnelle Ausgabe", 2, 4, false, ""],
-	["  ohne Himmel und Erde", 2, 4, true, "himmel"],
-	["  ohne Asteroiden", 2, 4, true, "felder"],
+	["  ohne Saturn und Himmel", 2, 4, true, "himmel"],
+	["  ohne Eisbrocken", 2, 4, true, "felder"],
 	["  ohne Schiff", 2, 4, true, "schiff"],
+	["  Erdorbit", 2, 4, true, "erde"],
 ]
 
 var _welt: Flugwelt
@@ -30,15 +31,21 @@ func start() -> void:
 	haupt.stereo.ui_klein = true
 	haupt.stereo.msaa = Viewport.MSAA_2X
 	_oben = text("", Vector2(RAND, 60), 48, AKZENT)
-	_welt = Flugwelt.new(7)
-	_welt.automatik = true
-	_welt.kopf = haupt.stereo
-	haupt.stereo.add_sibling(_welt)
-	_welt.vorspann_ueberspringen()
+	_welt_bauen(Saturnflug.new(7, {"abschnitt": Saturnflug.PROBEN}))
 	haupt.stereo.szene_an = true
 	haupt.stereo.ui_streifen = [Vector2(0.04, 0.17)]
 	haupt.stereo.messen(true)
 	_weiter()
+
+
+func _welt_bauen(neu: Flugwelt) -> void:
+	if _welt != null:
+		_welt.queue_free()
+	_welt = neu
+	_welt.automatik = true
+	_welt.kopf = haupt.stereo
+	haupt.stereo.add_sibling(_welt)
+	_welt.vorspann_ueberspringen()
 
 
 func ende() -> void:
@@ -63,6 +70,8 @@ func _weiter() -> void:
 	haupt.stereo.stufe = s[2]
 	haupt.stereo.augen_erzwingen = s[1]
 	haupt.stereo.direkt = s[3]
+	if s[4] == "erde":
+		_welt_bauen(Orbitflug.new(7))
 	_welt.weglassen(s[4])
 	_oben.text = "Leistungstest %d von %d:   %s\nBitte nichts drücken …" % [_nr + 1, STUFEN.size(), s[0].strip_edges()]
 	haupt.stereo.ui_neu()

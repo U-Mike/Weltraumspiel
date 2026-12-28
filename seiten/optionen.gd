@@ -2,12 +2,12 @@ extends Seite
 ## Einstellungen. Aus dem Hauptmenue und aus der Pause erreichbar.
 
 const LISTE := [
-	["stereo", "Bild"], ["tiefe", "3D-Tiefe"], ["augen_tauschen", "Augen tauschen"], ["cockpit", "Ansicht"],
+	["stereo", "Bild"], ["tiefe", "3D-Tiefe"], ["augen_tauschen", "Augen tauschen"], ["cockpit", "Ansicht"], ["schwierigkeit", "Schwierigkeit (ab nächstem Start)"],
 	["qualitaet", "Schärfe"], ["schnelle_ausgabe", "Schnelle Bildausgabe"], ["bildrate_zeigen", "Bildrate anzeigen"], ["empfindlichkeit", "Lenkung: Empfindlichkeit"],
-	["hoch_umkehren", "Oben und unten umkehren"], ["lenkhilfe", "Lenkhilfe zum Ring"], ["autofeuer", "Laser feuert von allein"],
+	["hoch_umkehren", "Oben und unten umkehren"], ["lenkhilfe", "Lenkhilfe zum Ziel"], ["autofeuer", "Laser feuert von allein"],
 	["ruhige_kamera", "Ruhige Kamera"], ["randabdunklung", "Rand abdunkeln bei Boost"], ["musik", "Musik"], ["effekte", "Effekte"],
 ]
-const HOEHE := 54.0
+const HOEHE := 51.0
 
 var zurueck: Callable
 var _wahl := 0
@@ -38,6 +38,7 @@ func _wert(n: String) -> String:
 	match n:
 		"stereo": return "3D (zwei Bildhälften)" if w else "2D"
 		"cockpit": return "Cockpit" if w else "hinter dem Schiff"
+		"schwierigkeit": return Einstellungen.SCHWIERIGKEITEN[w]
 		"qualitaet": return Einstellungen.QUALITAETEN[w]
 		"tiefe": return "%d von 10%s" % [w, "   (Standard)" if w == 4 else ""]
 	if w is bool:

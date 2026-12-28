@@ -3,7 +3,7 @@ extends Node
 ## Bildschirmfotos aller Seiten in 2D und 3D.
 ## Aufruf: godot res://werkzeuge/pruefung.tscn -- ZIELORDNER
 
-const SEITEN := ["diagnose", "info", "tasten", "sensoren", "brille", "testbild", "ergebnis", "teilen", "optionen", "quellen"]
+const SEITEN := ["diagnose", "info", "tasten", "sensoren", "brille", "testbild", "ergebnis", "teilen", "optionen", "quellen", "einweisung"]
 
 var _fehler := 0
 var _ordner := "user://"
@@ -26,8 +26,15 @@ func _ready() -> void:
 	_neigen()
 	await _streifen()
 	_schaerfe()
-	await _runde()
-	if a.size() > 1:
+	if a.size() > 1 and a[1] == "mission":
+		await _mission()
+	else:
+		await _runde()
+	if a.size() > 1 and a[1] == "mission":
+		pass
+	elif a.size() > 1 and a[1].begins_with("saturn"):
+		await _saturnfotos(a[1])
+	elif a.size() > 1:
 		await _flugfotos()
 	else:
 		await _fotos()
@@ -111,7 +118,7 @@ func _tasten() -> void:
 	_haupt.menue_wahl = 0
 	taste.call(19, true)
 	taste.call(19, false)
-	_soll(_haupt.menue_wahl == 6, "Menue laeuft oben herum")
+	_soll(_haupt.menue_wahl == 7, "Menue laeuft oben herum")
 	_haupt.diagnose_wahl = 2
 	_haupt.diagnose()
 	taste.call(23, true)
@@ -236,10 +243,12 @@ func _schaerfe() -> void:
 	_haupt.stereo.anwenden()
 
 
-func _flug(keim: int) -> Seite:
+func _flug(keim: int, mission := "orbit", ab := {}) -> Seite:
 	var f: Seite = load("res://seiten/flug.gd").new()
 	f.automatik = true
 	f.fester_kurs = keim
+	f.mission = mission
+	f.fortsetzen = ab
 	_haupt.oeffnen(f)
 	f.set_process(false)
 	# Vorbereitung hinter dem schwarzen Bild abwarten.
@@ -278,6 +287,157 @@ func _runde() -> void:
 	_haupt.menue()
 	await _bilder(2)
 	_soll(get_tree().root.find_children("*", "Flugwelt", true, false).is_empty(), "Flug wird aufgeraeumt")
+
+
+## Spielt die ganze Saturn-Mission, je einmal pro Schwierigkeit.
+func _mission() -> void:
+	print("Saturn-Mission")
+	for grad in 3:
+		Einstellungen.schwierigkeit = grad
+		var f := _flug([7, 22, 99][grad], "saturn")
+		var t := 0
+		var ab := -1
+		var start := Time.get_ticks_usec()
+		var gesehen := {}
+		while t < 60 * 900 and f._ergebnis == null:
+			f._process(1.0 / 60.0)
+			t += 1
+			if t % 700 == 0:
+				f._ok_kurz()
+			var w: Saturnflug = f.welt
+			if w.abschnitt != ab:
+				ab = w.abschnitt
+				print("          %4d s  Abschnitt %d  Punkte %d  Stoesse %d  Schild %.2f" % [t / 60, ab + 1, w.punkte, w.zusammenstoesse, w.schild])
+			if f._sprecher.text != "":
+				gesehen[f._nachricht.text] = true
+		var w: Saturnflug = f.welt
+		print("          %s: %d s, Punkte %d, Ringe %d/%d, Proben %d, Eis %d, Kristalle %d, Stoesse %d, Rest %d s, Funk %d, Entdeckt %s, Grund %s, Rechenzeit %.2f ms je Bild" % [
+			Einstellungen.SCHWIERIGKEITEN[grad], roundi(w.flugzeit), w.punkte, w.ringe_getroffen, w.ringe_gesamt, w.proben, w.asteroiden, w.kristalle,
+			w.zusammenstoesse, roundi(w.restzeit), gesehen.size(), w.entdeckungen, w.grund, (Time.get_ticks_usec() - start) / 1000.0 / t])
+		_soll(f._ergebnis != null and w.fertig and w.proben == 8, "Mission laeuft bis zum Ende (%s)" % Einstellungen.SCHWIERIGKEITEN[grad])
+		await _bilder(1)
+	Einstellungen.schwierigkeit = 1
+	# Fortsetzen: Jeder Abschnitt muss auch einzeln starten.
+	for nr in range(1, 5):
+		var f := _flug(5, "saturn", {"abschnitt": nr, "punkte": 1234, "proben": 8 if nr > 1 else 0})
+		for i in 600:
+			f._process(1.0 / 60.0)
+		_soll(f.welt.abschnitt == nr and f.welt.punkte >= 1234 and not f.welt.gescheitert, "Fortsetzen ab Abschnitt %d" % (nr + 1))
+		await _bilder(1)
+	# Scheitern: Schild so lange leeren, bis keine Reparatur mehr uebrig ist.
+	var f := _flug(5, "saturn", {"abschnitt": 3, "punkte": 500, "proben": 8})
+	for i in 60:
+		f._process(1.0 / 60.0)
+	for i in 40:
+		f.welt._zusammenstoss(9.0)
+	f._process(1.0 / 60.0)
+	_soll(f._gescheitert and f._ergebnis != null, "Schild leer ohne Reparatur: gescheitert")
+	f.aktion("ok")
+	_soll(f._ergebnis == null and f.welt.abschnitt == 3 and f.welt.punkte == 500 and not f.welt.gescheitert, "OK versucht es ab demselben Abschnitt")
+	_haupt.menue()
+	await _bilder(2)
+	await _entdeckungen()
+	_spielstand()
+
+
+## Beide Verstecke anfliegen wie ein Spieler, danach die Mission mit echtem Ergebnis beenden.
+func _entdeckungen() -> void:
+	print("Entdeckungen")
+	Spielstand.profile = [Spielstand._LEER.duplicate(true)]
+	var f := _flug(7, "saturn", {"abschnitt": 1})
+	var w: Saturnflug = f.welt
+	var t := 0
+	var funde := 0
+	while t < 60 * 500 and f._ergebnis == null:
+		w.umweg = null
+		if w._sonde.visible and w.entdeckungen.is_empty():
+			w.umweg = w._sonde.position
+		elif w.abschnitt == Saturnflug.DAPHNIS and not "Streifflug an Daphnis" in w.entdeckungen and w._daphnis.position.z < w.ort.z and w.ort.distance_to(w._daphnis.position) < 420.0:
+			w.umweg = w._daphnis.position + Vector3(0, Saturnflug.DAPHNIS_RADIUS + 9.0, 0)
+		if w.im_abspann:
+			f.automatik = false
+		f._process(1.0 / 60.0)
+		t += 1
+		if w.entdeckungen.size() > funde:
+			funde = w.entdeckungen.size()
+			print("          %3d s  %s, Proben %d, Stoesse %d" % [t / 60, w.entdeckungen[-1], w.proben, w.zusammenstoesse])
+	_soll(w.entdeckungen.size() == 2, "Beide Verstecke sind im Flug erreichbar")
+	var m := Spielstand.mission("saturn")
+	_soll(w.fertig and m.get("punkte", 0) == w.punkte and Spielstand.daten()["guthaben"] > 500, "Ergebnis und Credits landen im Spielstand (%s)" % Spielstand.daten()["guthaben"])
+	_soll(Spielstand.daten()["entdeckungen"].size() == 2 and Spielstand.zwischenstand("saturn").is_empty(), "Entdeckungen gemerkt, Zwischenstand geleert")
+	await _bilder(2)
+	await _foto("ergebnis_mission", false)
+
+
+func _spielstand() -> void:
+	print("Spielstand")
+	var vorher: Array = Spielstand.profile.duplicate(true)
+	Spielstand.profile = [Spielstand._LEER.duplicate(true)]
+	Spielstand.zwischenstand_setzen("saturn", {"abschnitt": 2, "punkte": 77})
+	var e := Spielstand.abschliessen("probe", 1000, 2, 300, ["A", "A"])
+	_soll(e["lohn"] == 800 and Spielstand.daten()["guthaben"] == 800, "Erstbonus und Guthaben")
+	e = Spielstand.abschliessen("probe", 900, 3, 300, ["A"])
+	_soll(not e["rekord"] and Spielstand.mission("probe")["punkte"] == 1000 and Spielstand.mission("probe")["medaille"] == 3, "Bestwerte bleiben erhalten")
+	Spielstand.profile = []
+	Spielstand._ready()
+	_soll(Spielstand.daten()["guthaben"] == 1100 and Spielstand.zwischenstand("saturn").get("punkte") == 77 and Spielstand.daten()["entdeckungen"] == ["A"], "Nach dem Neuladen ist alles noch da")
+	Spielstand.profile = vorher
+	Spielstand.sichern()
+
+
+func _bis(f: Seite, sekunden: float) -> void:
+	for i in roundi(sekunden * 60.0):
+		f._process(1.0 / 60.0)
+
+
+func _saturnfotos(was: String) -> void:
+	Einstellungen.cockpit = was.ends_with("cockpit")
+	if was == "saturn1":
+		_haupt.oeffnen(load("res://seiten/einweisung.gd").new())
+		await _foto("einweisung", false)
+		Einstellungen.stereo = true
+		_haupt.stereo.anwenden()
+		await _foto("einweisung", true)
+		Einstellungen.stereo = false
+		_haupt.stereo.anwenden()
+		_haupt.menue()
+		await _foto("menue_saturn", false)
+		var f := _flug(7, "saturn")
+		var t := 0.0
+		for ziel: float in [2.5, 6.0, 7.6, 9.5, 14.0, 22.0, 34.0, 50.0, 54.0]:
+			_bis(f, ziel - t)
+			t = ziel
+			await _foto("a_%04.1f" % ziel, false)
+	else:
+		for nr: int in ([1, 2, 3, 4] if was == "saturn2" else [1, 3]):
+			var f := _flug(7, "saturn", {"abschnitt": nr, "proben": 8 if nr > 1 else 0})
+			var t := 0.0
+			for ziel: float in [[4.0, 9.0, 15.0, 30.0], [6.0, 14.0, 24.0, 28.0, 36.0], [6.0, 12.0, 20.0, 30.0], [8.0, 30.0, 40.0]][nr - 1]:
+				_bis(f, ziel - t)
+				t = ziel
+				await _foto("b%d_%04.1f" % [nr, ziel], false)
+			if nr == 3 and was == "saturn2":
+				while f.welt._ende_riese <= 0.0 and t < 160.0:
+					_bis(f, 0.1)
+					t += 0.1
+				_bis(f, 0.6)
+				await _foto("b3_knall", false)
+			if nr == 4:
+				while not f.welt.im_abspann and t < 160.0:
+					_bis(f, 0.1)
+					t += 0.1
+				for i in 3:
+					_bis(f, 2.0)
+					await _foto("b4_ende%d" % i, false)
+				_bis(f, 4.0)
+				await _foto("b4_ergebnis", false)
+			if nr == 2:
+				Einstellungen.stereo = true
+				_haupt.stereo.anwenden()
+				await _foto("b2", true)
+				Einstellungen.stereo = false
+				_haupt.stereo.anwenden()
+	Einstellungen.cockpit = false
 
 
 func _flugfotos() -> void:

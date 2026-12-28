@@ -11,7 +11,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 |---|---|---|
 | 1 | Diagnose-App | fertig, Bericht vom Gerät liegt vor (28.12.2026) |
 | 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | fertig. Nutzer am 28.12.2026: läuft flüssig, Fliegen macht Spaß, Lenkung gut, 3D-Tiefe angenehm, Neige-Anzeige stimmt |
-| 3 | Eine fertige Saturn-Mission | in Arbeit |
+| 3 | Eine fertige Saturn-Mission | programmiert, wartet auf den Test des Nutzers am Gerät |
 | 4 | Alle Planeten, Schiffe, Karriere, Upgrades | offen |
 | 5 | Rennen, freier Flug, Erfolge, tägliche Herausforderung | offen |
 | 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
@@ -43,6 +43,13 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 - `seiten/`: Bildschirmseiten. `hauptmenue`, `flug` (Anzeige, Pause, Ergebnis), `optionen`, `quellen`, Rest Diagnose.
 - `skripte/flug/flugwelt.gd`: Schiff, Kamera, Laser, Punkte. Läuft nur über `schritt(delta)`, Pause heißt: nicht rufen.
   `felder.gd` Asteroiden, Bruchstücke, Kristalle; `strecke.gd` Ringe; `effekte.gd` Laser und Splitter; `himmel.gd` Ferne.
+  `flugwelt.gd` ist nur das Grundgerüst, die Schauplätze sind `orbit.gd` und `saturn.gd` (überschreiben `_schauplatz`, `_ablauf` und weitere).
+- **Saturn-Mission** (`skripte/flug/saturn.gd`): Abstieg durch Ringe, acht Eisproben, Slalom an Daphnis in der Keeler-Lücke, Eisriese mit
+  sechs Schwachstellen und Zeitgrenze (`eisriese.gd`), Heimflug. Dazu zufällige Ereignisse und zwei versteckte Entdeckungen. Nach jedem
+  Abschnitt wird gesichert (`stand()`), bei leerem Schild oder abgelaufener Zeit geht es ab dem letzten Abschnitt weiter.
+- `skripte/spielstand.gd`: Guthaben, Medaillen, Entdeckungen, Zwischenstände. Mehrere Profile sind im Aufbau schon vorgesehen.
+- Saturn: Licht und Ringschatten stecken fertig in `grafik/saturn.jpg` (`werkzeuge/saturn_backen.py`). Ändert sich dort die Lage von
+  Sonne oder Planet, müssen die Konstanten in `himmel.gd` mitgeändert werden. Die Ringebene liegt immer auf Höhe 0.
 - `skripte/schaerfe.gd`: automatische Auflösung. `skripte/klang.gd`: Musik und Effekte.
 - Licht: kein Godot-Licht, alles „unshaded“ mit eigener Rechnung in `shader/licht.gdshaderinc` (spart Leistung).
 - Lenken: Achsen ohne Taste gleiten sanft zum nächsten Ring (Lenkhilfe), weil das Gerät nur eine Taste auf einmal meldet.
@@ -67,13 +74,15 @@ Leistung am Gerät (Bericht 0.1.18, Flug in 3D nur 27 Bilder/s, selbst bei 2x640
 Weitere Idee: Multiview (beide Augen in einem Durchgang, über `XRInterfaceExtension`).
 
 Grafik neu erzeugen: NASA-Karten laden (Adressen in CREDITS.md), `himmel_erzeugen.py QUELLE ROH`, `erde_backen.py ROH grafik/erde_orbit.jpg`, `netze_erzeugen.py ROH`,
-dann `godot --headless -s res://werkzeuge/netze_bauen.gd -- ROH`. Klänge: `toene_erzeugen.py toene`.
+dann `godot --headless -s res://werkzeuge/netze_bauen.gd -- ROH`. Klänge: `toene_erzeugen.py toene`,
+Musik für Saturn und den Eisriesen: `musik_erzeugen.py toene`. Saturn: `saturn_backen.py QUELLE ZIEL` (braucht scipy).
 
 ## Prüfen und bauen
 
 - Am PC: `godot --headless --import`, dann `godot res://werkzeuge/pruefung.tscn -- ZIELORDNER`
   (prüft Kameras, Tastenlogik, Sternenhimmel und drei ganze Flugrunden, macht Fotos aller Seiten).
-  Mit einem weiteren Wort hinter ZIELORDNER entstehen stattdessen Fotos aus dem Flug.
+  Ein weiteres Wort hinter ZIELORDNER wählt anderes: `flug` Fotos aus dem Erdorbit, `mission` spielt die Saturn-Mission in allen drei
+  Schwierigkeiten samt Fortsetzen, Scheitern und Spielstand, `saturn1`, `saturn2`, `saturn3cockpit` Fotos aus der Mission.
 - GitHub Actions (`.github/workflows/apk.yml`) baut bei jedem Push, prüft die APK, bedient sie im Android-TV-Emulator
   (Android 11) und legt sie als Release ab. Version ist `0.1.<Baunummer>`, der Versionscode ist die Baunummer.
 - Emulatorfotos ansehen: Im Protokoll des Emulator-Jobs steht zwischen `BILD-ANFANG` und `BILD-ENDE` eine Übersicht als
@@ -85,11 +94,16 @@ dann `godot --headless -s res://werkzeuge/netze_bauen.gd -- ROH`. Klänge: `toen
   `https://github.com/U-Mike/Weltraumspiel/releases/latest/download/Weltraumspiel.apk`. Diesen Link nach jeder Phase nennen.
 - Der Paketname `de.weltraumspiel.pilot` und der Schlüssel dürfen sich nie ändern, sonst gehen Updates nicht mehr.
 
-## Geprüft und nicht geprüft (Phase 2)
+## Geprüft und nicht geprüft (Phase 3, Saturn)
 
-- Geprüft am PC: Kamera-Rechenwerte, Tasten, Pause, ganze Runden mit Autopilot (nur eine Taste auf einmal), Fotos in 2D und 3D.
-- Geprüft im Android-TV-Emulator: Bedienung nur mit Tasten, Vorspann, Flug, Pause, Cockpit, alle Diagnoseseiten.
-- **Nicht geprüft:** Spielgefühl, Klang, räumlicher Eindruck und Bildrate am echten Gerät.
+- Geprüft am PC: ganze Mission mit Autopilot in allen drei Schwierigkeiten (rund 4 Minuten 20 ohne Umwege, ein Mensch braucht länger),
+  Fortsetzen ab jedem Abschnitt, Scheitern, Spielstand, beide Verstecke erreichbar, Fotos in 2D, 3D und Cockpit.
+- Der Emulator-Test bedient Einweisung, Mission, Pause, Erdorbit und Diagnose nur mit Tasten.
+- Prüfläufe, die gleichzeitig starten, stören sich beim „Bericht im WLAN“ (Port 8080). Dann einzeln wiederholen.
+- Leistung am PC: Erdorbit unverändert, Saturn je Bild rund 1,8-mal so lang. Fast alles davon ist das Entpacken komprimierter Texturen
+  in Software (ohne die Ringkörnung 365 statt 601 ms), das der Grafikchip des Geräts selbst kann. Der Leistungstest der App misst jetzt am Saturn.
+- **Nicht geprüft:** Bildrate am Saturn, Spielgefühl, Schwierigkeit, Klang der neuen Musik und räumlicher Eindruck am echten Gerät.
+- Reserve, falls es ruckelt: Projekteinstellung `use_nearest_mipmap_filter` (halber Aufwand je Textur, evtl. sichtbare Kanten in den Ringen).
 
 ## VITURE SDK für Kopfbewegung (Recherche für Phase 6)
 

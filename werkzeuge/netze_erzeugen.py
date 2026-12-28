@@ -214,23 +214,41 @@ def ikosaeder(fein):
     return np.array(p), d
 
 
-def fels(keim, fein, krater):
+def fels(keim, fein, krater, schnitte=7, form=(1.12, .84, .95)):
     r = np.random.default_rng(keim); p, d = ikosaeder(fein)
     h = np.ones(len(p))
     for f, st in ((1.3, .20), (2.6, .10), (5., .05)):
         for _ in range(5):
             a = r.normal(size=3); a /= np.linalg.norm(a); h += st * .45 * np.sin(p @ a * f * 2.2 + r.uniform(0, 6.3))
-    for _ in range(7):                                                              # abgeschlagene Flaechen
+    for _ in range(schnitte):                                                              # abgeschlagene Flaechen
         a = r.normal(size=3); a /= np.linalg.norm(a); g = r.uniform(.72, .92); c = p @ a
         h = np.where(c > .1, np.minimum(h, g / np.maximum(c, .1)), h)
     ton = np.full(len(p), .62)
     for _ in range(krater):
         a = r.normal(size=3); a /= np.linalg.norm(a); w = np.arccos(np.clip(p @ a, -1, 1)) / r.uniform(.25, .55)
         h += np.where(w < 1, -.13 * (1 - w ** 2), .05 * np.exp(-((w - 1) * 6) ** 2)); ton += np.where(w < 1, -.16 * (1 - w), .22 * np.exp(-((w - 1) * 5) ** 2))
-    q = p * h[:, None] * np.array((1.12, .84, .95)); n = Netz()
+    q = p * h[:, None] * np.array(form); n = Netz()
     for a, b, c in d:
         t = float(np.clip(ton[[a, b, c]].mean(), .2, 1)); n.dreieck(q[a], q[b], q[c], (t, t, t))
     n.weich = 60
+    return n
+
+
+def sonde():
+    """Alte, stillgelegte Raumsonde (eigener Entwurf), leicht beschaedigt. Schuessel zeigt nach +Y."""
+    n = Netz(); w = np.arange(20) * 2 * np.pi / 20
+    pr = [(.05, .0), (.7, .08), (1.4, .34), (1.95, .72)]
+    k = [[(r * np.cos(t), y + .9, r * np.sin(t)) for t in w] for r, y in pr]
+    n.gitter(k[::-1], lambda i, j: GRAU if j % 5 == 0 else WEISS, .5); n.gitter([[(r * np.cos(t), y + .84, r * np.sin(t)) for t in w] for r, y in pr], DUNKEL)
+    for t in (0, 2.09, 4.19): n.rohr((1.3 * np.cos(t), 1.2, 1.3 * np.sin(t)), (0, 2.3, 0), .03, .03, GRAU, 5)
+    n.rohr((0, 2.2, 0), (0, 2.45, 0), .16, .10, WEISS, 8)
+    n.rohr((0, -.9, 0), (0, .9, 0), .75, .75, (.58, .40, .10), 10, .5)
+    n.rohr((0, -1.5, 0), (0, -.9, 0), .42, .30, DUNKEL, 10)
+    n.rohr((0, 0, .7), (.4, -.2, 6.5), .05, .03, GRAU, 5); n.kasten((.4, -.2, 6.6), (.25, .25, .5), WEISS)
+    n.rohr((.7, 0, 0), (3.2, -.7, -.6), .07, .07, GRAU, 6); n.rohr((3.0, -.65, -.5), (4.4, -1.05, -.9), .26, .26, DUNKEL, 8, .5)
+    n.rohr((-.7, .2, 0), (-1.9, -.1, .2), .07, .05, GRAU, 6); n.kasten((-2.1, -.15, .2), (.5, .4, .7), (.62, .44, .12), .5, (20, 30, 10))
+    n.kasten((0, -.3, -.85), (.5, .5, .35), WEISS, .5); n.rohr((0, -.3, -1.0), (0, -.3, -1.5), .14, .16, DUNKEL, 8)
+    n.kasten((0, 2.52, 0), (.12, .12, .12), (1., .1, .05), 1.)
     return n
 
 
@@ -298,6 +316,7 @@ def fertig(name, n, weit, uvmass):
 ziel = sys.argv[1]
 if __name__ == '__main__':
     auftraege = [('schiff', schiff(), 1.6, .5), ('cockpit', cockpit(), 1.8, .5), ('cockpit_schirme', cockpit_schirme(), 0, 1), ('station', station(), 14, .11),
-                 ('fels_a', fels(5, 3, 7), .6, .55), ('fels_b', fels(8, 3, 9), .6, .55), ('fels_mittel', fels(21, 2, 5), .6, .55), ('fels_klein', fels(33, 1, 2), 0, .55), ('ring', ring(), 0, 1), ('kristall', kristall(), 0, 1)]
+                 ('fels_a', fels(5, 3, 7), .6, .55), ('fels_b', fels(8, 3, 9), .6, .55), ('fels_mittel', fels(21, 2, 5), .6, .55), ('fels_klein', fels(33, 1, 2), 0, .55), ('ring', ring(), 0, 1), ('eis_klein', fels(14, 0, 0, 4), 0, .55),
+                 ('eisriese', fels(77, 3, 4, 13, (1.1, .9, 1.)), .5, .55), ('daphnis', fels(58, 3, 12, 3, (1.25, .82, .95)), .4, .55), ('sonde', sonde(), 1.2, .5), ('kristall', kristall(), 0, 1)]
     with ProcessPoolExecutor(4) as pool:
         for r in pool.map(fertig, *zip(*auftraege)): print(r)

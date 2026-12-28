@@ -11,6 +11,7 @@ const FELD := 300.0
 const STUECKE := 22
 const KRISTALLE := 14
 ## Netz, Anzahl, kleinster und groesster Radius
+const EIS := [["fels_a", 5, 5.5, 10.0], ["fels_b", 5, 4.0, 7.0], ["fels_mittel", 46, 1.2, 3.4]]
 const SORTEN := [["fels_a", 6, 7.0, 12.0], ["fels_b", 6, 5.0, 8.0], ["fels_mittel", 48, 1.6, 4.6]]
 
 var orte := PackedVector3Array()
@@ -18,7 +19,13 @@ var radien := PackedFloat32Array()
 var leben := PackedFloat32Array()
 var frei_ort := Vector3.ZERO
 var frei_radius := 130.0
-## Bruchstuecke: [Ort, Tempo, Radius, Leben, Ablaufzeit, Meteor]. Leben 0 = frei.
+## Halbe Dicke der Ringebene. 0 = Feld in alle Richtungen endlos.
+var flach := 0.0
+## Nur so viele grosse Brocken werden aufgestellt.
+var hoechstens := 60
+## Freie Gasse laengs der Z-Achse: Mitte x und halbe Breite (0 = keine).
+var gasse := Vector2.ZERO
+## Bruchstuecke: [Ort, Tempo, Radius, Leben, Ablaufzeit, gluehend]. Leben 0 = frei.
 var stuecke: Array[Array] = []
 ## Kristalle: [Ort, Tempo, da]
 var kristalle: Array[Array] = []
@@ -35,12 +42,15 @@ var _kristall_menge: MultiMesh
 var _zufall := RandomNumberGenerator.new()
 
 
-func _init(keim := 1) -> void:
+func _init(keim := 1, dicke := 0.0) -> void:
+	flach = dicke
+	if flach > 0.0:
+		frei_radius = 0.0
 	_zufall.seed = keim
 	var stein := Himmel.material("brocken", {"oberflaeche": load("res://grafik/oberflaeche.png"), "feld": FELD})
 	_mat.append(stein)
-	for sorte in SORTEN.size():
-		var s: Array = SORTEN[sorte]
+	for sorte in _sorten().size():
+		var s: Array = _sorten()[sorte]
 		for i: int in s[1]:
 			var k := MeshInstance3D.new()
 			k.mesh = load("res://netze/%s.res" % s[0])
@@ -51,14 +61,20 @@ func _init(keim := 1) -> void:
 			_brocken.append(k)
 			_menge_von.append(sorte)
 			orte.append(Vector3(_zufall.randf(), _zufall.randf(), _zufall.randf()) * FELD)
+			if flach > 0.0:
+				orte[-1].y = _zufall.randfn() * flach * 0.55
 			radien.append(1.0)
 			leben.append(0.0)
 			_seite.append(Vector3.ONE * 1e6) # Damit der erste Schritt jeden Brocken aufstellt.
 	# Kleine Brocken nur fuers Auge, ohne Treffer.
-	var klein := _menge(load("res://netze/fels_klein.res"), 60, "fels", 150.0)
-	for i in 60:
-		klein.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _zufall.randf_range(0.12, 0.45)),
-			Vector3(_zufall.randf(), _zufall.randf(), _zufall.randf()) * 150.0))
+	var viele := 260 if flach > 0.0 else 60
+	var klein := _menge(load("res://netze/eis_klein.res" if flach > 0.0 else "res://netze/fels_klein.res"), viele, "fels", 190.0 if flach > 0.0 else 150.0)
+	_mat[-1].set_shader_parameter("flach", 1.0 if flach > 0.0 else 0.0)
+	for i in viele:
+		var wo := Vector3(_zufall.randf(), _zufall.randf(), _zufall.randf()) * (190.0 if flach > 0.0 else 150.0)
+		if flach > 0.0:
+			wo.y = _zufall.randfn() * flach * 0.40
+		klein.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _zufall.randf_range(0.12, 0.45) * (1.5 if flach > 0.0 else 1.0)), wo))
 		klein.set_instance_custom_data(i, Color(_zufall.randf(), _zufall.randf(), _zufall.randf(), _zufall.randf()))
 	_stueck_menge = _menge(load("res://netze/fels_mittel.res"), STUECKE, "fels", 0.0)
 	_meteor_menge = _menge(load("res://netze/fels_klein.res"), STUECKE, "fels", 0.0)
@@ -73,6 +89,10 @@ func _init(keim := 1) -> void:
 		kristalle.append([Vector3.ZERO, Vector3.ZERO, false])
 		_kristall_menge.set_instance_transform(i, _lage_klein(Vector3.ZERO, 0.0))
 		_kristall_menge.set_instance_custom_data(i, Color(_zufall.randf(), 0, 0, 0))
+
+
+func _sorten() -> Array:
+	return EIS if flach > 0.0 else SORTEN
 
 
 func _menge(netz: Mesh, anzahl: int, shader: String, feld: float) -> MultiMesh:
@@ -105,18 +125,29 @@ static func _lage_klein(ort: Vector3, r: float) -> Transform3D:
 
 ## Neuer Brocken am selben Platz, sobald der alte weit hinter uns liegt.
 func _erneuern(i: int, ort: Vector3) -> void:
-	var s: Array = SORTEN[_menge_von[i]]
+	var s: Array = _sorten()[_menge_von[i]]
 	radien[i] = lerpf(s[2], s[3], pow(_zufall.randf(), 1.8))
 	leben[i] = ceilf(radien[i] * 0.95)
 	var k := _brocken[i]
 	k.transform = Transform3D(k.basis.orthonormalized().scaled(Vector3.ONE * radien[i]), ort)
-	k.visible = ort.distance_to(frei_ort) > frei_radius
+	k.visible = i < hoechstens and ort.distance_to(frei_ort) > frei_radius and absf(ort.x - gasse.x) >= gasse.y
+	if not k.visible and (i >= hoechstens or gasse.y > 0.0):
+		leben[i] = 0.0
+
+
+## Stellt alle Brocken neu auf, zum Beispiel nach einem Wechsel des Abschnitts.
+## Was gerade nah vor dem Schiff ist, bleibt stehen, sonst wuerde es sichtbar verschwinden.
+func neu_aufstellen(schiff: Vector3) -> void:
+	for i in orte.size():
+		var r := lage(i, schiff)
+		if r.length() > 110.0:
+			_erneuern(i, schiff + r)
 
 
 ## Lage des Brockens relativ zum Schiff.
 func lage(i: int, mitte: Vector3) -> Vector3:
 	var r := orte[i] - mitte
-	return Vector3(r.x - FELD * roundf(r.x / FELD), r.y - FELD * roundf(r.y / FELD), r.z - FELD * roundf(r.z / FELD))
+	return Vector3(r.x - FELD * roundf(r.x / FELD), r.y if flach > 0.0 else r.y - FELD * roundf(r.y / FELD), r.z - FELD * roundf(r.z / FELD))
 
 
 func shader_folgen(mitte: Vector3) -> void:
@@ -235,6 +266,14 @@ func kristall(ort: Vector3, anzahl: int) -> void:
 		if not kristalle[i][2]:
 			kristalle[i] = [ort, Vector3(_zufall.randfn(), _zufall.randfn(), _zufall.randfn()) * 3.0, true]
 			anzahl -= 1
+
+
+## Ein ruhender Kristall an fester Stelle.
+func kristall_setzen(ort: Vector3) -> void:
+	for i in KRISTALLE:
+		if not kristalle[i][2]:
+			kristalle[i] = [ort, Vector3.ZERO, true]
+			return
 
 
 ## Kristalle fliegen dem Schiff entgegen. Liefert die Zahl der eingesammelten.

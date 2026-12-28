@@ -7,6 +7,7 @@ render_mode unshaded;
 uniform sampler2D oberflaeche : filter_linear_mipmap, repeat_enable;
 uniform vec3 mitte;
 uniform float feld = 0.0;
+uniform float flach = 0.0; // 1 = Hoehe steht fest (Ringebene), nur seitlich endlos
 uniform vec4 frei = vec4(0.0); // Kugel ohne Asteroiden (Station)
 uniform vec3 gluehen = vec3(0.0);
 varying vec3 sonnig;
@@ -18,6 +19,7 @@ void vertex() {
 	float sichtbar = 1.0;
 	if (feld > 0.0) {
 		vec3 rel = mod(ort - mitte + feld * 0.5, feld) - feld * 0.5;
+		rel.y = mix(rel.y, ort.y - mitte.y, flach);
 		// Am Feldrand auf null schrumpfen, damit nichts aufploppt.
 		sichtbar = smoothstep(feld * 0.5, feld * 0.40, length(rel)) * step(frei.w, distance(mitte + rel, frei.xyz));
 		ort = mitte + rel;

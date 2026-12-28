@@ -1,12 +1,16 @@
 extends Node
 ## Musik und Effekte. Lautstaerken kommen aus den Einstellungen (0 bis 10).
 
-const EFFEKTE: Array[String] = ["laser", "explosion_gross", "explosion_klein", "treffer", "ring", "kristall", "impuls", "schub", "klick", "warnung"]
+const EFFEKTE: Array[String] = ["laser", "explosion_gross", "explosion_klein", "treffer", "ring", "kristall", "impuls", "schub", "klick", "warnung", "bergung", "signal"]
+const MUSIK: Array[String] = ["orbit", "saturn", "spannung"]
 
 var _klaenge := {}
 var _spieler: Array[AudioStreamPlayer] = []
 var _nr := 0
+var _stuecke := {}
 var _musik: AudioStreamPlayer
+var _musik_name := ""
+var _blende: Tween
 var _triebwerk: AudioStreamPlayer
 var _schub := 0.0
 
@@ -20,8 +24,9 @@ func _ready() -> void:
 	for i in 10:
 		_spieler.append(_neu())
 	_musik = _neu()
-	_musik.stream = load("res://toene/musik_orbit.ogg")
-	(_musik.stream as AudioStreamOggVorbis).loop = true
+	for n in MUSIK:
+		_stuecke[n] = load("res://toene/musik_%s.ogg" % n)
+		(_stuecke[n] as AudioStreamOggVorbis).loop = true
 	_triebwerk = _neu()
 	_triebwerk.stream = load("res://toene/triebwerk.ogg")
 	(_triebwerk.stream as AudioStreamOggVorbis).loop = true
@@ -46,11 +51,24 @@ func effekt(n: String, hoehe := 1.0, laut := 0.0) -> void:
 	s.play()
 
 
-func musik(an: bool) -> void:
-	if an and not _musik.playing:
+## Spielt ein Stueck, blendet dabei vom vorigen ueber. Leer = Stille.
+func musik(n: String) -> void:
+	if n == _musik_name or _musik == null:
+		return
+	_musik_name = n
+	if _blende != null:
+		_blende.kill()
+	_blende = create_tween()
+	if _musik.playing and not _musik.stream_paused:
+		_blende.tween_property(_musik, "volume_db", -45.0, 0.9)
+	if n == "":
+		_blende.tween_callback(_musik.stop)
+		return
+	_blende.tween_callback(func() -> void:
+		_musik.stream = _stuecke[n]
+		_musik.volume_db = _musik_laut()
 		_musik.play()
-	elif not an:
-		_musik.stop()
+		_musik.stream_paused = Einstellungen.musik <= 0)
 
 
 ## 0 = aus, 1 = Reiseflug, 2 = Boost
@@ -66,9 +84,13 @@ func triebwerk(schub: float) -> void:
 
 
 func _anpassen() -> void:
-	_musik.volume_db = _db(Einstellungen.musik) - 5.0
+	_musik.volume_db = _musik_laut()
 	_musik.stream_paused = Einstellungen.musik <= 0
 	triebwerk(_schub)
+
+
+func _musik_laut() -> float:
+	return _db(Einstellungen.musik) - 5.0
 
 
 func _db(stufe: int) -> float:

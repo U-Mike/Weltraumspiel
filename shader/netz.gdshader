@@ -24,7 +24,7 @@ void vertex() {
 	s_ = dot(n, sonne);
 	float sp = pow(max(dot(n, normalize(sonne + v)), 0.0), 38.0) * step(0.0, s_);
 	sonnig = f * vec3(1.45, 1.36, 1.24) * matt;
-	grund = f * mix(vec3(glut * 1.6), vec3(0.11, 0.17, 0.27) * max(dot(n, erdschein) * 0.6 + 0.4, 0.0) + streulicht, matt);
+	grund = f * mix(vec3(glut * 1.6), scheinfarbe * max(dot(n, erdschein) * 0.6 + 0.4, 0.0) + streulicht, matt);
 	zusatz = glanz * (vec3(1.0, 0.95, 0.85) * sp * 0.55 + vec3(0.05, 0.09, 0.15) * rand * rand * rand)
 		+ vec3(0.3, 0.7, 1.0) * treffer * (0.15 + rand);
 }

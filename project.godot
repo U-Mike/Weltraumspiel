@@ -18,6 +18,7 @@ Einstellungen="*res://skripte/einstellungen.gd"
 Geraet="*res://skripte/geraet.gd"
 Eingabe="*res://skripte/eingabe.gd"
 Klang="*res://skripte/klang.gd"
+Spielstand="*res://skripte/spielstand.gd"
 
 [debug]
 
@@ -63,4 +64,16 @@ erdschein={
 spielzeit={
 "type": "float",
 "value": 0.0
+}
+scheinfarbe={
+"type": "vec3",
+"value": Vector3(0.11, 0.17, 0.27)
+}
+stein_a={
+"type": "vec3",
+"value": Vector3(0.5, 0.43, 0.37)
+}
+stein_b={
+"type": "vec3",
+"value": Vector3(0.4, 0.42, 0.46)
 }

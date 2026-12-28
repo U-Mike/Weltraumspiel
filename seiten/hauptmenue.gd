@@ -1,11 +1,12 @@
 extends Seite
-## Startbildschirm des Spiels mit der Erde im Hintergrund.
+## Startbildschirm des Spiels mit dem zuletzt besuchten Planeten im Hintergrund.
 
+const EINWEISUNG := preload("res://seiten/einweisung.gd")
 const FLUG := preload("res://seiten/flug.gd")
 const OPTIONEN := preload("res://seiten/optionen.gd")
 const TEILEN := preload("res://seiten/teilen.gd")
 const QUELLEN := preload("res://seiten/quellen.gd")
-const EINTRAEGE := 7
+const EINTRAEGE := 8
 
 var _zeilen: Array[Label] = []
 var _hinweis: Label
@@ -16,9 +17,10 @@ var _zeit := 0.0
 
 
 func start() -> void:
-	_himmel = Himmel.new()
+	_himmel = Himmel.new(haupt.menue_ort)
 	haupt.stereo.add_sibling(_himmel)
 	_station = Himmel._koerper(load("res://netze/station.res"), "netz", {"oberflaeche": load("res://grafik/oberflaeche.png"), "streulicht": 0.05}, Vector3(34, 12, -150), _himmel)
+	_station.visible = haupt.menue_ort == "erde"
 	haupt.stereo.stufe = 3
 	haupt.stereo.msaa = Viewport.MSAA_2X
 	haupt.stereo.bildebene = 40.0
@@ -34,11 +36,11 @@ func start() -> void:
 	grund.size = Vector2(1250, 1080)
 	add_child(grund)
 	text("WELTRAUMSPIEL", Vector2(RAND, 110), 104, Color.WHITE)
-	text("Flugprototyp:  Erdorbit", Vector2(RAND + 6, 240), 42, AKZENT)
+	text("Kapitel 1:  Saturn", Vector2(RAND + 6, 240), 42, AKZENT)
 	for i in EINTRAEGE:
-		_zeilen.append(text("", Vector2(RAND, 370 + i * 80), 54, BLASS, 1000))
+		_zeilen.append(text("", Vector2(RAND, 340 + i * 75), 50, BLASS, 1000))
 	_hinweis = text("", Vector2(RAND, 965), 36, BLASS)
-	Klang.musik(true)
+	Klang.musik("saturn" if haupt.menue_ort == "saturn" else "orbit")
 	_drehen()
 	_zeichnen()
 
@@ -55,12 +57,16 @@ func _process(delta: float) -> void:
 
 func _drehen() -> void:
 	RenderingServer.global_shader_parameter_set("spielzeit", _zeit)
+	if _himmel.art == "saturn":
+		haupt.stereo.global_transform = Saturnflug.fernblick(_himmel, _zeit * 0.004, 0.92) * Transform3D(Basis(Vector3.UP, 0.27), Vector3.ZERO)
+		_himmel.sterne_folgen(haupt.stereo.global_position)
+		return
 	haupt.stereo.global_transform = Transform3D(Basis.from_euler(Vector3(-0.10 + sin(_zeit * 0.07) * 0.02, 0.05 + sin(_zeit * 0.05) * 0.05, 0)), Vector3.ZERO)
 	_station.basis = Basis.from_euler(Vector3(0.35, 0.9, _zeit * 0.05))
 
 
 func _zeichnen() -> void:
-	var e := ["Fliegen", "Bild:  %s" % ("3D (zwei Bildhälften)" if Einstellungen.stereo else "2D"), "Einstellungen",
+	var e := ["Mission:  Saturn, Eis der Ringe", "Übungsrunde im Erdorbit", "Bild:  %s" % ("3D (zwei Bildhälften)" if Einstellungen.stereo else "2D"), "Einstellungen",
 		"Diagnose und Leistungstest", "Ergebnisse verschicken", "Quellen und Lizenzen", "Beenden"]
 	for i in EINTRAEGE:
 		_zeilen[i].text = ("›  " if i == haupt.menue_wahl else "    ") + e[i]
@@ -92,20 +98,23 @@ func aktion(n: String) -> void:
 func _oeffnen() -> void:
 	Klang.effekt("klick", 1.3)
 	match haupt.menue_wahl:
-		0: haupt.oeffnen(FLUG.new())
+		0: haupt.oeffnen(EINWEISUNG.new())
 		1:
+			haupt.menue_ort = "erde"
+			haupt.oeffnen(FLUG.new())
+		2:
 			Einstellungen.verstellen("stereo", 1)
 			_zeichnen()
-		2:
+		3:
 			var o: Seite = OPTIONEN.new()
 			o.zurueck = haupt.menue
 			haupt.oeffnen(o)
-		3: haupt.diagnose()
-		4:
+		4: haupt.diagnose()
+		5:
 			var t: Seite = TEILEN.new()
 			t.heim = "menue"
 			haupt.oeffnen(t)
-		5: haupt.oeffnen(QUELLEN.new())
-		6:
+		6: haupt.oeffnen(QUELLEN.new())
+		7:
 			_beenden_gefragt = true
 			_zeichnen()

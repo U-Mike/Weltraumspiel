@@ -17,5 +17,5 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + INSTANCE_CUSTOM.yzw * t + p * g, 1.0);
 }
 void fragment() {
-	ALBEDO = beleuchten(vec3(0.36, 0.32, 0.29) * COLOR.rgb * 1.4, normalize(n_welt), 0.02) + vec3(1.6, 0.55, 0.12) * heiss * heiss;
+	ALBEDO = beleuchten(stein_a * COLOR.rgb, normalize(n_welt), 0.02) + vec3(1.6, 0.55, 0.12) * heiss * heiss;
 }

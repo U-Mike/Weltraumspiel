@@ -1,11 +1,18 @@
 extends Seite
-## Flug im Erdorbit: Anzeige, Pause, Ergebnis.
+## Ein Flug: Anzeige, Pause, Ergebnis. Was dabei passiert, steht in skripte/flug/orbit.gd und saturn.gd.
 
 ## Hoechstens so lange bleibt das Bild am Anfang schwarz.
 const LADEN_MAX := 2.5
 const OPTIONEN := preload("res://seiten/optionen.gd")
 
+const EINWEISUNG := preload("res://seiten/einweisung.gd")
+const MEDAILLENFARBEN: Array[Color] = [AKZENT, Color(0.86, 0.55, 0.32), Color(0.80, 0.86, 0.92), Color(1.0, 0.82, 0.25)]
+
 var welt: Flugwelt
+## "orbit" oder "saturn"
+var mission := "orbit"
+## Zwischenstand, ab dem die Mission weitergeht. Leer = von vorn.
+var fortsetzen := {}
 ## Fuer die automatische Pruefung: fliegt von allein.
 var automatik := false
 var fester_kurs := 0
@@ -18,6 +25,12 @@ var _ring: Label
 var _rate: Label
 var _impuls: Label
 var _nachricht: Label
+var _sprecher: Label
+var _zusatz: Label
+var _funk_grund: ColorRect
+var _gross_name: Label
+var _gross_grund: ColorRect
+var _gross: ColorRect
 var _balken := {}
 var _balkenteile: Array[Control] = []
 var _pause: Control
@@ -29,7 +42,10 @@ var _frei := false
 var _hud_zeit := 0.0
 var _hud_stand := ""
 var _nachricht_rest := 0.0
+## Wartende Meldungen: [Sprecher, Text, Dauer, Farbe]
 var _schlange: Array[Array] = []
+var _laufend: Array = []
+var _gescheitert := false
 ## Vorbereitung hinter schwarzem Bild: gezaehlte Bilder, Dauer in s, Schrift zum Vorzeichnen.
 var _laedt := true
 var _lade_bilder := 0
@@ -54,7 +70,7 @@ func ende() -> void:
 	Einstellungen.geaendert.disconnect(_einstellungen)
 	_protokoll()
 	Klang.triebwerk(0.0)
-	Klang.musik(false)
+	Klang.musik("")
 	welt.queue_free()
 	haupt.stereo.msaa = Viewport.MSAA_DISABLED
 	haupt.stereo.ui_klein = false
@@ -65,10 +81,14 @@ func _starten() -> void:
 	if welt != null:
 		_protokoll()
 		welt.queue_free()
-	welt = Flugwelt.new(fester_kurs)
+	welt = Saturnflug.new(fester_kurs, fortsetzen) if mission == "saturn" else Orbitflug.new(fester_kurs)
 	welt.automatik = automatik
 	welt.kopf = haupt.stereo
 	welt.meldung.connect(_melden)
+	welt.funk.connect(_funken)
+	if welt is Saturnflug:
+		(welt as Saturnflug).zwischenstand.connect(_zwischenstand)
+	_schlange.clear()
 	haupt.stereo.add_sibling(welt)
 	haupt.stereo.szene_an = true
 	_flug_stufe = _stufe_name()
@@ -76,18 +96,23 @@ func _starten() -> void:
 	_schaerfe = Schaerfe.new(haupt.stereo, haupt.ergebnisse.get(_flug_stufe, []))
 	_messung.leeren()
 	_frei = false
-	_schlange = [["ERDORBIT", 3.0, AKZENT], ["Flieg durch die %d Ringe" % Flugwelt.RINGE, 3.2, TEXT],
-		["Steuerkreuz lenkt.   Der Laser feuert von allein." if Einstellungen.autofeuer else "Steuerkreuz lenkt.   OK schießt.", 4.0, TEXT],
-		["OK halten: Boost" + ("      OK kurz: Impulswelle" if Einstellungen.autofeuer else ""), 4.0, TEXT]]
+	var anfang: Array[Array] = []
+	for z: Array in welt.begruessung():
+		anfang.append(_eintrag(z[0], z[1], AKZENT if anfang.is_empty() else TEXT))
+	_schlange = anfang + _schlange
+	_laufend = []
+	_gescheitert = false
 	_nachricht_rest = 0.0
 	_nachricht.text = ""
+	_sprecher.text = ""
+	_funk_grund.visible = false
 	_hud_stand = ""
-	Klang.musik(true)
+	Klang.musik(mission)
 
 
 func _stufe_name() -> String:
 	# Mit der Versionsnummer, denn eine neue Fassung kann schneller oder langsamer sein.
-	return "schaerfe_%s_%s" % ["3d" if Einstellungen.stereo else "2d", Geraet.geraet().get("version", "")]
+	return "schaerfe_%s_%s_%s" % [mission, "3d" if Einstellungen.stereo else "2d", Geraet.geraet().get("version", "")]
 
 
 func _laden_beginnen() -> void:
@@ -140,7 +165,9 @@ func _streifen_melden() -> void:
 	var s: Array[Vector2] = []
 	if _ergebnis == null:
 		s.append(Vector2(0.045, 0.185))
-		if _nachricht.text != "":
+		if _sprecher.text != "":
+			s.append(Vector2(0.200, 0.362))
+		elif _nachricht.text != "":
 			s.append(Vector2(0.220, 0.330))
 		if not Einstellungen.cockpit:
 			s.append(Vector2(0.905, 0.970))
@@ -158,9 +185,30 @@ func _bauen() -> void:
 	_combo = _schild("", Vector2(90, 128), 46, WARNUNG, 700)
 	_ring = _schild("", Vector2(1130, 60), 54, TEXT, 700)
 	_ring.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_rate = _schild("", Vector2(1130, 128), 34, BLASS, 700)
-	_rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_nachricht = _schild("", Vector2(260, 250), 58, TEXT, 1400)
+	_zusatz = _schild("", Vector2(1130, 128), 40, WARNUNG, 700)
+	_zusatz.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_rate = _schild("", Vector2(610, 146), 32, BLASS, 700)
+	_rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gross_name = _schild("", Vector2(610, 56), 36, TEXT, 700)
+	_gross_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gross_grund = ColorRect.new()
+	_gross_grund.color = Color(0.1, 0.16, 0.24, 0.75)
+	_gross_grund.position = Vector2(660, 112)
+	_gross_grund.size = Vector2(600, 26)
+	_hud.add_child(_gross_grund)
+	_gross = ColorRect.new()
+	_gross.color = Color(1.0, 0.45, 0.20)
+	_gross.position = _gross_grund.position + Vector2(4, 4)
+	_hud.add_child(_gross)
+	_funk_grund = ColorRect.new()
+	_funk_grund.color = Color(0.01, 0.02, 0.05, 0.55)
+	_funk_grund.position = Vector2(270, 217)
+	_funk_grund.size = Vector2(1380, 172)
+	_funk_grund.visible = false
+	_hud.add_child(_funk_grund)
+	_sprecher = _schild("", Vector2(260, 218), 34, AKZENT, 1400)
+	_sprecher.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_nachricht = _schild("", Vector2(290, 250), 58, TEXT, 1340)
 	_nachricht.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for i in 3:
 		var n: String = ["Schild", "Boost", "Impuls"][i]
@@ -197,18 +245,19 @@ func _process(delta: float) -> void:
 	welt.eingabe = Eingabe.richtung() * Vector2(1, -1 if Einstellungen.hoch_umkehren else 1) if not automatik else welt.eingabe
 	if not automatik:
 		welt.boost_wunsch = Eingabe.dauer("ok") >= Eingabe.LANG
-	welt.schritt(delta)
+	if _ergebnis == null or mission == "orbit":
+		welt.schritt(delta)
 	_messung.bild()
 	_haenger_merken()
 	# Im Vorspann bleibt die Aufloesung stehen, ein Wechsel waere dort als Haenger zu sehen.
-	if not welt.im_vorspann:
+	if not welt.im_vorspann and not welt.im_abspann:
 		_schaerfe.bild(delta)
 	_streifen_melden()
 	haupt.stereo.stimmung(
 		clampf((welt.tempo - Flugwelt.TEMPO * 1.2) / Flugwelt.TEMPO_BOOST, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
-		pow(clampf(-haupt.stereo.global_basis.z.dot(Himmel.SONNE.normalized()), 0.0, 1.0), 14.0) * 0.30)
+		pow(clampf(-haupt.stereo.global_basis.z.dot(welt.himmel.sonne), 0.0, 1.0), 14.0) * 0.30)
 	_nachrichten(delta)
-	if not _frei and _ergebnis == null and welt.strecke.fertig():
+	if not _frei and _ergebnis == null and (welt.fertig or welt.gescheitert):
 		_ergebnis_zeigen()
 	_hud_zeit += delta
 	if _hud_zeit >= 0.15:
@@ -220,20 +269,50 @@ func _nachrichten(delta: float) -> void:
 	_nachricht_rest -= delta
 	if _nachricht_rest > 0.0:
 		return
-	var neu := ""
-	if not _schlange.is_empty():
-		var n: Array = _schlange.pop_front()
-		neu = n[0]
-		_nachricht_rest = n[1]
-		_nachricht.add_theme_color_override("font_color", n[2])
-	if neu != _nachricht.text:
-		_nachricht.text = neu
-		haupt.stereo.ui_neu(2)
+	_laufend = _schlange.pop_front() if not _schlange.is_empty() else []
+	var wer: String = "" if _laufend.is_empty() else _laufend[0]
+	var was: String = "" if _laufend.is_empty() else _laufend[1]
+	if not _laufend.is_empty():
+		_nachricht_rest = _laufend[2]
+	if was == _nachricht.text and wer == _sprecher.text:
+		return
+	_sprecher.text = wer
+	_nachricht.text = was
+	_funk_grund.visible = wer != ""
+	if was != "":
+		# Funk ist laenger und steht darum kleiner, unter dem Namen des Sprechers.
+		_nachricht.add_theme_font_size_override("font_size", 58 if wer == "" else 44)
+		_nachricht.position.y = 250 if wer == "" else 260
+		_nachricht.add_theme_color_override("font_color", _laufend[3])
+		if wer != "":
+			Klang.effekt("klick", 1.8)
+	haupt.stereo.ui_neu(2)
 
 
+static func _eintrag(wer: String, was: String, farbe: Color) -> Array:
+	return [wer, was, 1.7 + was.length() * (0.058 if wer != "" else 0.045), farbe]
+
+
+## Kurze Meldungen zu einem Ereignis kommen sofort. Ein unterbrochener Funkspruch laeuft danach noch einmal.
 func _melden(t: String, art: String) -> void:
-	_schlange.push_front([t, 1.8, {"gut": GUT, "warnung": WARNUNG, "schlecht": SCHLECHT}.get(art, TEXT)])
+	if not _laufend.is_empty() and _nachricht_rest > 0.8 and _laufend[0] != "":
+		_schlange.push_front(_laufend)
+	_schlange.push_front(["", t, 1.8, {"gut": GUT, "warnung": WARNUNG, "schlecht": SCHLECHT}.get(art, TEXT)])
+	_laufend = []
 	_nachricht_rest = 0.0
+
+
+func _funken(wer: String, was: String) -> void:
+	# Zu alte Sprueche passen nicht mehr zum Geschehen.
+	while _schlange.size() > 3:
+		_schlange.pop_front()
+	_schlange.append(_eintrag(wer, was, TEXT))
+
+
+func _zwischenstand(stand: Dictionary) -> void:
+	fortsetzen = stand
+	if not automatik:
+		Spielstand.zwischenstand_setzen(mission, stand)
 
 
 ## Die Oberflaeche kostet beim Neuzeichnen Zeit, darum nur bei sichtbarer Aenderung.
@@ -245,19 +324,28 @@ func _hud_zeichnen() -> void:
 		var a := haupt.stereo.aufloesung()
 		_messung.kuerzen()
 		rate = "%d Bilder/s   %d x %d" % [roundi(_messung.schnitt() / 2.0) * 2, a.x, a.y]
-	var stand := "%s|%s|%d|%d|%d|%s" % [werte, welt.im_vorspann, welt.punkte, v, welt.strecke.naechster, rate]
+	var rechts := welt.anzeige()
+	var gross := welt.grosser_balken()
+	var film := welt.im_vorspann or welt.im_abspann
+	var stand := "%s|%s|%d|%d|%s|%s|%s" % [werte, film, welt.punkte, v, rechts, rate, gross]
 	if stand == _hud_stand:
 		return
 	_hud_stand = stand
 	_punkte.text = _tausend(welt.punkte)
 	_combo.text = "x%d" % v if v > 1 else ""
-	_ring.text = "Freier Flug" if _frei else "Ring  %d / %d" % [mini(welt.strecke.naechster + 1, Flugwelt.RINGE), Flugwelt.RINGE]
+	_ring.text = rechts[0]
+	_zusatz.text = rechts[1]
 	_rate.text = rate
-	for l: Control in [_punkte, _combo, _ring, _rate]:
-		l.visible = not welt.im_vorspann
+	for l: Control in [_punkte, _combo, _ring, _zusatz, _rate]:
+		l.visible = not film
+	for l: Control in [_gross_name, _gross_grund, _gross]:
+		l.visible = not film and not gross.is_empty()
+	if not gross.is_empty():
+		_gross_name.text = gross[0]
+		_gross.size = Vector2(592.0 * clampf(gross[1], 0.0, 1.0), 18)
 	# Im Cockpit stehen diese Werte auf den Schirmen im Pult.
 	for b in _balkenteile:
-		b.visible = not Einstellungen.cockpit and not welt.im_vorspann
+		b.visible = not Einstellungen.cockpit and not film
 	var i := 0
 	for n: String in _balken:
 		var b: ColorRect = _balken[n]
@@ -276,6 +364,9 @@ func _ok_kurz() -> void:
 	if _pause != null or _ergebnis != null:
 		return
 	if welt.im_vorspann:
+		if welt.zeit > 1.0:
+			haupt.stereo.schleier(0.0)
+			welt.vorspann_ueberspringen()
 		return
 	if not Einstellungen.autofeuer:
 		welt.schuss_von_hand()
@@ -292,15 +383,24 @@ func aktion(n: String) -> void:
 		if n == "ok":
 			Klang.effekt("klick")
 			_ergebnis_weg()
+			if not _gescheitert:
+				fortsetzen = {}
 			_starten()
-		elif n == "runter":
+		elif n == "runter" and mission == "orbit":
 			_ergebnis_weg()
 			_frei = true
 			_hud_stand = ""
 		elif n == "zurueck":
-			haupt.menue()
+			_verlassen()
 	elif n == "zurueck":
 		_pause_an()
+
+
+func _verlassen() -> void:
+	if mission == "orbit":
+		haupt.menue()
+	else:
+		haupt.oeffnen(EINWEISUNG.new())
 
 
 # ---------------------------------------------------------------- Pause
@@ -340,7 +440,7 @@ func _pause_an() -> void:
 
 
 func _pause_zeichnen() -> void:
-	var e := ["Weiter", "Ansicht:  %s" % ("Cockpit" if Einstellungen.cockpit else "hinter dem Schiff"), "Einstellungen", "Neu starten", "Zum Hauptmenü"]
+	var e := ["Weiter", "Ansicht:  %s" % ("Cockpit" if Einstellungen.cockpit else "hinter dem Schiff"), "Einstellungen", "Ab hier neu versuchen" if not fortsetzen.is_empty() else "Neu starten", "Zum Hauptmenü" if mission == "orbit" else "Mission verlassen"]
 	for i in e.size():
 		_pause_zeilen[i].text = ("›  " if i == _pause_wahl else "    ") + e[i]
 		_pause_zeilen[i].add_theme_color_override("font_color", Color.WHITE if i == _pause_wahl else BLASS)
@@ -388,7 +488,7 @@ func _pause_aktion(n: String) -> void:
 				_pause_aus()
 				return
 			4:
-				haupt.menue()
+				_verlassen()
 				return
 	_pause_zeichnen()
 
@@ -408,28 +508,47 @@ func _einstellungen() -> void:
 # ---------------------------------------------------------------- Ergebnis
 
 func _ergebnis_zeigen() -> void:
-	var w := welt
-	var bonus := maxi(0, roundi((125.0 - w.flugzeit) * 20.0))
-	w.punkte += bonus
-	var rekord := int(haupt.ergebnisse.get("rekord", 0))
-	var medaille := "GOLD" if w.punkte >= 18000 and w.strecke.treffer >= 16 else ("SILBER" if w.punkte >= 9000 and w.strecke.treffer >= 13 else ("BRONZE" if w.strecke.treffer >= 9 else "geschafft"))
+	var e := welt.ergebnis()
+	_gescheitert = welt.gescheitert
 	_hud.visible = false
 	_ergebnis = _tafel()
-	_auf_tafel(_ergebnis, "Orbit-Runde:  %s" % medaille, Vector2(460, 165), 64, WARNUNG if medaille != "geschafft" else AKZENT)
-	var z := [["Ringe", "%d von %d" % [w.strecke.treffer, Flugwelt.RINGE]], ["Asteroiden", str(w.asteroiden)], ["Kristalle", str(w.kristalle)],
-		["Bester Combo", "x%d" % w.bester_combo], ["Zeit", "%d s   (Bonus %d)" % [roundi(w.flugzeit), bonus]], ["Punkte", _tausend(w.punkte)]]
-	for i in z.size():
-		_auf_tafel(_ergebnis, z[i][0], Vector2(460, 285 + i * 72), 46, BLASS, 400)
-		_auf_tafel(_ergebnis, z[i][1], Vector2(880, 285 + i * 72), 46, TEXT, 600)
-	_auf_tafel(_ergebnis, "Neuer Rekord!" if w.punkte > rekord else "Rekord:  %s" % _tausend(rekord), Vector2(460, 730), 46, GUT if w.punkte > rekord else BLASS)
-	_auf_tafel(_ergebnis, "OK: noch einmal     Runter: frei weiterfliegen     Zurück: Menü", Vector2(460, 850), 34, BLASS)
-	haupt.ergebnisse["rekord"] = maxi(rekord, w.punkte)
+	haupt.stereo.schleier(0.0)
+	haupt.stereo.ui_streifen = []
 	_schlange.clear()
+	_laufend = []
 	_nachricht.text = ""
-	Klang.effekt("ring", 1.5)
+	_sprecher.text = ""
+	Klang.triebwerk(0.0)
+	if _gescheitert:
+		_auf_tafel(_ergebnis, e["titel"], Vector2(460, 165), 64, SCHLECHT)
+		_auf_tafel(_ergebnis, e["grund"], Vector2(460, 320), 50, TEXT)
+		_auf_tafel(_ergebnis, "Du kannst es ab hier sofort noch einmal versuchen:", Vector2(460, 460), 44, BLASS)
+		_auf_tafel(_ergebnis, Saturnflug.ABSCHNITTE[(welt as Saturnflug).abschnitt], Vector2(460, 530), 54, WARNUNG)
+		_auf_tafel(_ergebnis, "Tipp: Die Schwierigkeit lässt sich vor dem Start der Mission ändern.", Vector2(460, 660), 38, BLASS)
+		_auf_tafel(_ergebnis, "OK: noch einmal ab hier     Zurück: Mission verlassen", Vector2(460, 850), 34, BLASS)
+		Klang.effekt("warnung", 0.7)
+	else:
+		var zeilen: Array = e["zeilen"]
+		_auf_tafel(_ergebnis, "%s:  %s" % [e["titel"], Spielstand.MEDAILLEN[e["medaille"]]], Vector2(460, 165), 62, MEDAILLENFARBEN[e["medaille"]])
+		zeilen.append(["Punkte", _tausend(welt.punkte)])
+		for i in zeilen.size():
+			_auf_tafel(_ergebnis, zeilen[i][0], Vector2(460, 285 + i * 68), 44, BLASS, 560)
+			_auf_tafel(_ergebnis, zeilen[i][1], Vector2(1040, 285 + i * 68), 44, TEXT, 480)
+		var alt := int(haupt.ergebnisse.get("rekord", 0))
+		var lohn := ""
+		if e.has("lohn"):
+			var s := {"alt": 0, "lohn": e["lohn"]} if automatik else Spielstand.abschliessen(mission, welt.punkte, e["medaille"], e["lohn"], (welt as Saturnflug).entdeckungen)
+			alt = s["alt"]
+			lohn = "+%d Credits%s        Guthaben:  %s" % [s["lohn"], "  (Erstbonus 500)" if s.get("erstes_mal", false) else "", _tausend(Spielstand.daten()["guthaben"])]
+		else:
+			haupt.ergebnisse["rekord"] = maxi(alt, welt.punkte)
+		_auf_tafel(_ergebnis, "Neuer Rekord!" if welt.punkte > alt else "Rekord:  %s" % _tausend(alt), Vector2(460, 712), 44, GUT if welt.punkte > alt else BLASS)
+		_auf_tafel(_ergebnis, lohn, Vector2(460, 776), 40, WARNUNG)
+		_auf_tafel(_ergebnis, "OK: noch einmal     Runter: frei weiterfliegen     Zurück: Menü" if mission == "orbit" else "OK: noch einmal von vorn     Zurück: weiter", Vector2(460, 850), 34, BLASS)
+		Klang.effekt("bergung", 0.8)
 	Eingabe.verwerfen()
 	haupt.stereo.ui_neu()
-	print("RUNDE-FERTIG %d" % w.punkte)
+	print("RUNDE-FERTIG %d" % welt.punkte)
 
 
 func _ergebnis_weg() -> void:
@@ -447,8 +566,8 @@ func _protokoll() -> void:
 	if Einstellungen.qualitaet == 0 and welt.flugzeit > 20.0 and not automatik:
 		haupt.ergebnisse[_flug_stufe] = _schaerfe.merken()
 	var liste: Array = haupt.ergebnisse.get("fluege", [])
-	liste.append("%s  %d s, %s, %s, Tiefe %d, Schaerfe %s, Verlauf %s | %.1f Bilder/s, zaeh %.1f | %d Punkte, Ringe %d, Asteroiden %d, Kristalle %d, Zusammenstoesse %d" % [
-		Time.get_time_string_from_system(), roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", "Cockpit" if Einstellungen.cockpit else "Aussen",
+	liste.append("%s  %s  %d s, %s, %s, Tiefe %d, Schaerfe %s, Verlauf %s | %.1f Bilder/s, zaeh %.1f | %d Punkte, Ringe %d, Asteroiden %d, Kristalle %d, Zusammenstoesse %d" % [
+		Time.get_time_string_from_system(), mission if fortsetzen.is_empty() else "%s bis Abschnitt %d" % [mission, fortsetzen["abschnitt"] + 1], roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", "Cockpit" if Einstellungen.cockpit else "Aussen",
 		Einstellungen.tiefe, Einstellungen.QUALITAETEN[Einstellungen.qualitaet], _schaerfe.verlauf, _messung.schnitt(), _messung.ein_prozent(),
-		welt.punkte, welt.strecke.treffer, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
+		welt.punkte, welt.ringe_getroffen, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
 	haupt.ergebnisse["fluege"] = liste.slice(-12)

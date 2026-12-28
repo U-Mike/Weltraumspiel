@@ -2,8 +2,30 @@ class_name Flugwelt
 extends Node3D
 ## Der Flug selbst: Schiff, Kamera, Laser, Punkte. Die Seite "flug" zeigt an und steuert den Ablauf.
 ## Laeuft nur, wenn schritt() gerufen wird. Pause heisst einfach: nicht rufen.
+##
+## Diese Klasse ist das gemeinsame Geruest. Schauplatz und Ablauf stehen in orbit.gd und saturn.gd,
+## sie ueberschreiben die Funktionen unter "Vom Schauplatz".
 
+## Kurze Meldung zu einem Ereignis. art: gut, warnung, schlecht
 signal meldung(text: String, art: String)
+## Funkspruch mit Sprecher
+signal funk(sprecher: String, text: String)
+
+
+## Ziel fuer den Laser, das kein gewoehnlicher Brocken ist.
+class Sonderziel:
+	var ort := Vector3.ZERO
+	var radius := 1.0
+	var leben := 0.0
+	## Nur dann nimmt der Laser es ins Visier.
+	var offen := true
+
+
+## Fester grosser Koerper, an dem das Schiff abprallt.
+class Hindernis:
+	var ort := Vector3.ZERO
+	var radius := 1.0
+	var da := true
 
 const TEMPO := 40.0
 const TEMPO_BOOST := 118.0
@@ -12,7 +34,6 @@ const FEUERPAUSE := 0.15
 const IMPULS_WEIT := 75.0
 const IMPULS_PAUSE := 12.0
 const COMBO_ZEIT := 6.0
-const RINGE := 18
 ## So viele Bilder lang wird alles einmal vorbereitet.
 const AUFWAERMEN := 6
 
@@ -22,6 +43,8 @@ var eingabe := Vector2.ZERO
 var boost_wunsch := false
 ## Steuert sich selbst (Leistungstest und Pruefung).
 var automatik := false
+## Pruefung: Der Autopilot fliegt statt zum Ziel hierhin.
+var umweg: Variant = null
 
 var zeit := 0.0
 var flugzeit := 0.0
@@ -38,18 +61,29 @@ var asteroiden := 0
 var kristalle := 0
 var zusammenstoesse := 0
 var im_vorspann := true
+## Die Mission ist geschafft, das Schiff fliegt noch zu Ende.
+var im_abspann := false
+var fertig := false
+var gescheitert := false
+var vorspann_dauer := 6.2
+var ringe_getroffen := 0
+var ringe_gesamt := 0
 var strecke: Strecke
 var felder: Felder
+var himmel: Himmel
 var ziel: Array = []
+var sonderziele: Array[Sonderziel] = []
+var hindernisse: Array[Hindernis] = []
+## Zeitlupe bei grossen Ereignissen: 1 = normal.
+var zeitlupe := 1.0
 
-var _himmel := Himmel.new()
+var _keim := 0
 var _effekte := Effekte.new()
 var _schiff := Node3D.new()
 var _rumpf: MeshInstance3D
 var _cockpit := Node3D.new()
 var _schirme: ShaderMaterial
 var _flammen: Array[MeshInstance3D] = []
-var _station: MeshInstance3D
 var _staub: ShaderMaterial
 var _welle: MeshInstance3D
 var _welle_zeit := 9.0
@@ -74,24 +108,23 @@ var _kreuz_weit := 70.0
 var _boost_an := false
 var _ohne_schiff := false
 var _aufwaermen := AUFWAERMEN
-var _meteore_bei := [5, 10, 14]
+var _seit_prall := 9.0
+## Diese Teile kommen erst spaeter vor und werden beim Laden einmal vorgezeichnet: Knoten -> [Lage, sichtbar]
+var _spaeter := {}
 
 
 func _init(keim := 0) -> void:
-	if keim == 0:
-		keim = randi() % 100000 + 1
-	add_child(_himmel)
-	felder = Felder.new(keim)
+	_keim = keim if keim != 0 else randi() % 100000 + 1
+
+
+func _ready() -> void:
+	himmel = _himmel_bauen()
+	add_child(himmel)
+	felder = _felder_bauen()
 	add_child(felder)
 	felder.zerstoert.connect(_zerstoert)
-	strecke = Strecke.new()
-	add_child(strecke)
-	strecke.aufbauen(Vector3(0, -4, -150), RINGE, keim)
-	strecke.durchflogen.connect(_ring)
-	strecke.verfehlt.connect(func(_n: int) -> void: meldung.emit("Ring verfehlt", "schlecht"))
 	add_child(_effekte)
 	var platten: Texture2D = load("res://grafik/oberflaeche.png")
-	_station = _netz("station", {"oberflaeche": platten, "streulicht": 0.05}, self)
 	add_child(_schiff)
 	_rumpf = _netz("schiff", {"oberflaeche": platten, "streulicht": 0.05}, _schiff)
 	for s: float in [-1.0, 1.0]:
@@ -115,6 +148,113 @@ func _init(keim := 0) -> void:
 	_kreuz = _marke(0, Color(0.55, 0.95, 1.0, 0.85))
 	_rahmen = _marke(1, Color(1.0, 0.62, 0.20, 0.95))
 	_pfeil = _marke(2, Color(0.35, 0.85, 1.0, 0.90))
+	_schauplatz()
+
+
+# ---------------------------------------------------------------- Vom Schauplatz
+
+func _himmel_bauen() -> Himmel:
+	return Himmel.new()
+
+
+func _felder_bauen() -> Felder:
+	return Felder.new(_keim)
+
+
+## Alles Weitere aufstellen: Station, Kurs, Startplatz.
+func _schauplatz() -> void:
+	pass
+
+
+## Ablauf der Mission, einmal je Bild.
+func _ablauf(_delta: float) -> void:
+	pass
+
+
+## Wohin es als Naechstes geht: Vector3 oder null.
+func zielort() -> Variant:
+	return strecke.ziel() if strecke != null and not strecke.fertig() else null
+
+
+func _ring(nr: int, _wo: Vector3) -> void:
+	ringe_getroffen += 1
+	boost = minf(1.0, boost + 0.35)
+	var ton := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 28]
+	Klang.effekt("ring", pow(2.0, (ton[nr % ton.size()] - 7) / 12.0))
+	_gutschreiben(100)
+
+
+## Ein Schuss ist an einem Sonderziel angekommen.
+func _sonder_treffer(_nr: int) -> void:
+	pass
+
+
+func _schild_leer() -> void:
+	schild = 0.5
+	punkte = maxi(0, punkte - 500)
+	_druckwelle()
+	meldung.emit("Schild zusammengebrochen!  -500", "schlecht")
+
+
+## Kamera im Vorspann. ende ist die normale Kamera, dort muss die Fahrt enden.
+func _vorspann(ende: Transform3D) -> Transform3D:
+	return ende
+
+
+func _abspann(ende: Transform3D) -> Transform3D:
+	return ende
+
+
+## Funksprueche und Hinweise am Anfang: [Sprecher oder leer, Text]
+func begruessung() -> Array:
+	return []
+
+
+## Text oben rechts und kleine Zeile darunter.
+func anzeige() -> Array[String]:
+	return ["", ""]
+
+
+## Balken oben in der Mitte: [Name, 0 bis 1] oder leer.
+func grosser_balken() -> Array:
+	return []
+
+
+## Fuer die Ergebnistafel: titel, medaille, zeilen, rekord_name, fuss
+func ergebnis() -> Dictionary:
+	return {}
+
+
+# ---------------------------------------------------------------- Hilfen
+
+## Neuer Ringkurs. Der alte verschwindet.
+func _kurs(punkte_: Array[Vector3], ende: Vector3) -> void:
+	if strecke != null:
+		strecke.queue_free()
+	strecke = Strecke.new()
+	add_child(strecke)
+	strecke.entlang(punkte_, ende)
+	_kurs_verbinden()
+
+
+func _kurs_verbinden() -> void:
+	ringe_gesamt += strecke.orte.size()
+	strecke.durchflogen.connect(_ring)
+	strecke.verfehlt.connect(func(_n: int) -> void: meldung.emit("Ring verfehlt", "schlecht"))
+
+
+func _druckwelle() -> void:
+	felder.welle(ort, 60.0, zeit)
+	_welle_zeit = 0.0
+
+
+## Blickrichtung ohne Hoehe, halb zur Hauptrichtung -Z zurueckgedreht.
+func _voraus() -> Basis:
+	return Basis(Vector3.UP, wrapf(_gier, -PI, PI) * 0.5)
+
+
+func _spaeter_dabei(k: Node3D) -> void:
+	_spaeter[k] = []
 
 
 func _netz(n: String, werte: Dictionary, eltern: Node3D, shader := "netz") -> MeshInstance3D:
@@ -154,18 +294,16 @@ func _staub_bauen() -> void:
 	add_child(k)
 
 
-## Weltsprung fuer den Leistungstest: gleich mitten im Feld.
+## Gleich mitten ins Geschehen, fuer den Leistungstest und zum Abkuerzen mit OK.
 func vorspann_ueberspringen() -> void:
 	im_vorspann = false
-	zeit = maxf(zeit, 6.0)
-	if ort.z > -90.0:
-		ort = Vector3(0, 0, -90)
+	zeit = maxf(zeit, vorspann_dauer)
 	tempo = TEMPO
 
 
 ## Fuer den Leistungstest: laesst einen Teil weg, um zu messen, was er kostet.
 func weglassen(teil: String) -> void:
-	_himmel.visible = teil != "himmel"
+	himmel.visible = teil != "himmel"
 	felder.visible = teil != "felder"
 	_ohne_schiff = teil == "schiff"
 
@@ -175,11 +313,11 @@ func vervielfacher() -> int:
 
 
 func schritt(delta: float) -> void:
-	delta = minf(delta, 0.05)
+	delta = minf(delta, 0.05) * zeitlupe
 	zeit += delta
-	if im_vorspann and zeit > 6.2:
+	if im_vorspann and zeit > vorspann_dauer:
 		im_vorspann = false
-	if not im_vorspann:
+	if not im_vorspann and not im_abspann:
 		flugzeit += delta
 	if automatik:
 		_automatik()
@@ -188,30 +326,70 @@ func schritt(delta: float) -> void:
 	var vorn := -lage.z
 	ort += vorn * tempo * delta
 	var stoss := felder.schritt(delta, zeit, ort, vorn, ziel)
-	if stoss > 0.0:
+	stoss = maxf(stoss, _abprallen(delta))
+	if stoss > 0.0 and not im_abspann:
 		_zusammenstoss(stoss)
+	_sonderziele_suchen(vorn)
 	var k := felder.kristalle_schritt(delta, ort, tempo)
 	if k > 0:
 		kristalle += k
 		boost = minf(1.0, boost + 0.12 * k)
 		_gutschreiben(50 * k)
 		Klang.effekt("kristall", 1.0 + 0.06 * (kristalle % 6))
-	strecke.schritt(ort)
-	if not im_vorspann:
+	if strecke != null and not im_abspann:
+		strecke.schritt(ort)
+	if not im_vorspann and not im_abspann:
 		_schiessen(delta)
 	_schuesse_ankommen()
-	_station.visible = ort.length() < 900.0
-	_station.rotation.z = zeit * 0.03
+	if delta > 0.0:
+		_ablauf(delta)
 	_darstellen(delta)
+
+
+## Sonderziele gehen vor: Liegt eines nahe am Fadenkreuz, wird es statt eines Brockens beschossen.
+func _sonderziele_suchen(vorn: Vector3) -> void:
+	var best := 0.12
+	for i in sonderziele.size():
+		var s := sonderziele[i]
+		if s.leben <= 0.0 or not s.offen:
+			continue
+		var r := s.ort - ort
+		var d := r.length()
+		if d > 175.0 or d < 1.0:
+			continue
+		var w := vorn.angle_to(r) - s.radius / d
+		if w < best:
+			best = w
+			ziel.assign(["sonder", i, s.ort, s.radius])
+
+
+## Haelt das Schiff aus grossen Koerpern heraus. Liefert die Staerke des Stosses.
+func _abprallen(delta: float) -> float:
+	_seit_prall += delta
+	for h in hindernisse:
+		var r := ort - h.ort
+		var d := r.length()
+		if not h.da or d > h.radius + 3.0:
+			continue
+		ort = h.ort + r / maxf(d, 0.01) * (h.radius + 3.0)
+		if _seit_prall > 1.2:
+			_seit_prall = 0.0
+			return 4.0
+	return 0.0
 
 
 # ---------------------------------------------------------------- Fliegen
 
 func _automatik() -> void:
-	if strecke.fertig():
+	var wohin: Variant = umweg if umweg != null else zielort()
+	if wohin == null:
 		eingabe = Vector2(sin(zeit * 0.5), cos(zeit * 0.37) * 0.5)
 		return
-	var r := lage.inverse() * (strecke.ziel() - ort)
+	var r: Vector3 = lage.inverse() * (wohin - ort)
+	if r.z > -r.length() * 0.35 and r.length() < 100.0:
+		# Dicht daneben: erst Abstand gewinnen, sonst kreist man endlos darum.
+		eingabe = Vector2.ZERO
+		return
 	eingabe = Vector2(
 		0.0 if absf(r.x) < -r.z * 0.05 else signf(r.x),
 		0.0 if absf(r.y) < -r.z * 0.05 else signf(r.y))
@@ -220,20 +398,21 @@ func _automatik() -> void:
 		eingabe.y = 0.0
 	else:
 		eingabe.x = 0.0
-	boost_wunsch = strecke.naechster % 3 == 2
+	boost_wunsch = strecke != null and not strecke.fertig() and strecke.naechster % 3 == 2
 
 
 func _lenken(delta: float) -> void:
-	var e := Vector2.ZERO if im_vorspann else eingabe
+	var e := Vector2.ZERO if im_vorspann or im_abspann else eingabe
 	# Kurzes Antippen lenkt fein, Halten zieht nach kurzer Zeit kraeftig.
 	for a in 2:
 		_gehalten[a] = _gehalten[a] + delta if e[a] != 0.0 else 0.0
 	var kraft := Vector2(smoothstep(0.0, 0.42, _gehalten.x), smoothstep(0.0, 0.42, _gehalten.y)) * 0.62 + Vector2(0.38, 0.38)
 	var stark := 0.55 + 0.09 * Einstellungen.empfindlichkeit
 	var soll := e * kraft * Vector2(0.98, 0.78) * stark
-	if Einstellungen.lenkhilfe and not im_vorspann and not strecke.fertig():
-		# Achsen ohne Taste gleiten sanft Richtung Ring, das ersetzt schraeges Lenken.
-		var r := lage.inverse() * (strecke.ziel() - ort)
+	var wohin: Variant = zielort()
+	if Einstellungen.lenkhilfe and not im_vorspann and not im_abspann and wohin != null:
+		# Achsen ohne Taste gleiten sanft Richtung Ziel, das ersetzt schraeges Lenken.
+		var r: Vector3 = lage.inverse() * (wohin - ort)
 		if r.z < 0.0:
 			var w := Vector2(atan2(r.x, -r.z), atan2(r.y, -r.z))
 			if absf(w.x) < 0.5 and absf(w.y) < 0.5:
@@ -249,7 +428,7 @@ func _lenken(delta: float) -> void:
 
 
 func _werte_nachfuehren(delta: float) -> void:
-	var will := boost_wunsch and not im_vorspann and (boost > 0.12 or (_boost_an and boost > 0.0))
+	var will := boost_wunsch and not im_vorspann and not im_abspann and (boost > 0.12 or (_boost_an and boost > 0.0))
 	if will and not _boost_an:
 		Klang.effekt("schub")
 	if will != _boost_an:
@@ -257,7 +436,7 @@ func _werte_nachfuehren(delta: float) -> void:
 	_boost_an = will
 	boost = clampf(boost + (-0.24 if will else 0.085) * delta, 0.0, 1.0)
 	var soll := TEMPO_BOOST if will else TEMPO
-	if im_vorspann:
+	if im_vorspann or im_abspann:
 		soll = 30.0
 	tempo = lerpf(tempo, soll, 1.0 - exp(-(2.6 if will else 1.7) * delta))
 	impuls = minf(1.0, impuls + delta / IMPULS_PAUSE)
@@ -307,6 +486,14 @@ func _schuesse_ankommen() -> void:
 	while not _schuesse.is_empty() and _schuesse[0][0] <= zeit:
 		var s: Array = _schuesse.pop_front()
 		var i: int = s[2]
+		if s[1] == "sonder":
+			if i < sonderziele.size() and sonderziele[i].leben > 0.0:
+				var p := sonderziele[i].ort + (ort - sonderziele[i].ort).normalized() * sonderziele[i].radius
+				_effekte.blitz(p, 1.6 + sonderziele[i].radius * 0.3, zeit, 0.18, Color(0.35, 1.0, 0.8))
+				_effekte.splittern(p, 1.2, 2, zeit)
+				sonderziele[i].leben -= 1.0
+				_sonder_treffer(i)
+			continue
 		var wo: Vector3 = ort + felder.lage(i, ort) if s[1] == "fels" else felder.stuecke[i][0]
 		var r: float = felder.radien[i] if s[1] == "fels" else felder.stuecke[i][2]
 		var lebt: bool = (felder.leben[i] if s[1] == "fels" else felder.stuecke[i][3]) > 0.0
@@ -320,7 +507,7 @@ func _schuesse_ankommen() -> void:
 
 ## Spezialfaehigkeit. Liefert false, wenn sie noch laedt.
 func impuls_ausloesen() -> bool:
-	if impuls < 1.0 or im_vorspann:
+	if impuls < 1.0 or im_vorspann or im_abspann:
 		return false
 	impuls = 0.0
 	_welle_zeit = 0.0
@@ -358,36 +545,26 @@ func _zusammenstoss(r: float) -> void:
 	_treffer_licht = 1.0
 	_ruetteln = 1.0
 	combo = 0
-	schild -= clampf(0.10 + r * 0.035, 0.12, 0.40)
+	schild -= clampf(0.10 + r * 0.035, 0.12, 0.40) * [0.6, 1.0, 1.45][Einstellungen.schwierigkeit]
 	Klang.effekt("treffer")
 	if schild <= 0.0:
-		# Kein Spielende im Prototyp: Punkte weg, Schild halb voll, weiter.
-		schild = 0.5
-		punkte = maxi(0, punkte - 500)
-		felder.welle(ort, 60.0, zeit)
-		_welle_zeit = 0.0
-		meldung.emit("Schild zusammengebrochen!  -500", "schlecht")
+		_schild_leer()
 	elif schild < 0.3:
 		Klang.effekt("warnung")
 		meldung.emit("Schild schwach", "schlecht")
 
 
-func _ring(nr: int, _wo: Vector3) -> void:
-	boost = minf(1.0, boost + 0.35)
-	var ton := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 28]
-	Klang.effekt("ring", pow(2.0, (ton[nr % ton.size()] - 7) / 12.0))
-	_gutschreiben(100)
-	if nr in _meteore_bei:
-		meldung.emit("Achtung, Meteorschauer!", "warnung")
-		Klang.effekt("warnung")
-		felder.meteorschauer(ort, lage, TEMPO, zeit)
+func _meteore(anzahl := 9) -> void:
+	meldung.emit("Achtung, Meteorschauer!", "warnung")
+	Klang.effekt("warnung")
+	felder.meteorschauer(ort, lage, TEMPO, zeit, anzahl + [-3, 0, 3][Einstellungen.schwierigkeit])
 
 
 # ---------------------------------------------------------------- Bild
 
 func _darstellen(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("spielzeit", zeit)
-	var innen := Einstellungen.cockpit and not im_vorspann
+	var innen := Einstellungen.cockpit and not im_vorspann and not im_abspann
 	_ruetteln = maxf(0.0, _ruetteln - delta * 2.2)
 	_treffer_licht = maxf(0.0, _treffer_licht - delta * 2.5)
 	var ruhig := Einstellungen.ruhige_kamera
@@ -411,18 +588,22 @@ func _darstellen(delta: float) -> void:
 		blick = Transform3D(lage * Basis(Vector3.BACK, kipp), ort + lage * zittern)
 		_cockpit.transform = Transform3D(blick.basis * Basis.from_euler(Vector3(-_rate.y, _rate.x, 0) * 0.022), blick.origin)
 		_schirme.set_shader_parameter("werte", Vector4(schild, boost, impuls, tempo / TEMPO_BOOST))
-		if not strecke.fertig():
-			var r := (lage.inverse() * (strecke.ziel() - ort)).normalized()
+		var wohin: Variant = zielort()
+		if wohin != null:
+			var r: Vector3 = (lage.inverse() * (wohin - ort)).normalized()
 			_schirme.set_shader_parameter("kurs", Vector2(r.x, -r.y).limit_length(1.0) if r.z < 0.0 else Vector2(r.x, -r.y).normalized())
 	else:
 		blick = Transform3D(_kamera_lage * Basis(Vector3.BACK, kipp), ort + _kamera_lage * (Vector3(0, 2.15, _kamera_weit) + zittern))
 	if im_vorspann:
 		blick = _vorspann(blick)
+	elif im_abspann:
+		blick = _abspann(blick)
 	if kopf != null:
 		kopf.global_transform = blick
 		kopf.bildebene = 15.0
 	_effekte.schritt(zeit)
-	_himmel.folgen(ort)
+	himmel.folgen(ort)
+	himmel.sterne_folgen(blick.origin)
 	felder.shader_folgen(ort)
 	_staub.set_shader_parameter("mitte", ort)
 	_staub.set_shader_parameter("fahrt", -lage.z * maxf(tempo * 0.016, 0.1))
@@ -456,18 +637,18 @@ func _vorbereiten(blick: Transform3D) -> void:
 	for k: Node3D in [_welle, _kreuz, _rahmen, _pfeil, _cockpit]:
 		k.visible = true
 		k.global_transform = Transform3D(blick.basis.scaled(Vector3.ONE * 0.002), blick * Vector3(0, 0, -5))
-
-
-## Kamerafahrt am Anfang: Das Schiff verlaesst die Station, dann schwenkt der Blick zur Erde.
-func _vorspann(ende: Transform3D) -> Transform3D:
-	var platz := Vector3(-22, 9, -66)
-	var schau := Transform3D(Basis.looking_at((ort + Vector3(0, 0, -6) - platz).normalized()), platz)
-	var a := smoothstep(2.6, 6.0, zeit)
-	return Transform3D(Basis(schau.basis.get_rotation_quaternion().slerp(ende.basis.get_rotation_quaternion(), a)), schau.origin.lerp(ende.origin, a))
+	for k: Node3D in _spaeter:
+		if _spaeter[k].is_empty():
+			_spaeter[k] = [k.transform, k.visible]
+		k.visible = true
+		k.global_transform = Transform3D(blick.basis.scaled(Vector3.ONE * 0.0005), blick * Vector3(0, 0, -5))
+		if _aufwaermen == 0:
+			k.transform = _spaeter[k][0]
+			k.visible = _spaeter[k][1]
 
 
 func _marken(delta: float, blick: Transform3D) -> void:
-	var frei := not im_vorspann
+	var frei := not im_vorspann and not im_abspann
 	# Das Fadenkreuz liegt in der Tiefe des Ziels, sonst saehe man es doppelt.
 	var weit := 90.0
 	if not ziel.is_empty():
@@ -480,8 +661,9 @@ func _marken(delta: float, blick: Transform3D) -> void:
 		var d: float = blick.origin.distance_to(ziel[2])
 		_setzen(_rahmen, (ziel[2] as Vector3).lerp(blick.origin, minf(ziel[3] / d, 0.5)), blick, maxf(0.06, ziel[3] * 2.7 / d))
 	_pfeil.visible = false
-	if frei and not strecke.fertig():
-		var r := blick.basis.inverse() * (strecke.ziel() - blick.origin)
+	var wohin: Variant = zielort()
+	if frei and wohin != null:
+		var r: Vector3 = blick.basis.inverse() * (wohin - blick.origin)
 		var winkel := Vector3(0, 0, -1).angle_to(r)
 		if winkel > 0.36:
 			_pfeil.visible = true
