@@ -1,45 +1,54 @@
 extends Seite
-## Faehrt die Testszene in sieben Schaerfestufen ab und misst die Bildrate.
+## Misst die Bildrate mit der echten Spielszene in mehreren Schaerfestufen.
 
-const SZENE := preload("res://skripte/flugszene.gd")
-const EINSCHWINGEN := 2.0
-const MESSEN := 6.0
-## Name, Augen, Schaerfestufe, Kantenglaettung
+const EINSCHWINGEN := 1.5
+const MESSEN := 5.0
+## Name, Augen, Schaerfestufe, direkte Ausgabe (spart einen Kopiervorgang, nur Android)
 const STUFEN := [
 	["2D  1280 x 720", 1, 4, false],
-	["2D  1920 x 1080", 1, 6, false],
+	["3D  2 mal 640 x 360", 2, 0, false],
+	["3D  2 mal 800 x 450", 2, 1, false],
 	["3D  2 mal 960 x 540", 2, 2, false],
+	["3D  2 mal 1120 x 630", 2, 3, false],
 	["3D  2 mal 1280 x 720", 2, 4, false],
-	["3D  2 mal 1280 x 720 geglättet", 2, 4, true],
-	["3D  2 mal 1600 x 900", 2, 5, false],
-	["3D  2 mal 1920 x 1080", 2, 6, false],
+	["3D  2 mal 960 x 540 direkt", 2, 2, true],
+	["3D  2 mal 1280 x 720 direkt", 2, 4, true],
 ]
 
-var _szene: Node3D
+var _welt: Flugwelt
 var _nr := -1
 var _zeit := 0.0
 var _misst := false
 var _messung := Messung.new()
+var _cpu := 0.0
+var _gpu := 0.0
 var _oben: Label
 var _werte: Array = []
 
 
 func start() -> void:
+	haupt.stereo.ui_klein = true
+	haupt.stereo.msaa = Viewport.MSAA_2X
 	_oben = text("", Vector2(RAND, 60), 48, AKZENT)
-	_szene = SZENE.new()
-	haupt.stereo.add_sibling(_szene)
-	_szene.kopf = haupt.stereo
-	_szene.vorfuehrung = true
-	haupt.stereo.bildebene = 14.0
+	_welt = Flugwelt.new(7)
+	_welt.automatik = true
+	_welt.kopf = haupt.stereo
+	haupt.stereo.add_sibling(_welt)
+	_welt.vorspann_ueberspringen()
 	haupt.stereo.szene_an = true
+	haupt.stereo.messen(true)
 	_weiter()
 
 
 func ende() -> void:
-	if _szene != null:
-		_szene.queue_free()
-		_szene = null
+	if _welt != null:
+		_welt.queue_free()
+		_welt = null
+	haupt.stereo.messen(false)
+	haupt.stereo.direkt = false
+	haupt.stereo.ui_klein = false
 	haupt.stereo.msaa = Viewport.MSAA_DISABLED
+	Klang.triebwerk(0.0)
 
 
 func _weiter() -> void:
@@ -51,23 +60,31 @@ func _weiter() -> void:
 		return
 	var s: Array = STUFEN[_nr]
 	haupt.stereo.stufe = s[2]
-	haupt.stereo.msaa = Viewport.MSAA_2X if s[3] else Viewport.MSAA_DISABLED
 	haupt.stereo.augen_erzwingen = s[1]
+	haupt.stereo.direkt = s[3]
 	_oben.text = "Leistungstest %d von %d:   %s\nBitte nichts drücken …" % [_nr + 1, STUFEN.size(), s[0]]
 	haupt.stereo.ui_neu()
+	print("LEISTUNG-STUFE %d" % _nr)
 
 
 func _process(delta: float) -> void:
-	if _szene == null:
+	if _welt == null:
 		return
+	_welt.schritt(delta)
 	_zeit += delta
 	if not _misst and _zeit >= EINSCHWINGEN:
 		_misst = true
 		_messung.leeren()
+		_cpu = 0.0
+		_gpu = 0.0
 	if _misst:
 		_messung.bild()
+		var z := haupt.stereo.zeichenzeit()
+		_cpu += z.x
+		_gpu += z.y
 		if _zeit >= EINSCHWINGEN + MESSEN:
-			_werte.append([STUFEN[_nr][0], _messung.schnitt(), _messung.ein_prozent(), _messung.schlechtestes()])
+			var n := maxf(1.0, _messung.anzahl())
+			_werte.append([STUFEN[_nr][0], _messung.schnitt(), _messung.ein_prozent(), _messung.schlechtestes(), _cpu / n, _gpu / n])
 			_weiter()
 
 
@@ -76,16 +93,15 @@ func _fertig() -> void:
 	for w: Array in _werte:
 		print("Leistung %s: %.1f Bilder/s, zaeh %.1f" % [w[0], w[1], w[2]])
 	haupt.ergebnisse_sichern()
-	print("LEISTUNGSTEST-FERTIG")
-	haupt.ergebnisse["waerme"] = Geraet.waermestufe()
 	ende()
 	haupt.stereo.szene_an = false
 	haupt.stereo.augen_erzwingen = 0
 	leeren()
 	kopf("Leistungstest – Ergebnis", "Wird gespeichert.     Zurück: Menü")
-	tabelle(self, _werte, 180.0)
+	tabelle(self, _werte, 180.0, 78.0)
 	text("Schnitt über %d Sekunden. „Zäh“ = Bildrate im langsamsten Prozent.   Wärmestufe %d" % [int(MESSEN), Geraet.waermestufe()], Vector2(RAND, 880), 34, BLASS)
 	haupt.stereo.ui_neu()
+	print("LEISTUNGSTEST-FERTIG")
 
 
 static func tabelle(ziel: Seite, werte: Array, oben: float, hoehe := 82.0) -> void:

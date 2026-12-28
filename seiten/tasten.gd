@@ -34,7 +34,7 @@ func aktion(_n: String) -> void:
 
 func _process(_delta: float) -> void:
 	if Eingabe.dauer("zurueck") > 2.0:
-		haupt.menue()
+		haupt.diagnose()
 
 
 func _taste(unten: bool, code: int, tname: String, scan: int, wiederholung: int, gname: String, quelle: int) -> void:

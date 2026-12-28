@@ -12,6 +12,8 @@ const RAND := 110.0
 const BREITE := 1700.0
 
 var haupt: Haupt
+## Wohin "Zurueck" fuehrt: "menue" oder "diagnose".
+var heim := "diagnose"
 
 
 func _init() -> void:
@@ -30,7 +32,7 @@ func ende() -> void:
 
 func aktion(n: String) -> void:
 	if n == "zurueck":
-		haupt.menue()
+		haupt.call(heim)
 
 
 func text(inhalt: String, ort: Vector2, groesse := 44, farbe := TEXT, breite := BREITE) -> Label:

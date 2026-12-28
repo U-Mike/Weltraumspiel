@@ -5,27 +5,62 @@ signal geaendert
 
 const DATEI := "user://einstellungen.cfg"
 const TIEFE_MAX := 10
+const QUALITAETEN: Array[String] = ["automatisch", "niedrig", "mittel", "hoch"]
 
 ## 3D-Darstellung (Side-by-Side) an oder aus.
 var stereo := false
 ## 3D-Tiefe von 0 (flach) bis 10. Standard 4 ist bewusst schonend.
 var tiefe := 4
 var augen_tauschen := false
+## 0 = automatisch, sonst feste Schaerfe.
+var qualitaet := 0
+var bildrate_zeigen := false
+## 1 bis 10, Standard 5.
+var empfindlichkeit := 5
+## Wie im Flugzeug: Taste runter = Nase hoch.
+var hoch_umkehren := false
+var autofeuer := true
+## Zieht das Schiff sanft zum naechsten Ring, solange nicht gelenkt wird.
+var lenkhilfe := true
+var cockpit := false
+var ruhige_kamera := false
+var randabdunklung := true
+var musik := 6
+var effekte := 7
+
+## Name im Skript -> Bereich in der Datei
+const _FELDER := {
+	"stereo": "anzeige", "tiefe": "anzeige", "augen_tauschen": "anzeige", "qualitaet": "anzeige", "bildrate_zeigen": "anzeige",
+	"empfindlichkeit": "steuerung", "hoch_umkehren": "steuerung", "autofeuer": "steuerung", "lenkhilfe": "steuerung",
+	"cockpit": "komfort", "ruhige_kamera": "komfort", "randabdunklung": "komfort", "musik": "ton", "effekte": "ton",
+}
+const _GRENZEN := {"tiefe": [0, TIEFE_MAX], "qualitaet": [0, 3], "empfindlichkeit": [1, 10], "musik": [0, 10], "effekte": [0, 10]}
 
 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(DATEI) == OK:
-		stereo = bool(cfg.get_value("anzeige", "stereo", stereo))
-		tiefe = clampi(int(cfg.get_value("anzeige", "tiefe", tiefe)), 0, TIEFE_MAX)
-		augen_tauschen = bool(cfg.get_value("anzeige", "augen_tauschen", augen_tauschen))
+		for n: String in _FELDER:
+			var w: Variant = cfg.get_value(_FELDER[n], n, get(n))
+			if typeof(w) == typeof(get(n)):
+				set(n, clampi(w, _GRENZEN[n][0], _GRENZEN[n][1]) if _GRENZEN.has(n) else w)
+
+
+## Aendert einen Wert um einen Schritt. Ja/Nein-Werte schalten um.
+func verstellen(n: String, schritt: int) -> void:
+	if get(n) is bool:
+		set(n, not get(n))
+	elif n == "qualitaet":
+		qualitaet = posmod(qualitaet + schritt, QUALITAETEN.size())
+	else:
+		set(n, clampi(get(n) + schritt, _GRENZEN[n][0], _GRENZEN[n][1]))
+	speichern()
 
 
 func speichern() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("anzeige", "stereo", stereo)
-	cfg.set_value("anzeige", "tiefe", tiefe)
-	cfg.set_value("anzeige", "augen_tauschen", augen_tauschen)
+	for n: String in _FELDER:
+		cfg.set_value(_FELDER[n], n, get(n))
 	var fehler := cfg.save(DATEI)
 	if fehler != OK:
 		push_warning("Einstellungen nicht gespeichert: %s" % error_string(fehler))

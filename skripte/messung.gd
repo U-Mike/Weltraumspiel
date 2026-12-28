@@ -25,6 +25,10 @@ func kuerzen() -> void:
 		_zeiten = _zeiten.slice(-120)
 
 
+func anzahl() -> int:
+	return _zeiten.size()
+
+
 func schnitt() -> float:
 	var summe := 0.0
 	for z in _zeiten:

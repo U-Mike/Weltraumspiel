@@ -17,6 +17,7 @@ boot_splash/show_image=false
 Einstellungen="*res://skripte/einstellungen.gd"
 Geraet="*res://skripte/geraet.gd"
 Eingabe="*res://skripte/eingabe.gd"
+Klang="*res://skripte/klang.gd"
 
 [debug]
 
@@ -35,6 +36,10 @@ window/energy_saving/keep_screen_on=true
 pointing/emulate_touch_from_mouse=false
 pointing/emulate_mouse_from_touch=false
 
+[physics]
+
+common/physics_ticks_per_second=10
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
@@ -44,3 +49,18 @@ environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 viewport/hdr_2d=false
 limits/opengl/max_renderable_lights=4
 limits/opengl/max_lights_per_object=2
+
+[shader_globals]
+
+sonne={
+"type": "vec3",
+"value": Vector3(-0.8, 0.3, -0.5)
+}
+erdschein={
+"type": "vec3",
+"value": Vector3(0.2, -0.5, -0.8)
+}
+spielzeit={
+"type": "float",
+"value": 0.0
+}

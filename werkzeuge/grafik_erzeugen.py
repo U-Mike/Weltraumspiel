@@ -62,11 +62,9 @@ land = mischen(land, f(.45, .40, .36), stufe(hoehe, .60, .70))
 meer = mischen(f(.015, .055, .17), f(.04, .22, .34), stufe(hoehe, .42, .52))
 planet = mischen(meer, land, stufe(hoehe, .518, .528))
 planet = mischen(planet, f(.93, .96, 1.), stufe(breite + (hoehe - .5) * .6, .84, .90))
-bild(planet, "grafik/planet.jpg")
 
 wirbel = P + 0.35 * np.stack([fbm(P, k, 2.2, 3) for k in (21, 22, 23)], -1)
 w = stufe(fbm(wirbel * f(1, 1, 2.2), 5, 2.4, 7), .50, .70)
-bild(np.repeat(w[..., None], 3, -1), "grafik/wolken.jpg")
 
 m = .42 + .5 * (fbm(P, 31, 3.0, 7) - .5)
 m = m - .16 * stufe(fbm(P, 32, 1.3, 3), .50, .60)
@@ -77,7 +75,6 @@ for _ in range(260):
     r = .012 + .10 * z.random() ** 5
     d = np.arccos(np.clip(P @ v, -1, 1)) / r
     m = m + .10 * np.exp(-((d - 1) / .16) ** 2) - .07 * (1 - stufe(d, .75, .95))
-bild(m[..., None] * f(1, .98, .94), "grafik/mond.jpg")
 
 
 def himmel(b, h, keim):

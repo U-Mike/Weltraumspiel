@@ -20,7 +20,7 @@ func aktion(n: String) -> void:
 
 func _zeichnen() -> void:
 	leeren()
-	kopf("Ergebnis  %d / 2" % (_blatt + 1), "Zum Verschicken: Menüpunkt 9.     Links / Rechts: Blatt wechseln     Zurück: Menü")
+	kopf("Ergebnis  %d / 2" % (_blatt + 1), "Zum Verschicken: Punkt 8 der Diagnose.     Links / Rechts: Blatt wechseln     Zurück: Menü")
 	var e := haupt.ergebnisse
 	var offen := "noch nicht getestet"
 	if _blatt == 0:

@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5pf1ajp10wpi"
+uid="uid://cb7rja1sbcknr"
 path.s3tc="res://.godot/imported/mond.jpg-e9009ac9bef9ec521b1da5c51f63a43e.s3tc.ctex"
 path.etc2="res://.godot/imported/mond.jpg-e9009ac9bef9ec521b1da5c51f63a43e.etc2.ctex"
 metadata={
@@ -42,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -9,6 +9,15 @@ uniform sampler2D oberflaeche : filter_linear, repeat_disable;
 // x = zwei Bildhaelften, y = 3D-Szene zeigen, z = Augen tauschen (je 0 oder 1),
 // w = Tiefe der Oberflaeche als Anteil der Bildbreite, positiv = hinter der Bildebene.
 uniform vec4 modus = vec4(0.0);
+uniform vec2 stimmung = vec2(0.0); // Randabdunklung, Sonnenblendung
+
+uniform bool kopfueber = false;
+
+void vertex() {
+	if (kopfueber) {
+		UV.y = 1.0 - UV.y;
+	}
+}
 
 void fragment() {
 	vec2 uv = UV;
@@ -27,6 +36,8 @@ void fragment() {
 		} else {
 			farbe = textureLod(auge_links, uv, 0.0).rgb;
 		}
+		vec2 m = uv - 0.5;
+		farbe = farbe * (1.0 - stimmung.x * smoothstep(0.06, 0.42, dot(m, m))) + vec3(1.0, 0.86, 0.66) * stimmung.y;
 	}
 	vec2 ui_uv = uv;
 	if (modus.x > 0.5) {

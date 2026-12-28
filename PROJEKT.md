@@ -9,28 +9,25 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 
 | Phase | Inhalt | Stand |
 |---|---|---|
-| 1 | Diagnose-App | Version 0.1.14 veröffentlicht, **wartet auf den Test am Gerät** |
-| 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | offen |
+| 1 | Diagnose-App | fertig, Bericht vom Gerät liegt vor (28.12.2026) |
+| 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | gebaut, **wartet auf den Test am Gerät**. Erst weiter, wenn das Fliegen Spaß macht |
 | 3 | Eine fertige Saturn-Mission | offen |
 | 4 | Alle Planeten, Schiffe, Karriere, Upgrades | offen |
 | 5 | Rennen, freier Flug, Erfolge, tägliche Herausforderung | offen |
 | 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
 | 7 | Feinschliff, Leistung, Fehler | offen |
 
-## Gerät
+## Gerät (aus dem Diagnosebericht des Nutzers)
 
-RayNeo Pocket TV mit Viture Pro 2. Alles Weitere ist noch **unbekannt**, bis der Bericht der Diagnose da ist.
-Es gibt mindestens zwei Modelle, „Pocket TV“ und „Pocket TV Pro“, mit unterschiedlicher Technik.
-
-Vom Nutzer getestet: Im 3D-Modus der Brille (L1 lange drücken) sieht jedes Auge eine Bildhälfte.
-
-Offene Fragen an die Diagnose:
-- Modell, Android-Version, CPU-Typ (32/64 Bit), Grafikchip, Multiview
-- Bildmodus im 3D-Betrieb: 1920x1080 oder 3840x1080? Schaltet die App von allein um?
-- Tastencodes; kommen zwei Richtungen gleichzeitig an (diagonal lenken)?
-- Liefern die Bewegungssensoren Daten an Apps, oder kommt nur die Air-Mouse als Zeiger an?
-- Wird die Brille per USB gesehen (Voraussetzung für das VITURE SDK)?
-- Bildrate je Auflösung
+- Meldet sich als Homatics „XR Theater G“ (SEI Robotics), Android 12, API 31. Vom Nutzer RayNeo Pocket TV genannt.
+- Amlogic S905Y4, 4x Cortex-A35 mit 2 GHz, **nur 32 Bit** (armeabi-v7a), 3 GB RAM, Mali-G31, OpenGL ES 3.2, ASTC, Multiview.
+- App-Bild immer 1920x1080, auch im 3D-Betrieb der Brille. Auf 3D muss also im Menü umgeschaltet werden.
+- Viture Pro 2 wird per USB gesehen (Hersteller 0x35CA, Produkt 0x1301), USB-Host vorhanden.
+- Tasten: Steuerkreuz 19 bis 22, OK 23, Zurück 4. Es kam höchstens **eine Taste gleichzeitig** an, kein schräges Lenken.
+- Sensoren: `lsm6dsr` Beschleunigung und Drehrate, nur als „uncalibrated“ (Typ 35 und 16). Version 0.1.15 fragte die nicht ab,
+  seit Phase 2 schon. Ob Daten kommen, muss der nächste Bericht zeigen. Air-Mouse kommt als Zeiger `uinput-gsensor`.
+- Bildrate der alten Testszene in 3D: 2x960x540 51, 2x1280x720 42, 2x1920x1080 30 Bilder/s. Kantenglättung 2x kostete nichts.
+  Rund 15 ms je Bild fielen unabhängig von der Auflösung an (viele Dreiecke, zwei Vollbild-Durchgänge).
 
 ## Technik
 
@@ -42,15 +39,29 @@ Offene Fragen an die Diagnose:
   Auf Android kommen die Tasten aus dem eigenen Modul, am PC von der Tastatur.
 - `android_modul/`: Java-Modul „Geraet“ (Gerätedaten, rohe Tasten, Sensoren, USB, Bildschirme). `werkzeuge/android_vorbereiten.sh`
   setzt es in Godots Bauvorlage ein. Der Ordner `android/` entsteht dabei und gehört nicht ins Repository.
-- `seiten/`: Bildschirmseiten der Diagnose, Grundlage ist `skripte/seite.gd`.
-- `skripte/flugszene.gd`: Testszene. Das Asteroidenfeld wird im Shader um das Schiff herum gespiegelt und kostet keine CPU-Zeit.
+- `seiten/`: Bildschirmseiten. `hauptmenue`, `flug` (Anzeige, Pause, Ergebnis), `optionen`, `quellen`, Rest Diagnose.
+- `skripte/flug/flugwelt.gd`: Schiff, Kamera, Laser, Punkte. Läuft nur über `schritt(delta)`, Pause heißt: nicht rufen.
+  `felder.gd` Asteroiden, Bruchstücke, Kristalle; `strecke.gd` Ringe; `effekte.gd` Laser und Splitter; `himmel.gd` Ferne.
+- `skripte/schaerfe.gd`: automatische Auflösung. `skripte/klang.gd`: Musik und Effekte.
+- Licht: kein Godot-Licht, alles „unshaded“ mit eigener Rechnung in `shader/licht.gdshaderinc` (spart Leistung).
+- Lenken: Achsen ohne Taste gleiten sanft zum nächsten Ring (Lenkhilfe), weil das Gerät nur eine Taste auf einmal meldet.
 
-Idee für später: Falls der Grafikchip Multiview kann, beide Augen in einem Durchgang rendern (spart viel CPU-Zeit).
+Erfahrungen mit Godot 4.8 Compatibility:
+- MultiMesh mit `use_custom_data`, aber ohne `use_colors`: `COLOR` ist im Shader schwarz. Immer beide einschalten.
+- `depth_draw_never` schiebt ein Material in den Durchsichtig-Durchgang. Der Himmel muss Tiefe schreiben, sonst verdeckt er Lichter.
+- `VIEWPORT_SIZE` im Vertex-Shader nicht benutzen, die Sterne verschwanden damit.
+
+Ideen für mehr Leistung: Multiview (beide Augen in einem Durchgang, über `XRInterfaceExtension`), Endbild direkt auf den
+Schirm zeichnen (`Stereo.direkt`, wird im Leistungstest gemessen).
+
+Grafik neu erzeugen: NASA-Karten laden (Adressen in CREDITS.md), `himmel_erzeugen.py QUELLE ROH`, `netze_erzeugen.py ROH`,
+dann `godot --headless -s res://werkzeuge/netze_bauen.gd -- ROH`. Klänge: `toene_erzeugen.py toene`.
 
 ## Prüfen und bauen
 
 - Am PC: `godot --headless --import`, dann `godot res://werkzeuge/pruefung.tscn -- ZIELORDNER`
-  (prüft Kameras und Tastenlogik, macht Fotos aller Seiten).
+  (prüft Kameras, Tastenlogik, Sternenhimmel und drei ganze Flugrunden, macht Fotos aller Seiten).
+  Mit einem weiteren Wort hinter ZIELORDNER entstehen stattdessen Fotos aus dem Flug.
 - GitHub Actions (`.github/workflows/apk.yml`) baut bei jedem Push, prüft die APK, bedient sie im Android-TV-Emulator
   (Android 11) und legt sie als Release ab. Version ist `0.1.<Baunummer>`, der Versionscode ist die Baunummer.
 - Emulatorfotos ansehen: Im Protokoll des Emulator-Jobs steht zwischen `BILD-ANFANG` und `BILD-ENDE` eine Übersicht als
@@ -62,13 +73,11 @@ Idee für später: Falls der Grafikchip Multiview kann, beide Augen in einem Dur
   `https://github.com/U-Mike/Weltraumspiel/releases/latest/download/Weltraumspiel.apk`. Diesen Link nach jeder Phase nennen.
 - Der Paketname `de.weltraumspiel.pilot` und der Schlüssel dürfen sich nie ändern, sonst gehen Updates nicht mehr.
 
-## Geprüft und nicht geprüft (Phase 1)
+## Geprüft und nicht geprüft (Phase 2)
 
-- Geprüft am PC: Kamera-Rechenwerte (parallel, Bildebene, Tiefenrichtung, runde Kreise), OK kurz/lang, Diagonale, alle Seiten
-  bei 1920x1080 und 3840x1080.
-- Geprüft im Android-TV-Emulator (Android 11, 32 Bit x86): Installation, TV-Startsymbol, Bedienung nur mit Tasten, alle Seiten,
-  Beenden ohne Absturz.
-- **Nicht geprüft:** alles am echten Gerät, die ARM-Fassungen im Lauf, die Brille, der räumliche Eindruck, die Bildrate.
+- Geprüft am PC: Kamera-Rechenwerte, Tasten, Pause, ganze Runden mit Autopilot (nur eine Taste auf einmal), Fotos in 2D und 3D.
+- Geprüft im Android-TV-Emulator: Bedienung nur mit Tasten, Vorspann, Flug, Pause, Cockpit, alle Diagnoseseiten.
+- **Nicht geprüft:** Spielgefühl, Klang, räumlicher Eindruck und Bildrate am echten Gerät.
 
 ## VITURE SDK für Kopfbewegung (Recherche für Phase 6)
 
@@ -83,5 +92,5 @@ Quelle: Suchergebnisse zu viture.com/developer. Die Seiten selbst waren gesperrt
 
 ## Zugänge der Bauumgebung
 
-In der Umgebung „Default“ freigegeben: `dl.google.com`, `science.nasa.gov`, `viture.com`, `static.viture.dev`.
+In der Umgebung „Default“ freigegeben: `dl.google.com`, `science.nasa.gov`, `assets.science.nasa.gov`, `svs.gsfc.nasa.gov`, `viture.com`, `static.viture.dev`.
 `viture.com` leitet auf `www.viture.com` um, diese Adresse fehlt noch und wird erst für Phase 6 gebraucht.

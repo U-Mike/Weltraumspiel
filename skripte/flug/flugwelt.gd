@@ -1,0 +1,458 @@
+class_name Flugwelt
+extends Node3D
+## Der Flug selbst: Schiff, Kamera, Laser, Punkte. Die Seite "flug" zeigt an und steuert den Ablauf.
+## Laeuft nur, wenn schritt() gerufen wird. Pause heisst einfach: nicht rufen.
+
+signal meldung(text: String, art: String)
+
+const TEMPO := 40.0
+const TEMPO_BOOST := 118.0
+const LASER_TEMPO := 420.0
+const FEUERPAUSE := 0.15
+const IMPULS_WEIT := 75.0
+const IMPULS_PAUSE := 12.0
+const COMBO_ZEIT := 6.0
+const RINGE := 18
+
+## Wird bewegt: der Stereo-Knoten.
+var kopf: Stereo
+var eingabe := Vector2.ZERO
+var boost_wunsch := false
+## Steuert sich selbst (Leistungstest und Pruefung).
+var automatik := false
+
+var zeit := 0.0
+var flugzeit := 0.0
+var ort := Vector3(0, 0, 14)
+var lage := Basis.IDENTITY
+var tempo := 16.0
+var schild := 1.0
+var boost := 1.0
+var impuls := 1.0
+var punkte := 0
+var combo := 0
+var bester_combo := 1
+var asteroiden := 0
+var kristalle := 0
+var zusammenstoesse := 0
+var im_vorspann := true
+var strecke: Strecke
+var felder: Felder
+var ziel: Array = []
+
+var _himmel := Himmel.new()
+var _effekte := Effekte.new()
+var _schiff := Node3D.new()
+var _rumpf: MeshInstance3D
+var _cockpit := Node3D.new()
+var _schirme: ShaderMaterial
+var _flammen: Array[MeshInstance3D] = []
+var _station: MeshInstance3D
+var _staub: ShaderMaterial
+var _welle: MeshInstance3D
+var _welle_zeit := 9.0
+var _kreuz: MeshInstance3D
+var _rahmen: MeshInstance3D
+var _pfeil: MeshInstance3D
+var _gier := 0.0
+var _nick := 0.0
+var _rate := Vector2.ZERO
+var _gehalten := Vector2.ZERO
+var _roll := 0.0
+var _kamera_lage := Basis.IDENTITY
+var _kamera_weit := 11.0
+var _ruetteln := 0.0
+var _treffer_licht := 0.0
+var _seit_treffer := 9.0
+var _combo_rest := 0.0
+var _feuer := 0.0
+var _rohr := 1
+var _schuesse: Array[Array] = []
+var _kreuz_weit := 70.0
+var _boost_an := false
+var _meteore_bei := [5, 10, 14]
+
+
+func _init(keim := 0) -> void:
+	if keim == 0:
+		keim = randi() % 100000 + 1
+	add_child(_himmel)
+	felder = Felder.new(keim)
+	add_child(felder)
+	felder.zerstoert.connect(_zerstoert)
+	strecke = Strecke.new()
+	add_child(strecke)
+	strecke.aufbauen(Vector3(0, -4, -150), RINGE, keim)
+	strecke.durchflogen.connect(_ring)
+	strecke.verfehlt.connect(func(_n: int) -> void: meldung.emit("Ring verfehlt", "schlecht"))
+	add_child(_effekte)
+	var platten: Texture2D = load("res://grafik/oberflaeche.png")
+	_station = _netz("station", {"oberflaeche": platten, "streulicht": 0.05}, self)
+	add_child(_schiff)
+	_rumpf = _netz("schiff", {"oberflaeche": platten, "streulicht": 0.05}, _schiff)
+	for s: float in [-1.0, 1.0]:
+		var f := MeshInstance3D.new()
+		f.mesh = QuadMesh.new()
+		f.material_override = Himmel.material("schein", {"farbe": Color(0.30, 0.62, 1.0), "kern": 0.045})
+		f.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
+		f.position = Vector3(s * 1.18, -0.02, 2.95)
+		_schiff.add_child(f)
+		_flammen.append(f)
+	add_child(_cockpit)
+	_netz("cockpit", {"oberflaeche": platten, "streulicht": 0.22}, _cockpit)
+	var sch := _netz("cockpit_schirme", {}, _cockpit, "schirme")
+	_schirme = sch.material_override
+	_staub_bauen()
+	_welle = MeshInstance3D.new()
+	_welle.mesh = Himmel._kugel(1.0, 40, 20)
+	_welle.material_override = Himmel.material("welle")
+	_welle.visible = false
+	add_child(_welle)
+	_kreuz = _marke(0, Color(0.55, 0.95, 1.0, 0.85))
+	_rahmen = _marke(1, Color(1.0, 0.62, 0.20, 0.95))
+	_pfeil = _marke(2, Color(0.35, 0.85, 1.0, 0.90))
+
+
+func _netz(n: String, werte: Dictionary, eltern: Node3D, shader := "netz") -> MeshInstance3D:
+	var k := MeshInstance3D.new()
+	k.mesh = load("res://netze/%s.res" % n)
+	k.material_override = Himmel.material(shader, werte)
+	eltern.add_child(k)
+	return k
+
+
+func _marke(art: int, farbe: Color) -> MeshInstance3D:
+	var k := MeshInstance3D.new()
+	k.mesh = QuadMesh.new()
+	k.material_override = Himmel.material("marke", {"art": art, "farbe": farbe})
+	k.material_override.render_priority = 30 + art
+	k.visible = false
+	add_child(k)
+	return k
+
+
+func _staub_bauen() -> void:
+	var z := RandomNumberGenerator.new()
+	z.seed = 9
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = QuadMesh.new()
+	mm.instance_count = 200
+	for i in 200:
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(z.randf(), z.randf(), z.randf()) * 70.0))
+		mm.set_instance_custom_data(i, Color(z.randf(), 0, 0, 0))
+	var k := MultiMeshInstance3D.new()
+	k.multimesh = mm
+	_staub = Himmel.material("staub")
+	k.material_override = _staub
+	k.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
+	add_child(k)
+
+
+## Weltsprung fuer den Leistungstest: gleich mitten im Feld.
+func vorspann_ueberspringen() -> void:
+	im_vorspann = false
+	zeit = maxf(zeit, 6.0)
+	if ort.z > -90.0:
+		ort = Vector3(0, 0, -90)
+	tempo = TEMPO
+
+
+func vervielfacher() -> int:
+	return mini(1 + combo / 4, 5)
+
+
+func schritt(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	zeit += delta
+	if im_vorspann and zeit > 6.2:
+		im_vorspann = false
+	if not im_vorspann:
+		flugzeit += delta
+	if automatik:
+		_automatik()
+	_lenken(delta)
+	_werte_nachfuehren(delta)
+	var vorn := -lage.z
+	ort += vorn * tempo * delta
+	var stoss := felder.schritt(delta, zeit, ort, vorn, ziel)
+	if stoss > 0.0:
+		_zusammenstoss(stoss)
+	var k := felder.kristalle_schritt(delta, ort, tempo)
+	if k > 0:
+		kristalle += k
+		boost = minf(1.0, boost + 0.12 * k)
+		_gutschreiben(50 * k)
+		Klang.effekt("kristall", 1.0 + 0.06 * (kristalle % 6))
+	strecke.schritt(ort)
+	if not im_vorspann:
+		_schiessen(delta)
+	_schuesse_ankommen()
+	_station.visible = ort.length() < 900.0
+	_station.rotation.z = zeit * 0.03
+	_darstellen(delta)
+
+
+# ---------------------------------------------------------------- Fliegen
+
+func _automatik() -> void:
+	if strecke.fertig():
+		eingabe = Vector2(sin(zeit * 0.5), cos(zeit * 0.37) * 0.5)
+		return
+	var r := lage.inverse() * (strecke.ziel() - ort)
+	eingabe = Vector2(
+		0.0 if absf(r.x) < -r.z * 0.05 else signf(r.x),
+		0.0 if absf(r.y) < -r.z * 0.05 else signf(r.y))
+	# Wie am Geraet: immer nur eine Taste.
+	if absf(r.x) > absf(r.y):
+		eingabe.y = 0.0
+	else:
+		eingabe.x = 0.0
+	boost_wunsch = strecke.naechster % 3 == 2
+
+
+func _lenken(delta: float) -> void:
+	var e := Vector2.ZERO if im_vorspann else eingabe
+	# Kurzes Antippen lenkt fein, Halten zieht nach kurzer Zeit kraeftig.
+	for a in 2:
+		_gehalten[a] = _gehalten[a] + delta if e[a] != 0.0 else 0.0
+	var kraft := Vector2(smoothstep(0.0, 0.42, _gehalten.x), smoothstep(0.0, 0.42, _gehalten.y)) * 0.62 + Vector2(0.38, 0.38)
+	var stark := 0.55 + 0.09 * Einstellungen.empfindlichkeit
+	var soll := e * kraft * Vector2(0.98, 0.78) * stark
+	if Einstellungen.lenkhilfe and not im_vorspann and not strecke.fertig():
+		# Achsen ohne Taste gleiten sanft Richtung Ring, das ersetzt schraeges Lenken.
+		var r := lage.inverse() * (strecke.ziel() - ort)
+		if r.z < 0.0:
+			var w := Vector2(atan2(r.x, -r.z), atan2(r.y, -r.z))
+			if absf(w.x) < 0.5 and absf(w.y) < 0.5:
+				for a in 2:
+					if e[a] == 0.0:
+						soll[a] = clampf(w[a] * 1.3, -0.26, 0.26)
+	for a in 2:
+		_rate[a] = lerpf(_rate[a], soll[a], 1.0 - exp(-(6.0 if e[a] != 0.0 else 4.0) * delta))
+	_gier -= _rate.x * delta
+	_nick = clampf(_nick + _rate.y * delta, -1.25, 1.25)
+	lage = Basis.from_euler(Vector3(_nick, _gier, 0.0))
+	_roll = lerpf(_roll, -_rate.x * 0.85, 1.0 - exp(-5.0 * delta))
+
+
+func _werte_nachfuehren(delta: float) -> void:
+	var will := boost_wunsch and not im_vorspann and (boost > 0.12 or (_boost_an and boost > 0.0))
+	if will and not _boost_an:
+		Klang.effekt("schub")
+	if will != _boost_an:
+		Klang.triebwerk(2.0 if will else 1.0)
+	_boost_an = will
+	boost = clampf(boost + (-0.24 if will else 0.085) * delta, 0.0, 1.0)
+	var soll := TEMPO_BOOST if will else TEMPO
+	if im_vorspann:
+		soll = 30.0
+	tempo = lerpf(tempo, soll, 1.0 - exp(-(2.6 if will else 1.7) * delta))
+	impuls = minf(1.0, impuls + delta / IMPULS_PAUSE)
+	_seit_treffer += delta
+	if _seit_treffer > 4.0:
+		schild = minf(1.0, schild + 0.05 * delta)
+	if combo > 0:
+		_combo_rest -= delta
+		if _combo_rest <= 0.0:
+			combo = 0
+
+
+func boost_aktiv() -> bool:
+	return _boost_an
+
+
+# ---------------------------------------------------------------- Laser und Impuls
+
+func _schiessen(delta: float) -> void:
+	_feuer = maxf(0.0, _feuer - delta)
+	if Einstellungen.autofeuer and not ziel.is_empty() and _feuer <= 0.0:
+		_schuss()
+
+
+## Ein Schuss von Hand, wenn der Laser nicht von allein feuert.
+func schuss_von_hand() -> void:
+	if _feuer <= 0.0 and not im_vorspann:
+		_schuss()
+
+
+func _schuss() -> void:
+	_feuer = FEUERPAUSE
+	_rohr = -_rohr
+	var gekippt := lage * Basis(Vector3.BACK, _roll)
+	var von := ort + gekippt * Vector3(2.15 * _rohr, -0.33, -1.2)
+	if Einstellungen.cockpit:
+		von = ort + lage * Vector3(3.2 * _rohr, -2.4, -4.0)
+	var nach := ort - lage.z * 150.0
+	if not ziel.is_empty():
+		nach = ziel[2]
+		_schuesse.append([zeit + von.distance_to(nach) / LASER_TEMPO, ziel[0], ziel[1]])
+	_effekte.laser(von, nach, zeit, LASER_TEMPO)
+	Klang.effekt("laser", randf_range(0.94, 1.06), -9.0)
+
+
+func _schuesse_ankommen() -> void:
+	while not _schuesse.is_empty() and _schuesse[0][0] <= zeit:
+		var s: Array = _schuesse.pop_front()
+		var i: int = s[2]
+		var wo: Vector3 = ort + felder.lage(i, ort) if s[1] == "fels" else felder.stuecke[i][0]
+		var r: float = felder.radien[i] if s[1] == "fels" else felder.stuecke[i][2]
+		var lebt: bool = (felder.leben[i] if s[1] == "fels" else felder.stuecke[i][3]) > 0.0
+		if not lebt:
+			continue
+		var rand := wo + (ort - wo).normalized() * r * 0.9
+		_effekte.blitz(rand, 1.0 + r * 0.25, zeit, 0.18, Color(0.35, 1.0, 0.6))
+		_effekte.splittern(rand, r * 0.35, 2, zeit)
+		felder.treffen(s[1], i, 1.0, zeit, ort)
+
+
+## Spezialfaehigkeit. Liefert false, wenn sie noch laedt.
+func impuls_ausloesen() -> bool:
+	if impuls < 1.0 or im_vorspann:
+		return false
+	impuls = 0.0
+	_welle_zeit = 0.0
+	Klang.effekt("impuls")
+	var n := felder.welle(ort, IMPULS_WEIT, zeit)
+	if n >= 3:
+		meldung.emit("%d auf einen Schlag!" % n, "gut")
+	return true
+
+
+# ---------------------------------------------------------------- Ereignisse
+
+func _gutschreiben(p: int) -> void:
+	combo += 1
+	_combo_rest = COMBO_ZEIT
+	bester_combo = maxi(bester_combo, vervielfacher())
+	punkte += p * vervielfacher()
+
+
+func _zerstoert(wo: Vector3, r: float, art: String) -> void:
+	var gross := r > 3.0
+	_effekte.blitz(wo, 2.0 + r * 1.9, zeit)
+	_effekte.splittern(wo, r, 12 if gross else 6, zeit, -lage.z * tempo * 0.15)
+	var fern := clampf(ort.distance_to(wo) / 9.0, 0.0, 14.0)
+	Klang.effekt("explosion_gross" if gross else "explosion_klein", randf_range(0.85, 1.15), 2.0 - fern)
+	if art == "stoss":
+		return
+	asteroiden += 1
+	_gutschreiben(roundi(r * 10.0) * (3 if art == "meteor" else 1))
+
+
+func _zusammenstoss(r: float) -> void:
+	zusammenstoesse += 1
+	_seit_treffer = 0.0
+	_treffer_licht = 1.0
+	_ruetteln = 1.0
+	combo = 0
+	schild -= clampf(0.10 + r * 0.035, 0.12, 0.40)
+	Klang.effekt("treffer")
+	if schild <= 0.0:
+		# Kein Spielende im Prototyp: Punkte weg, Schild halb voll, weiter.
+		schild = 0.5
+		punkte = maxi(0, punkte - 500)
+		felder.welle(ort, 60.0, zeit)
+		_welle_zeit = 0.0
+		meldung.emit("Schild zusammengebrochen!  -500", "schlecht")
+	elif schild < 0.3:
+		Klang.effekt("warnung")
+		meldung.emit("Schild schwach", "schlecht")
+
+
+func _ring(nr: int, _wo: Vector3) -> void:
+	boost = minf(1.0, boost + 0.35)
+	var ton := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 28]
+	Klang.effekt("ring", pow(2.0, (ton[nr % ton.size()] - 7) / 12.0))
+	_gutschreiben(100)
+	if nr in _meteore_bei:
+		meldung.emit("Achtung, Meteorschauer!", "warnung")
+		Klang.effekt("warnung")
+		felder.meteorschauer(ort, lage, TEMPO, zeit)
+
+
+# ---------------------------------------------------------------- Bild
+
+func _darstellen(delta: float) -> void:
+	RenderingServer.global_shader_parameter_set("spielzeit", zeit)
+	var innen := Einstellungen.cockpit and not im_vorspann
+	_ruetteln = maxf(0.0, _ruetteln - delta * 2.2)
+	_treffer_licht = maxf(0.0, _treffer_licht - delta * 2.5)
+	var ruhig := Einstellungen.ruhige_kamera
+	var zittern := Vector3(sin(zeit * 61.0), cos(zeit * 53.0), 0) * _ruetteln * _ruetteln * (0.05 if ruhig else 0.22)
+	_schiff.transform = Transform3D(lage * Basis.from_euler(Vector3(_rate.y * 0.22, -_rate.x * 0.16, _roll)), ort)
+	_schiff.visible = not innen
+	_cockpit.visible = innen
+	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("treffer", _treffer_licht)
+	var glut := 0.75 + 0.75 * (tempo - TEMPO) / (TEMPO_BOOST - TEMPO) + 0.06 * sin(zeit * 47.0)
+	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("glut", 1.0 + maxf(glut, 0.0))
+	for f in _flammen:
+		f.scale = Vector3.ONE * (2.4 + 2.2 * maxf(glut - 0.5, 0.0))
+
+	# Die Kamera dreht verzoegert nach, dadurch schwingt das Schiff sichtbar in die Kurve.
+	var folge := 1.0 - exp(-(7.0 if innen else 4.2) * delta)
+	_kamera_lage = _kamera_lage.slerp(lage, folge).orthonormalized()
+	_kamera_weit = lerpf(_kamera_weit, 13.0 if _boost_an else 11.0, 1.0 - exp(-2.0 * delta))
+	var kipp := 0.0 if ruhig else _roll * (0.30 if innen else 0.22)
+	var blick := Transform3D()
+	if innen:
+		blick = Transform3D(lage * Basis(Vector3.BACK, kipp), ort + lage * zittern)
+		_cockpit.transform = Transform3D(blick.basis * Basis.from_euler(Vector3(-_rate.y, _rate.x, 0) * 0.022), blick.origin)
+		_schirme.set_shader_parameter("werte", Vector4(schild, boost, impuls, tempo / TEMPO_BOOST))
+		if not strecke.fertig():
+			var r := (lage.inverse() * (strecke.ziel() - ort)).normalized()
+			_schirme.set_shader_parameter("kurs", Vector2(r.x, -r.y).limit_length(1.0) if r.z < 0.0 else Vector2(r.x, -r.y).normalized())
+	else:
+		blick = Transform3D(_kamera_lage * Basis(Vector3.BACK, kipp), ort + _kamera_lage * (Vector3(0, 2.15, _kamera_weit) + zittern))
+	if im_vorspann:
+		blick = _vorspann(blick)
+	if kopf != null:
+		kopf.global_transform = blick
+		kopf.bildebene = 15.0
+	_himmel.folgen(ort)
+	felder.shader_folgen(ort)
+	_staub.set_shader_parameter("mitte", ort)
+	_staub.set_shader_parameter("fahrt", -lage.z * maxf(tempo * 0.016, 0.1))
+	_welle_zeit += delta
+	_welle.visible = _welle_zeit < 0.7
+	if _welle.visible:
+		var a := _welle_zeit / 0.7
+		_welle.transform = Transform3D(Basis.from_scale(Vector3.ONE * lerpf(4.0, IMPULS_WEIT, 1.0 - pow(1.0 - a, 2.5))), ort)
+		(_welle.material_override as ShaderMaterial).set_shader_parameter("staerke", (1.0 - a) * 1.4)
+	_marken(delta, blick)
+
+
+## Kamerafahrt am Anfang: Das Schiff verlaesst die Station, dann schwenkt der Blick zur Erde.
+func _vorspann(ende: Transform3D) -> Transform3D:
+	var platz := Vector3(-22, 9, -66)
+	var schau := Transform3D(Basis.looking_at((ort + Vector3(0, 0, -6) - platz).normalized()), platz)
+	var a := smoothstep(2.6, 6.0, zeit)
+	return Transform3D(Basis(schau.basis.get_rotation_quaternion().slerp(ende.basis.get_rotation_quaternion(), a)), schau.origin.lerp(ende.origin, a))
+
+
+func _marken(delta: float, blick: Transform3D) -> void:
+	var frei := not im_vorspann
+	# Das Fadenkreuz liegt in der Tiefe des Ziels, sonst saehe man es doppelt.
+	var weit := 90.0
+	if not ziel.is_empty():
+		weit = clampf(ort.distance_to(ziel[2]) - ziel[3], 25.0, 130.0)
+	_kreuz_weit = lerpf(_kreuz_weit, weit, 1.0 - exp(-5.0 * delta))
+	_kreuz.visible = frei
+	_setzen(_kreuz, ort - lage.z * _kreuz_weit, blick, 0.075)
+	_rahmen.visible = frei and not ziel.is_empty()
+	if _rahmen.visible:
+		var d: float = blick.origin.distance_to(ziel[2])
+		_setzen(_rahmen, (ziel[2] as Vector3).lerp(blick.origin, minf(ziel[3] / d, 0.5)), blick, maxf(0.06, ziel[3] * 2.7 / d))
+	_pfeil.visible = false
+	if frei and not strecke.fertig():
+		var r := blick.basis.inverse() * (strecke.ziel() - blick.origin)
+		var winkel := Vector3(0, 0, -1).angle_to(r)
+		if winkel > 0.36:
+			_pfeil.visible = true
+			var q := Vector2(r.x, r.y).normalized()
+			_pfeil.global_transform = blick * Transform3D(Basis(Vector3.BACK, q.angle() - PI / 2.0).scaled(Vector3.ONE * 1.3), Vector3(q.x * 5.2, q.y * 4.2, -17.0))
+
+
+func _setzen(k: MeshInstance3D, wo: Vector3, blick: Transform3D, winkelgroesse: float) -> void:
+	k.global_transform = Transform3D(blick.basis.scaled(Vector3.ONE * blick.origin.distance_to(wo) * winkelgroesse), wo)

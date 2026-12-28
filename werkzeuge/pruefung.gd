@@ -3,7 +3,7 @@ extends Node
 ## Bildschirmfotos aller Seiten in 2D und 3D.
 ## Aufruf: godot res://werkzeuge/pruefung.tscn -- ZIELORDNER
 
-const SEITEN := ["info", "tasten", "sensoren", "brille", "testbild", "testflug", "ergebnis", "teilen"]
+const SEITEN := ["diagnose", "info", "tasten", "sensoren", "brille", "testbild", "ergebnis", "teilen", "optionen", "quellen"]
 
 var _fehler := 0
 var _ordner := "user://"
@@ -22,7 +22,12 @@ func _ready() -> void:
 	await _kameras()
 	await _tasten()
 	await _netz()
-	await _fotos()
+	_himmelsrichtungen()
+	await _runde()
+	if a.size() > 1:
+		await _flugfotos()
+	else:
+		await _fotos()
 	print("PRUEFUNG: %s" % ("BESTANDEN" if _fehler == 0 else "%d FEHLER" % _fehler))
 	get_tree().quit(0 if _fehler == 0 else 1)
 
@@ -41,6 +46,7 @@ func _bilder(n: int) -> void:
 func _kameras() -> void:
 	print("3D-Kameras")
 	var s := _haupt.stereo
+	_haupt.diagnose() # Seite ohne eigene Kamerafahrt
 	Einstellungen.stereo = true
 	Einstellungen.tiefe = 5
 	s.szene_an = true
@@ -102,8 +108,9 @@ func _tasten() -> void:
 	_haupt.menue_wahl = 0
 	taste.call(19, true)
 	taste.call(19, false)
-	_soll(_haupt.menue_wahl == 10, "Menue laeuft oben herum")
-	_haupt.menue_wahl = 2
+	_soll(_haupt.menue_wahl == 6, "Menue laeuft oben herum")
+	_haupt.diagnose_wahl = 2
+	_haupt.diagnose()
 	taste.call(23, true)
 	taste.call(23, false)
 	_soll(_haupt.seite.get_script().resource_path.ends_with("tasten.gd"), "OK oeffnet Tasten-Test")
@@ -113,7 +120,7 @@ func _tasten() -> void:
 	_soll(_haupt.seite.get_script().resource_path.ends_with("tasten.gd"), "Zurueck kurz bleibt im Tasten-Test")
 	taste.call(4, true)
 	await get_tree().create_timer(2.4).timeout
-	_soll(_haupt.seite.get_script().resource_path.ends_with("menue.gd"), "Zurueck 2 s verlaesst Tasten-Test")
+	_soll(_haupt.seite.get_script().resource_path.ends_with("diagnose.gd"), "Zurueck 2 s verlaesst Tasten-Test")
 	taste.call(4, false)
 	Eingabe.ok_kurz.disconnect(kurz)
 	Eingabe.ok_lang.disconnect(lang)
@@ -140,24 +147,108 @@ func _netz() -> void:
 	h.queue_free()
 
 
+## Der Sternenhimmel stammt aus NASA-Karten. Stimmt die Lage bekannter Sterne zueinander?
+func _himmelsrichtungen() -> void:
+	print("Sternenhimmel")
+	var p: PackedVector3Array = (load("res://netze/sterne.res") as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var hat := func(ra: float, dekl: float) -> bool:
+		var w := deg_to_rad(ra * 15.0)
+		var d := deg_to_rad(dekl)
+		var r := Vector3(cos(d) * cos(w), sin(d), -cos(d) * sin(w))
+		for i in range(0, 400, 4):
+			if p[i].normalized().angle_to(r) < 0.01:
+				return true
+		return false
+	for s: Array in [["Sirius", 6.752, -16.72], ["Wega", 18.616, 38.78], ["Beteigeuze", 5.919, 7.41], ["Rigel", 5.242, -8.2]]:
+		_soll(hat.call(s[1], s[2]), s[0])
+
+
+func _flug(keim: int) -> Seite:
+	var f: Seite = load("res://seiten/flug.gd").new()
+	f.automatik = true
+	f.fester_kurs = keim
+	_haupt.oeffnen(f)
+	f.set_process(false)
+	return f
+
+
+## Spielt ganze Runden mit einem einfachen Autopiloten, der wie am Geraet nur eine Taste auf einmal drueckt.
+func _runde() -> void:
+	print("Flug")
+	for keim: int in [7, 21, 99]:
+		var f := _flug(keim)
+		var t := 0
+		var start := Time.get_ticks_usec()
+		while t < 60 * 240 and f._ergebnis == null:
+			f._process(1.0 / 60.0)
+			t += 1
+			if t % 900 == 0:
+				f._ok_kurz()
+		var w: Flugwelt = f.welt
+		print("          Kurs %d: %d s, Punkte %d, Ringe %d, Asteroiden %d, Kristalle %d, Stoesse %d, Schild %.2f, Combo x%d, Rechenzeit %.2f ms je Bild" % [
+			keim, roundi(w.flugzeit), w.punkte, w.strecke.treffer, w.asteroiden, w.kristalle, w.zusammenstoesse, w.schild, w.bester_combo, (Time.get_ticks_usec() - start) / 1000.0 / t])
+		_soll(f._ergebnis != null and w.strecke.treffer >= 14 and w.asteroiden >= 8, "Runde laeuft bis zum Ergebnis")
+		var bewegt := w.ort
+		f._pause_an()
+		f._process(0.1)
+		_soll(w.ort == bewegt, "Pause haelt alles an")
+		f.aktion("zurueck")
+		f._process(0.1)
+		_soll(w.ort != bewegt, "Weiter nach der Pause")
+		await _bilder(1)
+	_haupt.menue()
+	await _bilder(2)
+	_soll(get_tree().root.find_children("*", "Flugwelt", true, false).is_empty(), "Flug wird aufgeraeumt")
+
+
+func _flugfotos() -> void:
+	for ansicht in 2:
+		Einstellungen.cockpit = ansicht == 1
+		Einstellungen.stereo = false
+		var f := _flug(7)
+		var t := 0.0
+		for ziel: float in ([1.0, 2.4, 4.2, 7.0, 13.0, 16.5, 29.0, 40.0, 55.0] if ansicht == 0 else [7.0, 13.0, 16.5, 29.0, 47.0]):
+			while t < ziel:
+				f._process(1.0 / 60.0)
+				t += 1.0 / 60.0
+			if ziel == 40.0:
+				f.welt.impuls_ausloesen()
+				for i in 12:
+					f._process(1.0 / 60.0)
+			await _foto("flug%d_%04.1f" % [ansicht, ziel], false)
+		Einstellungen.stereo = true
+		_haupt.stereo.anwenden()
+		await _foto("flug%d" % ansicht, true)
+		Einstellungen.stereo = false
+		_haupt.stereo.anwenden()
+	Einstellungen.cockpit = false
+
+
 func _fotos() -> void:
 	print("Bildschirmfotos nach %s" % _ordner)
-	_haupt.ergebnisse["leistung"] = [["2D  1280 x 720", 60.0, 59.0, 18.0], ["3D  2 mal 1280 x 720 geglättet", 41.0, 33.0, 40.0], ["3D  2 mal 1920 x 1080", 22.0, 17.0, 71.0]]
+	_haupt.ergebnisse["leistung"] = [["2D  1280 x 720", 60.0, 59.0, 18.0, 3.0, 8.0], ["3D  2 mal 1280 x 720 direkt", 41.0, 33.0, 40.0, 5.0, 12.0], ["3D  2 mal 960 x 540", 22.0, 17.0, 71.0, 5.0, 9.0]]
 	for stereo: bool in [false, true]:
 		Einstellungen.stereo = stereo
 		Einstellungen.tiefe = 4
 		_haupt.stereo.anwenden()
-		_haupt.menue_wahl = 6
+		_haupt.menue_wahl = 0
 		_haupt.menue()
-		await _foto("menue", stereo)
+		await _foto("hauptmenue", stereo)
 		for n: String in SEITEN:
 			_haupt.oeffnen(load("res://seiten/%s.gd" % n).new())
-			if n == "testflug":
-				await get_tree().create_timer(1.5).timeout
 			await _foto(n, stereo)
 			if n == "info" or n == "ergebnis":
 				_haupt.seite.aktion("rechts")
 				await _foto(n + "_2", stereo)
+		var f := _flug(7)
+		for i in 60 * 20:
+			f._process(1.0 / 60.0)
+		f._pause_an()
+		await _foto("pause", stereo)
+		f.aktion("zurueck")
+		f._ergebnis_zeigen()
+		await _foto("ergebnis_runde", stereo)
+	Einstellungen.stereo = false
 
 
 func _foto(n: String, stereo: bool) -> void:

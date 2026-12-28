@@ -2,7 +2,8 @@ class_name Haupt
 extends Node
 ## Startet die App, verwaltet Seiten und die 3D-Ausgabe.
 
-const MENUE := preload("res://seiten/menue.gd")
+const MENUE := preload("res://seiten/hauptmenue.gd")
+const DIAGNOSE := preload("res://seiten/diagnose.gd")
 
 var stereo: Stereo
 var seite: Seite
@@ -11,6 +12,7 @@ var ergebnisse := {}
 ## Protokoll der Bildschirmwechsel mit Uhrzeit.
 var protokoll: Array[String] = []
 var menue_wahl := 0
+var diagnose_wahl := 0
 
 const ERGEBNIS_DATEI := "user://ergebnisse.txt"
 var _war_doppelbreit := false
@@ -34,9 +36,14 @@ func menue() -> void:
 	oeffnen(MENUE.new())
 
 
+func diagnose() -> void:
+	oeffnen(DIAGNOSE.new())
+
+
 func oeffnen(neu: Seite) -> void:
 	if seite != null:
 		seite.ende()
+		seite.set_process(false) # queue_free wirkt erst am Ende des Bildes.
 		ergebnisse_sichern()
 		seite.queue_free()
 	Eingabe.verwerfen()
@@ -44,6 +51,8 @@ func oeffnen(neu: Seite) -> void:
 	seite.haupt = self
 	stereo.szene_an = false
 	stereo.augen_erzwingen = 0
+	stereo.global_transform = Transform3D.IDENTITY
+	stereo.stimmung(0.0, 0.0)
 	stereo.ui_wurzel.add_child(seite)
 	seite.start()
 	stereo.ui_neu()

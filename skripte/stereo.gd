@@ -27,8 +27,8 @@ var bildebene := 12.0:
 	set(w):
 		bildebene = w
 		_kameras_stellen()
-var nah := 0.2
-var fern := 6000.0
+var nah := 0.5
+var fern := 9000.0
 var stufe := 4:
 	set(w):
 		stufe = clampi(w, 0, STUFEN.size() - 1)
@@ -52,9 +52,18 @@ var ui_wurzel: Control
 var _augen: Array[SubViewport] = []
 var _kameras: Array[Camera3D] = []
 var _ui: SubViewport
+var _stimmung := Vector2.ZERO
 var _ausgabe: ColorRect
 var _material: ShaderMaterial
 var _ui_bilder := 3
+## Im Flug wird die Oberflaeche sparsamer gezeichnet (1280 x 720).
+var ui_klein := false:
+	set(w):
+		ui_klein = w
+		_ui.size = UI_GROESSE * 2 / 3 if w else UI_GROESSE
+		_ui.size_2d_override = UI_GROESSE if w else Vector2i.ZERO
+		_ui.size_2d_override_stretch = w
+		ui_neu()
 
 
 func _ready() -> void:
@@ -128,6 +137,31 @@ func augenabstand() -> float:
 	return Einstellungen.parallaxe() * 2.0 * bildebene * tan(deg_to_rad(sichtfeld) / 2.0) * 16.0 / 9.0
 
 
+## Zeichnet das Endbild ohne Umweg direkt auf den Schirm (nur Android, nur im Leistungstest).
+var direkt := false:
+	set(w):
+		if w == direkt or not OS.has_feature("android"):
+			return
+		direkt = w
+		RenderingServer.viewport_set_render_direct_to_screen(get_viewport().get_viewport_rid(), w)
+		# Dabei entfaellt Godots abschliessendes Umdrehen des Bildes.
+		_material.set_shader_parameter("kopfueber", w)
+
+
+func messen(an: bool) -> void:
+	for v in _augen:
+		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), an)
+
+
+## Zeit fuer beide Augen in ms: x = Prozessor, y = Grafikchip (0, wenn das Geraet es nicht meldet).
+func zeichenzeit() -> Vector2:
+	var z := Vector2.ZERO
+	for i in (2 if zwei_augen() else 1):
+		var r := _augen[i].get_viewport_rid()
+		z += Vector2(RenderingServer.viewport_get_measured_render_time_cpu(r), RenderingServer.viewport_get_measured_render_time_gpu(r))
+	return z
+
+
 func kamera(auge: int) -> Camera3D:
 	return _kameras[auge]
 
@@ -138,8 +172,16 @@ func aufloesung() -> Vector2i:
 
 ## Muss nach jeder Aenderung der Oberflaeche gerufen werden. Sie wird nur dann
 ## neu gezeichnet, das spart Leistung.
-func ui_neu() -> void:
-	_ui_bilder = 3
+func ui_neu(bilder := 3) -> void:
+	_ui_bilder = maxi(_ui_bilder, bilder)
+
+
+## Randabdunklung und Sonnenblendung, je 0 bis 1.
+func stimmung(rand: float, blendung: float) -> void:
+	var neu := Vector2(snappedf(rand, 0.01), snappedf(blendung, 0.005))
+	if neu != _stimmung:
+		_stimmung = neu
+		_material.set_shader_parameter("stimmung", neu)
 
 
 func _kameras_stellen() -> void:

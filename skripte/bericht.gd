@@ -11,8 +11,8 @@ static func text(haupt: Haupt) -> String:
 	_abschnitt(z, "GERAET", g)
 	_abschnitt(z, "GRAFIK", Geraet.grafikchip())
 	z.append("\n[BILDSCHIRM]")
-	var f := haupt.get_window().size
-	z.append("App-Bild: %d x %d, Ausgabe %s, Tiefe %d, Augen %s" % [f.x, f.y, "3D" if Einstellungen.stereo else "2D",
+	var bild := haupt.get_window().size
+	z.append("App-Bild: %d x %d, Ausgabe %s, Tiefe %d, Augen %s" % [bild.x, bild.y, "3D" if Einstellungen.stereo else "2D",
 		Einstellungen.tiefe, "getauscht" if Einstellungen.augen_tauschen else "normal"])
 	for a: Dictionary in Geraet.anzeigen().get("anzeigen", []):
 		z.append(JSON.stringify(a))
@@ -46,9 +46,12 @@ static func text(haupt: Haupt) -> String:
 	z.append("Air-Mouse: %s" % e.get("zeiger", "nichts empfangen"))
 	z.append("\n[LEISTUNG]")
 	for w: Array in e.get("leistung", []):
-		z.append("%s: %.1f Bilder/s, zaeh %.1f, max %.0f ms" % w)
+		z.append("%s: %.1f Bilder/s, zaeh %.1f, max %.0f ms" % w.slice(0, 4) + (", Prozessor %.1f ms, Grafik %.1f ms" % w.slice(4) if w.size() == 6 else ""))
 	if not e.has("leistung"):
 		z.append("nicht getestet")
+	z.append("\n[FLUEGE] Rekord %d" % int(e.get("rekord", 0)))
+	for f: String in e.get("fluege", []):
+		z.append(f)
 	z.append("Waermestufe: %d" % Geraet.waermestufe())
 	return "\n".join(z)
 

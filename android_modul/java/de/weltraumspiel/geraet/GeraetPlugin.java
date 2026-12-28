@@ -69,6 +69,8 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 	private static final String SIGNAL_ZEIGER = "zeiger";
 	private static final String SIGNAL_ANZEIGE = "anzeige_geaendert";
 
+	/** Sensor.TYPE_ACCELEROMETER_UNCALIBRATED, gibt es erst ab Android 8. */
+	private static final int BESCHLEUNIGUNG_ROH = 35;
 	private SensorManager sensorManager;
 	private DisplayManager displayManager;
 	private boolean sensorenAktiv = false;
@@ -623,10 +625,17 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 		}
 		sm.unregisterListener(this);
 		Handler h = new Handler(Looper.getMainLooper());
-		for (int typ : new int[] { Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GRAVITY }) {
-			Sensor s = sm.getDefaultSensor(typ);
-			if (s != null) {
-				sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME, h);
+		// Manche Geraete (Homatics XR Theater G) bieten nur die unkalibrierte Fassung an.
+		int[][] arten = { { Sensor.TYPE_ACCELEROMETER, BESCHLEUNIGUNG_ROH }, { Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GYROSCOPE_UNCALIBRATED }, { Sensor.TYPE_GRAVITY } };
+		for (int[] art : arten) {
+			for (int typ : art) {
+				Sensor s = sm.getDefaultSensor(typ);
+				if (s == null && !sm.getSensorList(typ).isEmpty()) {
+					s = sm.getSensorList(typ).get(0);
+				}
+				if (s != null && sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME, h)) {
+					break;
+				}
 			}
 		}
 	}
@@ -657,10 +666,12 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 		synchronized (sensorSperre) {
 			switch (e.sensor.getType()) {
 				case Sensor.TYPE_ACCELEROMETER:
+				case BESCHLEUNIGUNG_ROH:
 					System.arraycopy(e.values, 0, beschleunigung, 0, 3);
 					zaehlerBeschleunigung++;
 					break;
 				case Sensor.TYPE_GYROSCOPE:
+				case Sensor.TYPE_GYROSCOPE_UNCALIBRATED:
 					System.arraycopy(e.values, 0, drehrate, 0, 3);
 					zaehlerDrehrate++;
 					break;
