@@ -8,7 +8,8 @@ ziel="$2"
 paket=de.weltraumspiel.pilot
 bild="system-images;android-30;android-tv;x86"
 werkzeug="$ANDROID_HOME/cmdline-tools/latest/bin"
-mkdir -p "$ziel"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ziel" "$ANDROID_AVD_HOME"
 
 { yes || true; } 2>/dev/null | "$werkzeug/sdkmanager" --install "$bild" emulator platform-tools > /dev/null
 echo no | "$werkzeug/avdmanager" create avd --force --name tv --package "$bild" --device tv_1080p > /dev/null
