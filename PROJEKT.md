@@ -1,0 +1,61 @@
+# Projektstand Weltraumspiel
+
+Für neue Sitzungen: zuerst diese Datei lesen. Mit dem Nutzer Deutsch sprechen und einfach erklären (kein Programmierer).
+Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warten.
+
+## Stand
+
+| Phase | Inhalt | Stand |
+|---|---|---|
+| 1 | Diagnose-App | gebaut, **wartet auf den Test am Gerät** |
+| 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | offen |
+| 3 | Eine fertige Saturn-Mission | offen |
+| 4 | Alle Planeten, Schiffe, Karriere, Upgrades | offen |
+| 5 | Rennen, freier Flug, Erfolge, tägliche Herausforderung | offen |
+| 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
+| 7 | Feinschliff, Leistung, Fehler | offen |
+
+## Gerät
+
+RayNeo Pocket TV mit Viture Pro 2. Alles Weitere ist noch **unbekannt**, bis die Fotos der Diagnose da sind.
+Es gibt mindestens zwei Modelle, „Pocket TV“ und „Pocket TV Pro“, mit unterschiedlicher Technik.
+
+Vom Nutzer getestet: Im 3D-Modus der Brille (L1 lange drücken) sieht jedes Auge eine Bildhälfte.
+
+Offene Fragen an die Diagnose:
+- Modell, Android-Version, CPU-Typ (32/64 Bit), Grafikchip, Multiview
+- Bildmodus im 3D-Betrieb: 1920x1080 oder 3840x1080? Schaltet die App von allein um?
+- Tastencodes; kommen zwei Richtungen gleichzeitig an (diagonal lenken)?
+- Liefern die Bewegungssensoren Daten an Apps, oder kommt nur die Air-Mouse als Zeiger an?
+- Wird die Brille per USB gesehen (Voraussetzung für das VITURE SDK)?
+- Bildrate je Auflösung
+
+## Technik
+
+- Godot 4.8, Compatibility-Renderer (OpenGL ES 3), GDScript.
+- `skripte/stereo.gd`: zwei parallele Kameras mit verschobenem Frustum. Jedes Auge wird immer 16:9 gerendert und erst von
+  `shader/ausgabe.gdshader` in seine Bildhälfte eingepasst, zusammen mit der Oberfläche in einem Durchgang.
+  Tiefe wird als Parallaxe der Ferne in Anteilen der Bildbreite eingestellt (höchstens 2 %, Standard 0,8 %).
+- `skripte/eingabe.gd`: sechs Aktionen (hoch, runter, links, rechts, ok, zurueck), OK kurz/lang ab 0,35 s.
+  Auf Android kommen die Tasten aus dem eigenen Modul, am PC von der Tastatur.
+- `android_modul/`: Java-Modul „Geraet“ (Gerätedaten, rohe Tasten, Sensoren, USB, Bildschirme). `werkzeuge/android_vorbereiten.sh`
+  setzt es in Godots Bauvorlage ein. Der Ordner `android/` entsteht dabei und gehört nicht ins Repository.
+- `seiten/`: Bildschirmseiten der Diagnose, Grundlage ist `skripte/seite.gd`.
+- `skripte/flugszene.gd`: Testszene. Das Asteroidenfeld wird im Shader um das Schiff herum gespiegelt und kostet keine CPU-Zeit.
+
+Idee für später: Falls der Grafikchip Multiview kann, beide Augen in einem Durchgang rendern (spart viel CPU-Zeit).
+
+## Prüfen und bauen
+
+- Am PC: `godot --headless --import`, dann `godot res://werkzeuge/pruefung.tscn -- ZIELORDNER`
+  (prüft Kameras und Tastenlogik, macht Fotos aller Seiten).
+- GitHub Actions (`.github/workflows/apk.yml`) baut bei jedem Push, prüft die APK, bedient sie im Android-TV-Emulator
+  (Android 11) und legt sie als Release ab. Version ist `0.1.<Baunummer>`, der Versionscode ist die Baunummer.
+- Signatur: Secret `SIGNATURSCHLUESSEL` mit dem Inhalt `PASSWORT:BASE64-DER-P12-DATEI`, Alias `weltraumspiel`. Der Nutzer hat
+  eine Sicherungskopie. Fingerabdruck (SHA-256) des Zertifikats, beginnt mit `8C:F9:62:BF`. Ohne das Secret gibt es kein Release.
+- Der Paketname `de.weltraumspiel.pilot` und der Schlüssel dürfen sich nie ändern, sonst gehen Updates nicht mehr.
+
+## Zugänge der Bauumgebung
+
+Die Viture-Seiten, die NASA-Seiten und `dl.google.com` waren in der ersten Sitzung gesperrt.
+Deshalb sind Android-Unterstützung, CPU-Typen und Lizenz des VITURE SDK noch nicht im Original geprüft.
