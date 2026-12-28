@@ -227,6 +227,9 @@ func _flugfotos() -> void:
 func _fotos() -> void:
 	print("Bildschirmfotos nach %s" % _ordner)
 	_haupt.ergebnisse["leistung"] = [["2D  1280 x 720", 60.0, 59.0, 18.0, 3.0, 8.0], ["3D  2 mal 1280 x 720 direkt", 41.0, 33.0, 40.0, 5.0, 12.0], ["3D  2 mal 960 x 540", 22.0, 17.0, 71.0, 5.0, 9.0]]
+	# Der Test liefert acht Zeilen, die muessen alle auf die Ergebnisseite passen.
+	while _haupt.ergebnisse["leistung"].size() < 8:
+		_haupt.ergebnisse["leistung"].append(["3D  2 mal 1280 x 720 direkt", 41.0, 33.0, 40.0, 5.0, 12.0])
 	for stereo: bool in [false, true]:
 		Einstellungen.stereo = stereo
 		Einstellungen.tiefe = 4
