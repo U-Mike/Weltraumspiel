@@ -1,9 +1,9 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode unshaded, cull_disabled, fog_disabled;
 // Splitter: fliegen vom Startort in Richtung INSTANCE_CUSTOM.yzw und schrumpfen. x = Startzeit.
 #include "res://shader/licht.gdshaderinc"
-varying vec3 n_welt;
-varying float heiss;
+varying mediump vec3 n_welt;
+varying mediump float heiss;
 void vertex() {
 	float t = spielzeit - INSTANCE_CUSTOM.x;
 	float g = length(MODEL_MATRIX[0].xyz) * clamp(1.0 - t / 1.5, 0.0, 1.0) * step(0.0, t);

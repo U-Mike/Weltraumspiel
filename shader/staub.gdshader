@@ -1,11 +1,11 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 // Staub zieht bei hohem Tempo zu Strichen aus und zeigt so die Fahrt.
 #include "res://shader/licht.gdshaderinc"
 uniform vec3 mitte;
 uniform vec3 fahrt; // Bewegung je Bildeindruck
 uniform float feld = 70.0;
-varying float hell;
+varying mediump float hell;
 void vertex() {
 	vec3 rel = mod(MODEL_MATRIX[3].xyz - mitte + feld * 0.5, feld) - feld * 0.5;
 	vec3 o = mitte + rel;

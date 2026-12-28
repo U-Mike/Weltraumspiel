@@ -1,9 +1,9 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 #include "res://shader/licht.gdshaderinc"
 uniform sampler2D bild : source_color, filter_linear_mipmap, repeat_enable;
 uniform float hell = 1.9;
-varying vec3 n_welt;
+varying mediump vec3 n_welt;
 void vertex() { n_welt = mat3(MODEL_MATRIX) * NORMAL; }
 void fragment() {
 	float s = dot(normalize(n_welt), sonne);

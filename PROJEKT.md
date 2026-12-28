@@ -11,7 +11,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 |---|---|---|
 | 1 | Diagnose-App | fertig, Bericht vom Gerät liegt vor (28.12.2026) |
 | 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | fertig. Nutzer am 28.12.2026: läuft flüssig, Fliegen macht Spaß, Lenkung gut, 3D-Tiefe angenehm, Neige-Anzeige stimmt |
-| 3 | Eine fertige Saturn-Mission | programmiert, wartet auf den Test des Nutzers am Gerät |
+| 3 | Eine fertige Saturn-Mission | läuft beim Nutzer, nach dessen Rückmeldung überarbeitet, wartet auf den zweiten Test |
 | 4 | Alle Planeten, Schiffe, Karriere, Upgrades | offen |
 | 5 | Rennen, freier Flug, Erfolge, tägliche Herausforderung | offen |
 | 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
@@ -94,15 +94,26 @@ Musik für Saturn und den Eisriesen: `musik_erzeugen.py toene`. Saturn: `saturn_
   `https://github.com/U-Mike/Weltraumspiel/releases/latest/download/Weltraumspiel.apk`. Diesen Link nach jeder Phase nennen.
 - Der Paketname `de.weltraumspiel.pilot` und der Schlüssel dürfen sich nie ändern, sonst gehen Updates nicht mehr.
 
+## Rückmeldung zu 0.1.21 (Gerät, 28.12.2026) und was daraus wurde
+
+- Nutzer: „Es war nicht immer klar, was zu tun ist.“ Er flog 356 s und kam nicht über die Eisproben (Abschnitt 2) hinaus.
+- Ursachen: Fliehende Proben trieben mit 25 m/s davon (Schiff: 40), keine Entfernungsangabe, und man konnte steil aus der Ringebene
+  hinausfliegen. Ein simulierter ungeübter Spieler (`pruefung.tscn -- ORDNER laie`) hing in 0.1.21 immer an Probe 3 fest.
+- Jetzt: ständiger Auftrag oben in der Mitte (`auftrag()`), grüne Raute am Ziel (`zielmarke()`), verpasste Proben tauchen wieder vor dem
+  Schiff auf, Höhengrenze (`hoehe_max()`), und wer 2 s nichts drückt, wird sanft zum Ziel gedreht. Ringe weit hinter dem Schiff gelten als verfehlt.
+- Leistung am Gerät mit 0.1.21: Saturn in 3D 2x640x360 60, 2x960x540 42, 2x1280x720 29 Bilder/s. Himmel und Saturn kosten bei 720p über 17 ms.
+  Die Annahme, der Mehraufwand entstehe nur am PC, war falsch. Jetzt: Milchstraße nur, wo sie hell ist (`milchstrasse_bauen.gd`),
+  Ringscheibe geteilt (`ringe.gdshaderinc`, nah mit Loch unter dem Schiff, fern ohne Körnung), Zwischenwerte mit halber Genauigkeit.
+- Für Leistungsvergleiche am PC die Bilder unkomprimiert importieren (`compress/mode=0`), sonst zählt vor allem das Entpacken in Software.
+  So gemessen sank der Anteil von Himmel und Saturn von 37 auf 21 ms je Bild, das ganze Bild von 80 auf 62 ms.
+
 ## Geprüft und nicht geprüft (Phase 3, Saturn)
 
-- Geprüft am PC: ganze Mission mit Autopilot in allen drei Schwierigkeiten (rund 4 Minuten 20 ohne Umwege, ein Mensch braucht länger),
-  Fortsetzen ab jedem Abschnitt, Scheitern, Spielstand, beide Verstecke erreichbar, Fotos in 2D, 3D und Cockpit.
+- Geprüft am PC: ganze Mission mit Autopilot in allen drei Schwierigkeiten (knapp 4 Minuten ohne Umwege), jeder Abschnitt mit dem
+  ungeübten Spieler, Fortsetzen, Scheitern, Spielstand, beide Verstecke erreichbar, Fotos in 2D, 3D und Cockpit.
 - Der Emulator-Test bedient Einweisung, Mission, Pause, Erdorbit und Diagnose nur mit Tasten.
-- Prüfläufe, die gleichzeitig starten, stören sich beim „Bericht im WLAN“ (Port 8080). Dann einzeln wiederholen.
-- Leistung am PC: Erdorbit unverändert, Saturn je Bild rund 1,8-mal so lang. Fast alles davon ist das Entpacken komprimierter Texturen
-  in Software (ohne die Ringkörnung 365 statt 601 ms), das der Grafikchip des Geräts selbst kann. Der Leistungstest der App misst jetzt am Saturn.
-- **Nicht geprüft:** Bildrate am Saturn, Spielgefühl, Schwierigkeit, Klang der neuen Musik und räumlicher Eindruck am echten Gerät.
+- Prüfläufe, die gleichzeitig starten, stören sich beim „Bericht im WLAN“ (Port 8080). Mit rund 15 s Abstand starten.
+- **Nicht geprüft:** Bildrate der neuen Fassung, ob die Führung jetzt reicht, Schwierigkeit und Klang am echten Gerät.
 - Reserve, falls es ruckelt: Projekteinstellung `use_nearest_mipmap_filter` (halber Aufwand je Textur, evtl. sichtbare Kanten in den Ringen).
 
 ## VITURE SDK für Kopfbewegung (Recherche für Phase 6)

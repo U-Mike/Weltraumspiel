@@ -1,7 +1,7 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 #include "res://shader/licht.gdshaderinc"
-varying vec3 f;
+varying mediump vec3 f;
 void vertex() {
 	float w = spielzeit * 2.0 + INSTANCE_CUSTOM.x * 6.28;
 	mat2 d = mat2(vec2(cos(w), sin(w)), vec2(-sin(w), cos(w)));

@@ -1,10 +1,10 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 // Kurzlebige Lichter (Laser, Blitze). Bewegung und Alter rechnet der Grafikchip:
 // INSTANCE_CUSTOM = Startzeit, Dauer, Art (0 Laser, 1 Blitz), Tempo.
 #include "res://shader/licht.gdshaderinc"
-varying float alter;
-varying float art;
+varying mediump float alter;
+varying mediump float art;
 void vertex() {
 	alter = (spielzeit - INSTANCE_CUSTOM.x) / max(INSTANCE_CUSTOM.y, 0.001);
 	art = INSTANCE_CUSTOM.z;

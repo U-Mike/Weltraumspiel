@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 // Schiff, Cockpit und Station. Farbe und vorberechnete Schatten stecken in den Eckpunkten.
 // Alpha: 0 = matt, 0.5 = glaenzend, 1 = leuchtet selbst.
 #include "res://shader/licht.gdshaderinc"
@@ -8,10 +8,10 @@ uniform sampler2D oberflaeche : filter_linear_mipmap, repeat_enable;
 uniform float glut = 1.0;
 uniform float streulicht = 0.02;
 uniform float treffer = 0.0;
-varying vec3 sonnig;
-varying vec3 grund;
-varying vec3 zusatz;
-varying float s_;
+varying mediump vec3 sonnig;
+varying mediump vec3 grund;
+varying mediump vec3 zusatz;
+varying mediump float s_;
 
 // Fast alles je Eckpunkt, denn Cockpit und Schiff fuellen einen grossen Teil des Bilds.
 void vertex() {

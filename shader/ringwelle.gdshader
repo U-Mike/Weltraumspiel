@@ -1,13 +1,13 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
 // Rand der Keeler-Luecke: Der kleine Mond Daphnis zieht das Ringmaterial zu Wellen hoch.
 #include "res://shader/licht.gdshaderinc"
 
 uniform sampler2D korn : filter_linear_mipmap, repeat_enable;
 uniform float hoehe = 46.0;
 varying vec3 welt;
-varying float hell;
-varying float da;
+varying mediump float hell;
+varying mediump float da;
 
 float welle(vec2 p) { // p: x = Abstand vom Rand, y = Weg entlang der Luecke ab dem Mond
 	float a = p.y * 0.0262 + p.x * 0.012;

@@ -25,8 +25,9 @@ func _init(wo := "erde") -> void:
 	art = wo
 	sonne = (SONNE_SATURN if wo == "saturn" else SONNE_ERDE).normalized()
 	_fern.rotation_degrees = Vector3(35, 60, 20)
+	_fern.scale = Vector3.ONE * 1.2 # Knapp vor der Sichtgrenze (9000), sonst verdeckt die Milchstrasse ferne Ringe.
 	add_child(_fern)
-	var k := _koerper(_kugel(7400.0, 32, 16), "milchstrasse", {"bild": load("res://grafik/milchstrasse.jpg")}, Vector3.ZERO, _fern)
+	var k := _koerper(load("res://netze/milchstrasse.res"), "milchstrasse", {"bild": load("res://grafik/milchstrasse.jpg")}, Vector3.ZERO, _fern)
 	k.material_override.render_priority = 20
 	k = _koerper(load("res://netze/sterne.res"), "sterne", {}, Vector3.ZERO, _fern)
 	k.material_override.render_priority = -20
@@ -57,15 +58,19 @@ func _saturn() -> void:
 	_ebene = Node3D.new()
 	_ebene.position = SATURN.normalized() * SATURN_WEIT
 	add_child(_ebene)
-	var netz := _kugel(SATURN_RADIUS, 96, 48)
+	var netz := _kugel(SATURN_RADIUS, 72, 36)
 	var k := _koerper(netz, "saturn", {"karte": load("res://grafik/saturn.jpg")}, Vector3.ZERO, _ebene)
 	k.scale = Vector3(1.0, 0.902, 1.0)
 	k.material_override.render_priority = 5
-	k = _koerper(_scheibe(1.20, 2.35, 160), "saturnringe", {"ringe": load("res://grafik/saturnringe.png"), "korn": load("res://grafik/oberflaeche.png")}, Vector3.ZERO, _ebene)
-	k.scale = Vector3.ONE * SATURN_RADIUS
-	k.extra_cull_margin = 10.0
-	_ringe = k.material_override
-	_ringe.render_priority = -10
+	for nah: bool in [false, true]:
+		var werte := {"ringe": load("res://grafik/saturnringe.png")}
+		if nah:
+			werte["korn"] = load("res://grafik/oberflaeche.png")
+		k = _koerper(_scheibe(1.20, 2.35, nah), "saturnringe" if nah else "saturnringe_fern", werte, Vector3.ZERO, _ebene)
+		k.scale = Vector3.ONE * SATURN_RADIUS
+		k.extra_cull_margin = 10.0
+		_ringe = k.material_override
+		_ringe.render_priority = -10
 	# Enceladus, gross genug, um seine Eiskruste zu sehen, und der dunstige Titan.
 	k = _koerper(_kugel(150.0, 40, 20), "mond", {"bild": load("res://grafik/enceladus.jpg"), "hell": 1.05}, Vector3(0.36, 0.20, -0.91).normalized() * 3000.0, self)
 	k.basis = Basis(Vector3(0.3, 0, 1).normalized(), 0.4) * Basis(Vector3.UP, 0.6)
@@ -115,17 +120,26 @@ func spalt(mitte: Vector3, breite: float, laenge: float) -> void:
 	_ringe.set_shader_parameter("spalt", Vector4(mitte.x, breite, mitte.z, laenge))
 
 
-## Flacher Kreisring in Einheiten des Planetenradius.
-static func _scheibe(innen: float, aussen: float, seiten: int) -> ArrayMesh:
+## Flacher Kreisring in Einheiten des Planetenradius. Dort, wo das Schiff fliegen kann, ist er fein unterteilt,
+## damit der Shader ein Loch hineinschneiden kann. Der ferne Teil besteht nur aus Feldern von innen nach aussen.
+static func _scheibe(innen: float, aussen: float, nah: bool) -> ArrayMesh:
+	const FEIN := 0.30 # halbe Breite des feinen Teils im Winkel
+	var schiff := atan2(-SATURN.z, -SATURN.x)
+	var winkel := []
+	for i in (31 if nah else 121):
+		winkel.append(schiff - FEIN + FEIN * 2.0 * i / 30.0 if nah else schiff + FEIN + (TAU - FEIN * 2.0) * i / 120.0)
+	var bahnen := [innen * 0.999, 1.92]
+	for i in range(1, 14):
+		bahnen.append(lerpf(1.92, aussen * 1.001, i / 13.0))
 	var p := PackedVector3Array()
 	var idx := PackedInt32Array()
-	for i in seiten + 1:
-		var w := TAU * i / seiten
-		# Die Aussenkante liegt als Vieleck etwas weiter, sonst waeren die Ecken abgeschnitten.
-		p.append(Vector3(cos(w), 0, sin(w)) * innen * 0.999)
-		p.append(Vector3(cos(w), 0, sin(w)) * aussen * 1.001)
-		if i < seiten:
-			var n := i * 2
+	for i in winkel.size() - 1:
+		var stufen: Array = bahnen if nah else [bahnen[0], bahnen[-1]]
+		for j in stufen.size() - 1:
+			var n := p.size()
+			for w: float in [winkel[i], winkel[i + 1]]:
+				for r: float in [stufen[j], stufen[j + 1]]:
+					p.append(Vector3(cos(w), 0, sin(w)) * r)
 			idx.append_array([n, n + 1, n + 3, n, n + 3, n + 2])
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)

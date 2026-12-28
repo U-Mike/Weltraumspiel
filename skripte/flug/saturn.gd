@@ -41,6 +41,10 @@ var _wellen: Array[MeshInstance3D] = []
 var _riese: Eisriese
 var _riese_leben: float = [11.0, 16.0, 23.0][Einstellungen.schwierigkeit]
 var _wurf := 4.0
+## Sekunden, seit die Probe hinter dem Schiff liegt, und Alter des freigelegten Kerns.
+var _verloren := 0.0
+var _gut_alter := 0.0
+var _zeiten: Array[String] = []
 var _ende_riese := 0.0
 var _station: MeshInstance3D
 var _station_hin := Vector3.FORWARD
@@ -157,6 +161,7 @@ func _beginnen(nr: int) -> void:
 
 
 func _geschafft() -> void:
+	_zeiten.append("%d" % roundi(_dauer))
 	abschnitt += 1
 	zwischenstand.emit(stand())
 	Klang.effekt("impuls", 1.6, -8.0)
@@ -214,15 +219,35 @@ func _abstieg_beginnen() -> void:
 # ---------------------------------------------------------------- 2 Eisproben
 
 func _proben_beginnen() -> void:
+	funk.emit("DR. RENN", "Die grüne Raute zeigt dir die Eisprobe. Flieg hin, der Laser schießt sie von allein auf." if Einstellungen.autofeuer else "Die grüne Raute zeigt dir die Eisprobe. Flieg hin und schieß sie mit OK auf.")
 	funk.emit("DR. RENN", "Du bist in der Ringebene. Hier ist alles aus Wassereis, meist nur zehn Meter dick.")
-	funk.emit("DR. RENN", "Leuchtende Brocken enthalten uraltes Eis. Schieß sie auf und sammle den Kern ein.")
 	_naechste_probe()
 
 
+## Eine Probe, die jemand verpasst hat, taucht wieder vor dem Schiff auf. Niemand muss lange suchen.
+func _probe_nachholen(delta: float) -> void:
+	var wo: Vector3 = _gut_netz.position if _gut_da else _probe.ort
+	var r := wo - ort
+	_verloren = _verloren + delta if r.dot(-lage.z) < 0.0 and r.length() > 60.0 else 0.0
+	if _gut_da or (_verloren < 3.0 and r.length() < 620.0):
+		return
+	_verloren = 0.0
+	_probe.ort = ort + _kurs_jetzt() * Vector3(0, 0, -300.0)
+	_probe.ort.y = clampf(ort.y * 0.5, -20.0, 20.0)
+	_probe_drift = Vector3.ZERO
+	meldung.emit("Neue Eisprobe direkt voraus!", "gut")
+
+
+## Flugrichtung ohne Hoehe.
+func _kurs_jetzt() -> Basis:
+	return Basis(Vector3.UP, _gier)
+
+
 func _naechste_probe() -> void:
+	_verloren = 0.0
 	var art: String = ARTEN[proben]
 	var seite := 1.0 if (proben + _keim) % 2 else -1.0
-	var wo := ort + _voraus() * Vector3(seite * (70.0 + 12.0 * proben), 0, -385.0)
+	var wo := ort + _kurs_jetzt() * Vector3(seite * (60.0 + 8.0 * proben), 0, -320.0)
 	wo.y = sin(proben * 2.4 + _keim) * 20.0
 	_probe.ort = wo
 	_probe.radius = 6.0
@@ -239,9 +264,9 @@ func _naechste_probe() -> void:
 			if proben == 1 and Einstellungen.autofeuer:
 				funk.emit("DR. RENN", "Diese Probe steckt mitten in losem Eis. OK kurz drücken: Impulswelle!")
 		"flieht":
-			_probe_drift = _voraus() * Vector3(-seite * 7.0, 0, -25.0)
+			_probe_drift = _kurs_jetzt() * Vector3(-seite * 6.0, 0, -18.0)
 			if proben == 2:
-				funk.emit("DR. RENN", "Vorsicht, die da treibt davon. OK halten: Boost!")
+				funk.emit("DR. RENN", "Diese Probe treibt langsam davon. OK halten: Boost!")
 
 
 func _probe_oeffnen() -> void:
@@ -251,6 +276,7 @@ func _probe_oeffnen() -> void:
 	_effekte.splittern(_probe.ort, 5.0, 14, zeit)
 	Klang.effekt("explosion_gross", 1.35, -4.0)
 	_gut_da = true
+	_gut_alter = 0.0
 	_gut_tempo = _probe_drift * 0.4
 	_gut_netz.visible = true
 	_gut_netz.transform = Transform3D(Basis.from_scale(Vector3.ONE * 2.1), _probe.ort)
@@ -259,7 +285,8 @@ func _probe_oeffnen() -> void:
 func _proben_schritt(delta: float) -> void:
 	if _probe.leben > 0.0:
 		if _probe_drift != Vector3.ZERO:
-			_probe.ort += (_probe_drift + Vector3(0, cos(_dauer * 0.9) * 7.0, 0)) * delta
+			# Sie treibt nur davon, solange das Schiff in der Naehe ist. Weit weg wartet sie.
+			_probe.ort += (_probe_drift * clampf((330.0 - ort.distance_to(_probe.ort)) / 100.0, 0.0, 1.0) + Vector3(0, cos(_dauer * 0.9) * 7.0, 0)) * delta
 		_probe_netz.position = _probe.ort
 		_probe_netz.rotate_y(delta * 0.5)
 		if ort.distance_to(_probe.ort) < _probe.radius + 2.0:
@@ -269,11 +296,14 @@ func _proben_schritt(delta: float) -> void:
 		var zu := ort - _gut_netz.position
 		var d := zu.length()
 		_gut_netz.rotate_y(delta * 2.5)
-		if d < 85.0:
+		_gut_alter += delta
+		# Der Kern kommt von allein heran, nach kurzer Zeit auch von weit weg.
+		if d < 85.0 + _gut_alter * 45.0:
 			_gut_tempo = _gut_tempo.lerp(zu / maxf(d, 0.1) * (tempo + 55.0), 1.0 - exp(-5.0 * delta))
 		_gut_netz.position += _gut_tempo * delta
 		if d < 5.0:
 			_probe_geborgen()
+	_probe_nachholen(delta)
 	_sonde_schritt(delta)
 
 
@@ -298,11 +328,11 @@ func _probe_geborgen() -> void:
 			_kristallader()
 	elif proben == 3:
 		var seite := 1.0 if _keim % 2 else -1.0
-		_sonde.position = ort + _voraus() * Vector3(seite * 170.0, 0, -300.0)
+		_sonde.position = ort + _kurs_jetzt() * Vector3(seite * 170.0, 0, -300.0)
 		_sonde.position.y = 78.0
 		_sonde.rotation = Vector3(0.6, 0.4, 0.9)
 		_sonde.visible = true
-		funk.emit("ZENTRALE", "Merkwürdig, wir empfangen ein schwaches Piepen. Auf unserer Karte ist da nichts.")
+		funk.emit("ZENTRALE", "Nur wenn du magst: %s oben piept etwas. Auf unserer Karte ist da nichts." % ("Rechts" if seite > 0.0 else "Links"))
 	_naechste_probe()
 
 
@@ -582,6 +612,33 @@ func begruessung() -> Array:
 	return [["", "SATURN"], ["", "Mission:  Eis der Ringe"], ["", ""], ["", ""], # Freie Sicht, waehrend das Schiff vorbeizieht.
 		["ZENTRALE", "Willkommen am Saturn. Die Ringe reichen 280.000 Kilometer weit hinaus."],
 		["DR. RENN", "Hier Forschungsstation Huygens. Folge den Ringen nach unten, wir brauchen Eisproben."]]
+
+
+func auftrag() -> String:
+	match abschnitt:
+		PROBEN:
+			var d := ort.distance_to(zielort())
+			var weit := "%d m" % (snappedi(roundi(d), 50) if d > 125.0 else snappedi(roundi(d), 25))
+			return ("Sammle den goldenen Kern ein   %s" if _gut_da else "Schieß die Eisprobe auf   %s") % weit
+		RIESE:
+			if _ende_riese > 0.0:
+				return ""
+			return "Weich den Splittern aus" if _zu > 0.0 else "Triff die glühenden Stellen"
+		HEIMFLUG: return "Folge den Ringen zur Station"
+	return "Flieg durch den hellen Ring"
+
+
+## In der Ringebene spielt alles nahe an Hoehe 0.
+func hoehe_max() -> float:
+	return 120.0 if abschnitt in [PROBEN, DAPHNIS, RIESE] and _dauer > 3.0 else 0.0
+
+
+func notiz() -> String:
+	return "Abschnitt %d, Proben %d, Abschnittszeiten %s s" % [abschnitt + 1, proben, "/".join(PackedStringArray(_zeiten + ["%d" % roundi(_dauer)]))]
+
+
+func zielmarke() -> Variant:
+	return zielort() if abschnitt == PROBEN else null
 
 
 func anzeige() -> Array[String]:

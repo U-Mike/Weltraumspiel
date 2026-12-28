@@ -1,11 +1,11 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_front, depth_draw_never;
+render_mode unshaded, blend_add, cull_front, depth_draw_never, fog_disabled;
 // Leuchtender Luftsaum ausserhalb der Planetenscheibe.
 #include "res://shader/licht.gdshaderinc"
 uniform vec3 farbe : source_color = vec3(0.30, 0.60, 1.0);
 uniform float schaerfe = 3.2; // je groesser die Huelle, desto kleiner
-varying vec3 n_welt;
-varying vec3 blick;
+varying mediump vec3 n_welt;
+varying mediump vec3 blick;
 
 void vertex() {
 	n_welt = mat3(MODEL_MATRIX) * NORMAL;

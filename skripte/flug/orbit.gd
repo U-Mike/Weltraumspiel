@@ -40,6 +40,10 @@ func begruessung() -> Array:
 		["", "OK halten: Boost" + ("      OK kurz: Impulswelle" if Einstellungen.autofeuer else "")]]
 
 
+func auftrag() -> String:
+	return "" if strecke.fertig() else "Flieg durch den hellen Ring"
+
+
 func anzeige() -> Array[String]:
 	return ["Freier Flug" if strecke.fertig() else "Ring  %d / %d" % [strecke.naechster + 1, RINGE], ""]
 

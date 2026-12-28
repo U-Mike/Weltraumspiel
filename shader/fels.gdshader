@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 // Viele kleine Brocken in einem Zug (MultiMesh). Bei feld > 0 wird jeder rechnerisch um das
 // Schiff herum gespiegelt, so entsteht ein endloses Feld.
 #include "res://shader/licht.gdshaderinc"
@@ -10,9 +10,9 @@ uniform float feld = 0.0;
 uniform float flach = 0.0; // 1 = Hoehe steht fest (Ringebene), nur seitlich endlos
 uniform vec4 frei = vec4(0.0); // Kugel ohne Asteroiden (Station)
 uniform vec3 gluehen = vec3(0.0);
-varying vec3 sonnig;
-varying vec3 grund;
-varying float s_;
+varying mediump vec3 sonnig;
+varying mediump vec3 grund;
+varying mediump float s_;
 
 void vertex() {
 	vec3 ort = MODEL_MATRIX[3].xyz;

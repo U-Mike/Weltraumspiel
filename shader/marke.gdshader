@@ -1,6 +1,6 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled;
-// Zielzeichen im Raum: art 0 Fadenkreuz, 1 Zielrahmen, 2 Pfeil zum naechsten Ring.
+render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled;
+// Zielzeichen im Raum: art 0 Fadenkreuz, 1 Zielrahmen, 2 Pfeil zum naechsten Ziel, 3 Zielmarke (Raute).
 uniform int art = 0;
 uniform vec4 farbe : source_color = vec4(0.5, 0.9, 1.0, 0.9);
 void fragment() {
@@ -14,6 +14,9 @@ void fragment() {
 	} else if (art == 1) {
 		float k = max(q.x, q.y);
 		a = smoothstep(0.80, 0.84, k) * smoothstep(0.97, 0.93, k) * step(0.52, min(q.x, q.y));
+	} else if (art == 3) {
+		float r = q.x + q.y;
+		a = smoothstep(0.70, 0.76, r) * smoothstep(0.96, 0.90, r) * step(0.16, min(q.x, q.y));
 	} else {
 		float d = p.y * 0.5 + q.x * 0.9;
 		a = smoothstep(0.42, 0.36, d) * smoothstep(-0.02, 0.05, d + p.y * 0.0) * step(-0.75, -p.y) ;

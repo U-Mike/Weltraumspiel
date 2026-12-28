@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 // Grosser Asteroid als eigener Knoten. So laesst Godot alles weg, was nicht im Blick liegt.
 // Drehtempo und Farbton kommen aus der zufaelligen Grundlage des Knotens.
 #include "res://shader/licht.gdshaderinc"
@@ -7,9 +7,9 @@ render_mode unshaded;
 uniform sampler2D oberflaeche : filter_linear_mipmap, repeat_enable;
 uniform vec3 mitte;
 uniform float feld = 300.0;
-varying vec3 sonnig;
-varying vec3 grund;
-varying float s_;
+varying mediump vec3 sonnig;
+varying mediump vec3 grund;
+varying mediump float s_;
 
 void vertex() {
 	float r = length(MODEL_MATRIX[0].xyz);

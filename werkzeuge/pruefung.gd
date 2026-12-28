@@ -26,11 +26,13 @@ func _ready() -> void:
 	_neigen()
 	await _streifen()
 	_schaerfe()
-	if a.size() > 1 and a[1] == "mission":
+	if a.size() > 1 and a[1] == "laie":
+		await _laie()
+	elif a.size() > 1 and a[1] == "mission":
 		await _mission()
 	else:
 		await _runde()
-	if a.size() > 1 and a[1] == "mission":
+	if a.size() > 1 and a[1] in ["mission", "laie"]:
 		pass
 	elif a.size() > 1 and a[1].begins_with("saturn"):
 		await _saturnfotos(a[1])
@@ -338,6 +340,51 @@ func _mission() -> void:
 	await _bilder(2)
 	await _entdeckungen()
 	_spielstand()
+
+
+## Jeder Abschnitt mit einem ungeuebten Spieler: reagiert langsam, zielt grob, nutzt nie Boost oder Impuls
+## und fliegt immer wieder einige Sekunden irgendwohin.
+func _laie() -> void:
+	print("Ungeuebter Spieler")
+	for nr in range(0, 5):
+		var dauer := []
+		var gescheitert := 0
+		for keim: int in [3, 8, 15, 21, 40, 77]:
+			var f := _flug(keim, "saturn", {"abschnitt": nr, "proben": 8 if nr > 1 else 0} if nr > 0 else {})
+			var w: Saturnflug = f.welt
+			w.automatik = false
+			w.vorspann_ueberspringen()
+			var z := RandomNumberGenerator.new()
+			z.seed = keim
+			var t := 0
+			var bis := 0.0
+			var abgelenkt := false
+			var taste := Vector2.ZERO
+			while t < 60 * 300 and w.abschnitt == nr and not w.im_abspann and f._ergebnis == null:
+				if t / 60.0 >= bis:
+					abgelenkt = not abgelenkt and z.randf() < 0.16
+					bis = t / 60.0 + (z.randf_range(2.0, 5.0) if abgelenkt else 0.55)
+					taste = Vector2.ZERO
+					if abgelenkt:
+						taste = [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN][z.randi() % 5]
+					elif w.zielort() != null:
+						var r: Vector3 = w.lage.inverse() * (w.zielort() - w.ort)
+						var q := Vector2(atan2(r.x, -r.z), atan2(r.y, Vector2(r.x, r.z).length()))
+						if q.length() > 0.22:
+							taste = Vector2(signf(q.x), 0) if absf(q.x) > absf(q.y) else Vector2(0, signf(q.y))
+				f.automatik = true # So bleibt die Eingabe, wie sie hier gesetzt wird.
+				w.eingabe = taste
+				f._process(1.0 / 60.0)
+				t += 1
+			gescheitert += 1 if w.gescheitert else 0
+			dauer.append("%d s%s" % [t / 60, " gescheitert: " + w.grund if w.gescheitert else ""])
+			if t >= 60 * 300:
+				gescheitert += 100
+			if nr == 2 or nr == 4 or nr == 0:
+				dauer[-1] += " (%d von %d Ringen)" % [w.strecke.treffer, w.strecke.orte.size()] if w.abschnitt == nr else ""
+			await _bilder(1)
+		_soll(gescheitert <= 1, "Abschnitt %d: %s" % [nr + 1, ", ".join(PackedStringArray(dauer))])
+	_haupt.menue()
 
 
 ## Beide Verstecke anfliegen wie ein Spieler, danach die Mission mit echtem Ergebnis beenden.

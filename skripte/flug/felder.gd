@@ -67,7 +67,7 @@ func _init(keim := 1, dicke := 0.0) -> void:
 			leben.append(0.0)
 			_seite.append(Vector3.ONE * 1e6) # Damit der erste Schritt jeden Brocken aufstellt.
 	# Kleine Brocken nur fuers Auge, ohne Treffer.
-	var viele := 260 if flach > 0.0 else 60
+	var viele := 170 if flach > 0.0 else 60
 	var klein := _menge(load("res://netze/eis_klein.res" if flach > 0.0 else "res://netze/fels_klein.res"), viele, "fels", 190.0 if flach > 0.0 else 150.0)
 	_mat[-1].set_shader_parameter("flach", 1.0 if flach > 0.0 else 0.0)
 	for i in viele:

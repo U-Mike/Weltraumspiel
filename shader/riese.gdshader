@@ -1,14 +1,14 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 // Grosser Eiskoerper (Eisriese, Mond Daphnis) mit feiner Oberflaeche aus zwei Massstaeben.
 #include "res://shader/licht.gdshaderinc"
 uniform sampler2D oberflaeche : filter_linear_mipmap, repeat_enable;
 uniform vec3 farbe = vec3(0.74, 0.82, 0.90);
 uniform float risse = 0.0;  // gluehende Spalten
 uniform float muster = 3.0;
-varying vec3 sonnig;
-varying vec3 grund;
-varying float s_;
+varying mediump vec3 sonnig;
+varying mediump vec3 grund;
+varying mediump float s_;
 void vertex() {
 	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	vec3 ton = farbe * COLOR.rgb * 1.3;

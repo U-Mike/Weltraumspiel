@@ -1,9 +1,9 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 // Navigationsring. zustand: 0 spaeter, 1 als Naechstes dran, 2 durchflogen.
 #include "res://shader/licht.gdshaderinc"
 uniform float zustand = 0.0;
-varying vec3 f;
+varying mediump vec3 f;
 void vertex() {
 	float lauf = fract(COLOR.r * 8.0 - spielzeit * 0.9);
 	float strich = smoothstep(0.35, 0.55, lauf);

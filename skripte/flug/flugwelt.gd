@@ -30,6 +30,7 @@ class Hindernis:
 const TEMPO := 40.0
 const TEMPO_BOOST := 118.0
 const LASER_TEMPO := 420.0
+const NICK_MAX := 0.95
 const FEUERPAUSE := 0.15
 const IMPULS_WEIT := 75.0
 const IMPULS_PAUSE := 12.0
@@ -90,6 +91,9 @@ var _welle_zeit := 9.0
 var _kreuz: MeshInstance3D
 var _rahmen: MeshInstance3D
 var _pfeil: MeshInstance3D
+var _marke_ziel: MeshInstance3D
+## Sekunden ohne gedrueckte Lenktaste.
+var _ohne_taste := 0.0
 var _gier := 0.0
 var _nick := 0.0
 var _rate := Vector2.ZERO
@@ -148,6 +152,7 @@ func _ready() -> void:
 	_kreuz = _marke(0, Color(0.55, 0.95, 1.0, 0.85))
 	_rahmen = _marke(1, Color(1.0, 0.62, 0.20, 0.95))
 	_pfeil = _marke(2, Color(0.35, 0.85, 1.0, 0.90))
+	_marke_ziel = _marke(3, Color(0.25, 1.0, 0.35, 1.0))
 	_schauplatz()
 
 
@@ -208,6 +213,26 @@ func _abspann(ende: Transform3D) -> Transform3D:
 ## Funksprueche und Hinweise am Anfang: [Sprecher oder leer, Text]
 func begruessung() -> Array:
 	return []
+
+
+## Was gerade zu tun ist, in wenigen Worten. Steht den ganzen Flug ueber oben in der Mitte.
+func auftrag() -> String:
+	return ""
+
+
+## Verlauf fuer den Diagnosebericht.
+func notiz() -> String:
+	return ""
+
+
+## So weit darf das Schiff ueber oder unter Hoehe 0 fliegen. 0 = beliebig.
+func hoehe_max() -> float:
+	return 0.0
+
+
+## Ort, der eine gut sichtbare Zielmarke bekommt, oder null.
+func zielmarke() -> Variant:
+	return null
 
 
 ## Text oben rechts und kleine Zeile darunter.
@@ -404,6 +429,7 @@ func _automatik() -> void:
 func _lenken(delta: float) -> void:
 	var e := Vector2.ZERO if im_vorspann or im_abspann else eingabe
 	# Kurzes Antippen lenkt fein, Halten zieht nach kurzer Zeit kraeftig.
+	_ohne_taste = _ohne_taste + delta if e == Vector2.ZERO else 0.0
 	for a in 2:
 		_gehalten[a] = _gehalten[a] + delta if e[a] != 0.0 else 0.0
 	var kraft := Vector2(smoothstep(0.0, 0.42, _gehalten.x), smoothstep(0.0, 0.42, _gehalten.y)) * 0.62 + Vector2(0.38, 0.38)
@@ -413,16 +439,25 @@ func _lenken(delta: float) -> void:
 	if Einstellungen.lenkhilfe and not im_vorspann and not im_abspann and wohin != null:
 		# Achsen ohne Taste gleiten sanft Richtung Ziel, das ersetzt schraeges Lenken.
 		var r: Vector3 = lage.inverse() * (wohin - ort)
-		if r.z < 0.0:
-			var w := Vector2(atan2(r.x, -r.z), atan2(r.y, -r.z))
-			if absf(w.x) < 0.5 and absf(w.y) < 0.5:
-				for a in 2:
-					if e[a] == 0.0:
-						soll[a] = clampf(w[a] * 1.3, -0.26, 0.26)
+		var w := Vector2(atan2(r.x, -r.z), atan2(r.y, Vector2(r.x, r.z).length()))
+		if r.z < 0.0 and absf(w.x) < 0.5 and absf(w.y) < 0.5:
+			for a in 2:
+				if e[a] == 0.0:
+					soll[a] = clampf(w[a] * 1.3, -0.26, 0.26)
+		elif _ohne_taste > 2.0:
+			# Wer das Ziel verloren hat und loslaesst, wird sanft dorthin zurueckgedreht.
+			soll = Vector2(clampf(w.x, -0.5, 0.5), clampf(w.y, -0.3, 0.3)) * smoothstep(2.0, 3.0, _ohne_taste)
 	for a in 2:
 		_rate[a] = lerpf(_rate[a], soll[a], 1.0 - exp(-(6.0 if e[a] != 0.0 else 4.0) * delta))
 	_gier -= _rate.x * delta
-	_nick = clampf(_nick + _rate.y * delta, -1.25, 1.25)
+	_nick += _rate.y * delta
+	# Steil nach oben oder unten verliert man leicht die Orientierung und den Schauplatz. Darum wird die Nase
+	# sanft begrenzt, und am Rand der erlaubten Hoehe dreht sie von allein zurueck.
+	var h := hoehe_max()
+	var rauf := NICK_MAX if h <= 0.0 else lerpf(NICK_MAX, -0.12, smoothstep(0.55, 1.0, ort.y / h))
+	var runter := NICK_MAX if h <= 0.0 else lerpf(NICK_MAX, -0.12, smoothstep(0.55, 1.0, -ort.y / h))
+	if not im_abspann:
+		_nick = move_toward(_nick, clampf(_nick, -runter, rauf), 1.3 * delta)
 	lage = Basis.from_euler(Vector3(_nick, _gier, 0.0))
 	_roll = lerpf(_roll, -_rate.x * 0.85, 1.0 - exp(-5.0 * delta))
 
@@ -634,7 +669,7 @@ func _vorbereiten(blick: Transform3D) -> void:
 		_alles_zeichnen(true)
 	_effekte.alles_zeigen()
 	felder.alles_zeigen()
-	for k: Node3D in [_welle, _kreuz, _rahmen, _pfeil, _cockpit]:
+	for k: Node3D in [_welle, _kreuz, _rahmen, _pfeil, _marke_ziel, _cockpit]:
 		k.visible = true
 		k.global_transform = Transform3D(blick.basis.scaled(Vector3.ONE * 0.002), blick * Vector3(0, 0, -5))
 	for k: Node3D in _spaeter:
@@ -660,6 +695,11 @@ func _marken(delta: float, blick: Transform3D) -> void:
 	if _rahmen.visible:
 		var d: float = blick.origin.distance_to(ziel[2])
 		_setzen(_rahmen, (ziel[2] as Vector3).lerp(blick.origin, minf(ziel[3] / d, 0.5)), blick, maxf(0.06, ziel[3] * 2.7 / d))
+	var dort: Variant = zielmarke()
+	_marke_ziel.visible = frei and dort != null and not (_rahmen.visible and (ziel[2] as Vector3).distance_to(dort) < 12.0)
+	if _marke_ziel.visible:
+		# Pulsiert leicht und wird nie kleiner als ein gut erkennbares Zeichen.
+		_setzen(_marke_ziel, dort, blick, maxf(0.11, 20.0 / maxf(blick.origin.distance_to(dort), 1.0)) * (1.0 + 0.10 * sin(zeit * 6.0)))
 	_pfeil.visible = false
 	var wohin: Variant = zielort()
 	if frei and wohin != null:
@@ -668,7 +708,7 @@ func _marken(delta: float, blick: Transform3D) -> void:
 		if winkel > 0.36:
 			_pfeil.visible = true
 			var q := Vector2(r.x, r.y).normalized()
-			_pfeil.global_transform = blick * Transform3D(Basis(Vector3.BACK, q.angle() - PI / 2.0).scaled(Vector3.ONE * 1.3), Vector3(q.x * 5.2, q.y * 4.2, -17.0))
+			_pfeil.global_transform = blick * Transform3D(Basis(Vector3.BACK, q.angle() - PI / 2.0).scaled(Vector3.ONE * 1.8), Vector3(q.x * 5.2, q.y * 4.2, -17.0))
 
 
 func _setzen(k: MeshInstance3D, wo: Vector3, blick: Transform3D, winkelgroesse: float) -> void:

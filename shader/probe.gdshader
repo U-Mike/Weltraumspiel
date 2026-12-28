@@ -1,11 +1,11 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 // Besonderes Eis: Felsnetz mit pulsierendem Leuchten im Inneren. Fuer Proben, Schwachstellen und Bergegut.
 #include "res://shader/licht.gdshaderinc"
 uniform vec3 leuchten : source_color = vec3(0.15, 0.9, 1.0);
 uniform float staerke = 1.0;
 uniform float treffer = 0.0;
-varying vec3 f;
+varying mediump vec3 f;
 void vertex() {
 	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);

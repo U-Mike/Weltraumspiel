@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 // Runder Lichtschein, immer zur Kamera gedreht (Sonne, Triebwerke).
 uniform vec3 farbe : source_color = vec3(1.0, 0.85, 0.6);
 uniform float kern = 0.12;

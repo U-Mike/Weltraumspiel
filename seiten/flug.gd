@@ -28,6 +28,7 @@ var _nachricht: Label
 var _sprecher: Label
 var _zusatz: Label
 var _funk_grund: ColorRect
+var _auftrag: Label
 var _gross_name: Label
 var _gross_grund: ColorRect
 var _gross: ColorRect
@@ -187,8 +188,9 @@ func _bauen() -> void:
 	_ring.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_zusatz = _schild("", Vector2(1130, 128), 40, WARNUNG, 700)
 	_zusatz.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_rate = _schild("", Vector2(610, 146), 32, BLASS, 700)
-	_rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rate = _schild("", Vector2(190, 140), 28, BLASS, 380)
+	_auftrag = _schild("", Vector2(560, 142), 40, Color(1.0, 0.86, 0.45), 800)
+	_auftrag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gross_name = _schild("", Vector2(610, 56), 36, TEXT, 700)
 	_gross_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gross_grund = ColorRect.new()
@@ -326,8 +328,9 @@ func _hud_zeichnen() -> void:
 		rate = "%d Bilder/s   %d x %d" % [roundi(_messung.schnitt() / 2.0) * 2, a.x, a.y]
 	var rechts := welt.anzeige()
 	var gross := welt.grosser_balken()
+	var auftrag := welt.auftrag()
 	var film := welt.im_vorspann or welt.im_abspann
-	var stand := "%s|%s|%d|%d|%s|%s|%s" % [werte, film, welt.punkte, v, rechts, rate, gross]
+	var stand := "%s|%s|%d|%d|%s|%s|%s|%s" % [werte, film, welt.punkte, v, rechts, rate, gross, auftrag]
 	if stand == _hud_stand:
 		return
 	_hud_stand = stand
@@ -336,7 +339,8 @@ func _hud_zeichnen() -> void:
 	_ring.text = rechts[0]
 	_zusatz.text = rechts[1]
 	_rate.text = rate
-	for l: Control in [_punkte, _combo, _ring, _zusatz, _rate]:
+	_auftrag.text = auftrag
+	for l: Control in [_punkte, _combo, _ring, _zusatz, _rate, _auftrag]:
 		l.visible = not film
 	for l: Control in [_gross_name, _gross_grund, _gross]:
 		l.visible = not film and not gross.is_empty()
@@ -432,6 +436,8 @@ func _pause_an() -> void:
 	_pause_wahl = 0
 	for i in 5:
 		_pause_zeilen.append(_auf_tafel(_pause, "", Vector2(460, 300 + i * 92), 52, BLASS))
+	if welt.auftrag() != "":
+		_auf_tafel(_pause, "Auftrag:  " + welt.auftrag(), Vector2(460, 775), 40, WARNUNG)
 	_auf_tafel(_pause, "Steuerkreuz: wählen     OK: bestätigen     Zurück: weiter", Vector2(460, 850), 34, BLASS)
 	_hud.visible = false
 	Klang.triebwerk(0.0)
@@ -567,7 +573,7 @@ func _protokoll() -> void:
 		haupt.ergebnisse[_flug_stufe] = _schaerfe.merken()
 	var liste: Array = haupt.ergebnisse.get("fluege", [])
 	liste.append("%s  %s  %d s, %s, %s, Tiefe %d, Schaerfe %s, Verlauf %s | %.1f Bilder/s, zaeh %.1f | %d Punkte, Ringe %d, Asteroiden %d, Kristalle %d, Zusammenstoesse %d" % [
-		Time.get_time_string_from_system(), mission if fortsetzen.is_empty() else "%s bis Abschnitt %d" % [mission, fortsetzen["abschnitt"] + 1], roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", "Cockpit" if Einstellungen.cockpit else "Aussen",
+		Time.get_time_string_from_system(), mission, roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", "Cockpit" if Einstellungen.cockpit else "Aussen",
 		Einstellungen.tiefe, Einstellungen.QUALITAETEN[Einstellungen.qualitaet], _schaerfe.verlauf, _messung.schnitt(), _messung.ein_prozent(),
-		welt.punkte, welt.ringe_getroffen, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
+		welt.punkte, welt.ringe_getroffen, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if welt.notiz() == "" else " | " + welt.notiz()) + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
 	haupt.ergebnisse["fluege"] = liste.slice(-12)

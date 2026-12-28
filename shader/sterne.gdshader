@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 // Jeder Stern ist ein kleines Viereck mit fester Groesse auf dem Bild, so flimmert nichts.
 uniform float groesse = 0.0055;
 void vertex() {

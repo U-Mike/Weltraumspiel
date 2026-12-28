@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 // Anzeigen im Cockpit: links Schild, Mitte Kurs, rechts Antrieb und Impuls.
 #include "res://shader/licht.gdshaderinc"
 uniform vec4 werte = vec4(1.0, 1.0, 1.0, 0.0); // Schild, Boost, Impuls, Tempo (0 bis 1)

@@ -1,12 +1,12 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 // Saturn. Licht und Ringschatten stecken fertig in der Karte (werkzeuge/saturn_backen.py),
 // hier wird nur der Rand der Scheibe dunkler und bekommt einen Hauch Dunst.
 #include "res://shader/licht.gdshaderinc"
 
 uniform sampler2D karte : source_color, filter_linear_mipmap, repeat_enable;
-varying float dunkel;
-varying vec3 dunst;
+varying mediump float dunkel;
+varying mediump vec3 dunst;
 
 void vertex() {
 	vec3 n = normalize(mat3(MODEL_MATRIX) * (NORMAL / vec3(1.0, 0.902, 1.0)));

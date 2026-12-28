@@ -80,9 +80,10 @@ func schritt(schiff: Vector3) -> void:
 		return
 	var rel := schiff - orte[naechster]
 	var laengs := rel.dot(richtungen[naechster])
-	if laengs >= 0.0 and _davor < 0.0:
+	# Wer weit daran vorbei ist, muss nicht umkehren: Auch dann zaehlt der Ring als verfehlt.
+	if laengs >= 0.0 and (_davor < 0.0 or laengs > 25.0):
 		var nr := naechster
-		var gut := (rel - richtungen[nr] * laengs).length() < RADIUS + 0.8
+		var gut := (rel - richtungen[nr] * laengs).length() < RADIUS + 0.8 and _davor < 0.0
 		naechster += 1
 		_farben()
 		if gut:

@@ -1,12 +1,12 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled;
 // Erde. Tag, Nacht, Wolken und Glanz stecken fertig in der Karte (werkzeuge/erde_backen.py),
 // der Luftsaum wird je Eckpunkt gerechnet. So bleibt je Bildpunkt fast nichts zu tun.
 #include "res://shader/licht.gdshaderinc"
 
 uniform sampler2D karte : source_color, filter_linear_mipmap, repeat_enable;
-varying vec3 luft;
-varying float dunkel;
+varying mediump vec3 luft;
+varying mediump float dunkel;
 
 void vertex() {
 	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
