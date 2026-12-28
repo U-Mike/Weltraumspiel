@@ -25,6 +25,7 @@ func _ready() -> void:
 	_himmelsrichtungen()
 	_neigen()
 	await _streifen()
+	_schaerfe()
 	await _runde()
 	if a.size() > 1:
 		await _flugfotos()
@@ -207,6 +208,32 @@ func _streifen() -> void:
 	Einstellungen.stereo = false
 	s.anwenden()
 	await _bilder(1)
+
+
+## Spielt der automatischen Aufloesung ein Geraet vor, das Stufe 2 schafft, Stufe 3 nicht.
+func _schaerfe() -> void:
+	print("Automatische Aufloesung")
+	Einstellungen.stereo = true
+	var s := Schaerfe.new(_haupt.stereo)
+	var lauf := func(sekunden: float, knapp := false) -> void:
+		var t := 0.0
+		while t < sekunden:
+			var ms := 24.0 if _haupt.stereo.stufe >= 3 else (19.5 if knapp else 16.6)
+			s.bild(ms / 1000.0, ms)
+			t += ms / 1000.0
+	lauf.call(60.0)
+	_soll(s.verlauf == "232", "Zu hohe Stufe wird nur einmal versucht (%s)" % s.verlauf)
+	lauf.call(1.5, true)
+	lauf.call(10.0)
+	_soll(s.verlauf == "232", "Eine knappe Sekunde aendert nichts (%s)" % s.verlauf)
+	_soll(s.merken() == [2, 2], "Merkt sich die richtige Stufe %s" % [s.merken()])
+	lauf.call(8.0, true)
+	_soll(_haupt.stereo.stufe < 2, "Dauerhaft zu langsam senkt (%s)" % s.verlauf)
+	s = Schaerfe.new(_haupt.stereo, [2, 2])
+	lauf.call(60.0)
+	_soll(s.verlauf == "2", "Naechster Flug bleibt ohne Wechsel (%s)" % s.verlauf)
+	Einstellungen.stereo = false
+	_haupt.stereo.anwenden()
 
 
 func _flug(keim: int) -> Seite:

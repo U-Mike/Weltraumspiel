@@ -73,7 +73,7 @@ func _starten() -> void:
 	haupt.stereo.szene_an = true
 	_flug_stufe = _stufe_name()
 	_laden_beginnen()
-	_schaerfe = Schaerfe.new(haupt.stereo, int(haupt.ergebnisse.get(_stufe_name(), -1)))
+	_schaerfe = Schaerfe.new(haupt.stereo, haupt.ergebnisse.get(_flug_stufe, []))
 	_messung.leeren()
 	_frei = false
 	_schlange = [["ERDORBIT", 3.0, AKZENT], ["Flieg durch die %d Ringe" % Flugwelt.RINGE, 3.2, TEXT],
@@ -86,7 +86,8 @@ func _starten() -> void:
 
 
 func _stufe_name() -> String:
-	return "stufe_3d" if Einstellungen.stereo else "stufe_2d"
+	# Mit der Versionsnummer, denn eine neue Fassung kann schneller oder langsamer sein.
+	return "schaerfe_%s_%s" % ["3d" if Einstellungen.stereo else "2d", Geraet.geraet().get("version", "")]
 
 
 func _laden_beginnen() -> void:
@@ -110,6 +111,8 @@ func _laden(delta: float) -> void:
 	_lade_bilder += 1
 	_lade_zeit += delta
 	welt.schritt(0.0)
+	# Beide Arten von Streifen einmal zeichnen, sonst uebersetzt der Grafikchip die zweite erst im sichtbaren Bild.
+	haupt.stereo.ui_streifen = [Vector2(0.045, 0.185)]
 	if _lade_bilder <= Flugwelt.AUFWAERMEN + 2:
 		_messung.leeren()
 		return
@@ -442,7 +445,7 @@ func _protokoll() -> void:
 	if welt.flugzeit < 5.0:
 		return
 	if Einstellungen.qualitaet == 0 and welt.flugzeit > 20.0 and not automatik:
-		haupt.ergebnisse[_flug_stufe] = haupt.stereo.stufe
+		haupt.ergebnisse[_flug_stufe] = _schaerfe.merken()
 	var liste: Array = haupt.ergebnisse.get("fluege", [])
 	liste.append("%s  %d s, %s, %s, Tiefe %d, Schaerfe %s, Verlauf %s | %.1f Bilder/s, zaeh %.1f | %d Punkte, Ringe %d, Asteroiden %d, Kristalle %d, Zusammenstoesse %d" % [
 		Time.get_time_string_from_system(), roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", "Cockpit" if Einstellungen.cockpit else "Aussen",

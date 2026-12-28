@@ -10,8 +10,8 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 | Phase | Inhalt | Stand |
 |---|---|---|
 | 1 | Diagnose-App | fertig, Bericht vom Gerät liegt vor (28.12.2026) |
-| 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | gebaut, **wartet auf den Test am Gerät**. Erst weiter, wenn das Fliegen Spaß macht |
-| 3 | Eine fertige Saturn-Mission | offen |
+| 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | fertig. Nutzer am 28.12.2026: läuft flüssig, Fliegen macht Spaß, Lenkung gut, 3D-Tiefe angenehm, Neige-Anzeige stimmt |
+| 3 | Eine fertige Saturn-Mission | in Arbeit |
 | 4 | Alle Planeten, Schiffe, Karriere, Upgrades | offen |
 | 5 | Rennen, freier Flug, Erfolge, tägliche Herausforderung | offen |
 | 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
@@ -26,7 +26,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 - Tasten: Steuerkreuz 19 bis 22, OK 23, Zurück 4. Es kam höchstens **eine Taste gleichzeitig** an, kein schräges Lenken.
 - Sensoren: `lsm6dsr` Beschleunigung und Drehrate, nur als „uncalibrated“ (Typ 35 und 16). **Beide liefern Daten** (Bericht 0.1.18),
   Neigen ist für Phase 6 also möglich. Hoch/runter und Kippen kommt aus der Schwerkraft, links/rechts aus der Drehrate
-  (`skripte/neigung.gd`). Die Richtung nach links/rechts hat der Nutzer noch nicht bestätigt. Air-Mouse: Zeiger `uinput-gsensor`.
+  (`skripte/neigung.gd`). Alle Richtungen hat der Nutzer am Gerät bestätigt (0.1.19). Air-Mouse: Zeiger `uinput-gsensor`.
 - Bildrate der alten Testszene in 3D: 2x960x540 51, 2x1280x720 42, 2x1920x1080 30 Bilder/s. Kantenglättung 2x kostete nichts.
   Rund 15 ms je Bild fielen unabhängig von der Auflösung an (viele Dreiecke, zwei Vollbild-Durchgänge).
 
@@ -61,7 +61,8 @@ Leistung am Gerät (Bericht 0.1.18, Flug in 3D nur 27 Bilder/s, selbst bei 2x640
 - Ein Wechsel der Auflösung ist als kurzer Hänger zu sehen. Darum misst der Flug vorab hinter schwarzem Bild und merkt sich
   die passende Stufe. Hänger über 45 ms stehen mit Zeitpunkt im Bericht.
 - Am PC (Software-Grafik) sank die Zeit je Bild von 316 auf 114 ms, die Dreiecke je Auge von 87.500 auf 28.800.
-  **Was das am Gerät bringt, ist noch nicht gemessen.** Der Leistungstest lässt jetzt auch einzelne Teile weg.
+- **Am Gerät gemessen (Bericht 0.1.19):** Flug in 3D 60 statt 27 Bilder/s. 2x960x540 schafft 60, 2x1280x720 nur 40.
+  Dort kosten Himmel und Erde am meisten (mindestens 8 ms), das Schiff rund 6 ms, die schnelle Ausgabe spart 3 ms.
 
 Weitere Idee: Multiview (beide Augen in einem Durchgang, über `XRInterfaceExtension`).
 

@@ -11,8 +11,11 @@ func leeren() -> void:
 	_letzte = 0
 
 
-## Einmal je Bild rufen.
-func bild() -> void:
+## Einmal je Bild rufen. dauer in ms nur fuer die automatische Pruefung.
+func bild(dauer := 0.0) -> void:
+	if dauer > 0.0:
+		_zeiten.append(dauer)
+		return
 	var t := Time.get_ticks_usec()
 	if _letzte > 0:
 		_zeiten.append((t - _letzte) / 1000.0)
