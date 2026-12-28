@@ -14,6 +14,10 @@ mkdir -p "$ziel" "$ANDROID_AVD_HOME"
 { yes || true; } 2>/dev/null | "$werkzeug/sdkmanager" --install "$bild" emulator platform-tools > /dev/null
 echo no | "$werkzeug/avdmanager" create avd --force --name tv --package "$bild" --device tv_1080p > /dev/null
 PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+# Der adb-Schluessel muss vor dem Emulator da sein, sonst gilt die Verbindung als nicht erlaubt.
+adb start-server
+test -s "$HOME/.android/adbkey" || adb keygen "$HOME/.android/adbkey"
+adb pubkey "$HOME/.android/adbkey" > "$HOME/.android/adbkey.pub"
 emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > "$ziel/emulator.log" 2>&1 &
 emulator_nr=$!
 aufraeumen() {
