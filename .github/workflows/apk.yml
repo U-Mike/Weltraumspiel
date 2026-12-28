@@ -75,7 +75,7 @@ jobs:
 
       - name: Selbstpruefung am PC
         run: |
-          mkdir -p fotos
+          mkdir -p fotos && touch fotos/.gdignore # sonst landen die Fotos in der APK
           timeout 300 xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --resolution 1920x1080 res://werkzeuge/pruefung.tscn -- "$PWD/fotos" 2>&1 | tee pruefung.log
           grep -q "PRUEFUNG: BESTANDEN" pruefung.log
           ! grep -q "SCRIPT ERROR" pruefung.log

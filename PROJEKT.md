@@ -7,7 +7,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 
 | Phase | Inhalt | Stand |
 |---|---|---|
-| 1 | Diagnose-App | gebaut, **wartet auf den Test am Gerät** |
+| 1 | Diagnose-App | Version 0.1.10 gebaut und dem Nutzer geschickt, **wartet auf den Test am Gerät** |
 | 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | offen |
 | 3 | Eine fertige Saturn-Mission | offen |
 | 4 | Alle Planeten, Schiffe, Karriere, Upgrades | offen |
@@ -55,6 +55,7 @@ Idee für später: Falls der Grafikchip Multiview kann, beide Augen in einem Dur
   Base64-JPEG. Die Bildraten dort sagen nichts über das echte Gerät (reine Software-Grafik).
 - Signatur: Secret `SIGNATURSCHLUESSEL` mit dem Inhalt `PASSWORT:BASE64-DER-P12-DATEI`, Alias `weltraumspiel`. Der Nutzer hat
   eine Sicherungskopie. Fingerabdruck (SHA-256) des Zertifikats, beginnt mit `8C:F9:62:BF`. Ohne das Secret gibt es kein Release.
+  Stand 28.12.2026: Das Secret muss der Nutzer noch anlegen. Releases kann nur der automatische Bau anlegen, nicht die Sitzung selbst.
 - Der Paketname `de.weltraumspiel.pilot` und der Schlüssel dürfen sich nie ändern, sonst gehen Updates nicht mehr.
 
 ## Geprüft und nicht geprüft (Phase 1)
