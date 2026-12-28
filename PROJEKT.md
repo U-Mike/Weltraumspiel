@@ -53,7 +53,7 @@ Idee für später: Falls der Grafikchip Multiview kann, beide Augen in einem Dur
   (Android 11) und legt sie als Release ab. Version ist `0.1.<Baunummer>`, der Versionscode ist die Baunummer.
 - Emulatorfotos ansehen: Im Protokoll des Emulator-Jobs steht zwischen `BILD-ANFANG` und `BILD-ENDE` eine Übersicht als
   Base64-JPEG. Die Bildraten dort sagen nichts über das echte Gerät (reine Software-Grafik).
-- Signatur: Secret `SIGNATURSCHLUESSEL` mit dem Inhalt `PASSWORT:BASE64-DER-P12-DATEI`, Alias `weltraumspiel`. Der Nutzer hat
+- Signatur: Secret `SIGNATURSCHLUESSEL` (ein Base64-Block aus Passwort und P12-Datei, siehe `werkzeuge/schluessel_bereitlegen.sh`), Alias `weltraumspiel`. Der Nutzer hat
   eine Sicherungskopie. Fingerabdruck (SHA-256) des Zertifikats, beginnt mit `8C:F9:62:BF`. Ohne das Secret gibt es kein Release.
   Stand 28.12.2026: Das Secret muss der Nutzer noch anlegen. Releases kann nur der automatische Bau anlegen, nicht die Sitzung selbst.
 - Der Paketname `de.weltraumspiel.pilot` und der Schlüssel dürfen sich nie ändern, sonst gehen Updates nicht mehr.
