@@ -84,6 +84,16 @@ func sensorwerte() -> PackedFloat32Array:
 	return w
 
 
+## Eigene IPv4-Adresse im Heimnetz oder leer.
+func netzadresse() -> String:
+	if _modul != null:
+		return str(_modul.call("netzadresse"))
+	for a in IP.get_local_addresses():
+		if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."):
+			return a
+	return ""
+
+
 func waermestufe() -> int:
 	return int(_modul.call("waermestufe")) if _modul != null else -1
 

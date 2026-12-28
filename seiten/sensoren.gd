@@ -64,6 +64,7 @@ func _lage(w: PackedFloat32Array) -> Vector3:
 
 func _process(delta: float) -> void:
 	var w := Geraet.sensorwerte()
+	_grenzen(w)
 	var ab := _lage(w) - _null
 	var ziel := Vector2(clampf(-ab.x / 5.0, -1, 1), clampf(ab.y / 5.0, -1, 1)) * FELD_RADIUS
 	_punkt.position = FELD + Vector2(0, 80) + ziel - _punkt.size / 2.0
@@ -72,6 +73,19 @@ func _process(delta: float) -> void:
 	if _zeit >= 0.5:
 		_auswerten(_zeit)
 		_zeit = 0.0
+
+
+## Merkt sich die kleinsten und groessten Werte, damit der Bericht zeigt, ob sich beim Neigen etwas tat.
+func _grenzen(w: PackedFloat32Array) -> void:
+	var e := haupt.ergebnisse
+	var daten := [w[9] > 0.0, w[10] > 0.0, w[11] > 0.0]
+	if not e.has("sensor_min") or e["sensor_daten"] != daten:
+		e["sensor_min"] = w.slice(0, 9)
+		e["sensor_max"] = w.slice(0, 9)
+		e["sensor_daten"] = daten
+	for i in 9:
+		e["sensor_min"][i] = minf(e["sensor_min"][i], w[i])
+		e["sensor_max"][i] = maxf(e["sensor_max"][i], w[i])
 
 
 func _auswerten(dauer: float) -> void:

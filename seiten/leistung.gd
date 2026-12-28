@@ -75,13 +75,14 @@ func _fertig() -> void:
 	haupt.ergebnisse["leistung"] = _werte
 	for w: Array in _werte:
 		print("Leistung %s: %.1f Bilder/s, zaeh %.1f" % [w[0], w[1], w[2]])
+	haupt.ergebnisse_sichern()
 	print("LEISTUNGSTEST-FERTIG")
 	haupt.ergebnisse["waerme"] = Geraet.waermestufe()
 	ende()
 	haupt.stereo.szene_an = false
 	haupt.stereo.augen_erzwingen = 0
 	leeren()
-	kopf("Leistungstest – Ergebnis", "Bitte abfotografieren.     Zurück: Menü")
+	kopf("Leistungstest – Ergebnis", "Wird gespeichert.     Zurück: Menü")
 	tabelle(self, _werte, 180.0)
 	text("Schnitt über %d Sekunden. „Zäh“ = Bildrate im langsamsten Prozent.   Wärmestufe %d" % [int(MESSEN), Geraet.waermestufe()], Vector2(RAND, 880), 34, BLASS)
 	haupt.stereo.ui_neu()

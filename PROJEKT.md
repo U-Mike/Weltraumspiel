@@ -1,6 +1,8 @@
 # Projektstand Weltraumspiel
 
 Für neue Sitzungen: zuerst diese Datei lesen. Mit dem Nutzer Deutsch sprechen und einfach erklären (kein Programmierer).
+**Der Nutzer kann keine Fotos machen.** Ergebnisse kommen als Text: Menüpunkt 9 der App zeigt eine Adresse im WLAN,
+dort lässt sich der Bericht kopieren (`seiten/teilen.gd`, `skripte/bericht.gd`). Nie um Fotos bitten.
 Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warten.
 
 ## Stand
@@ -17,7 +19,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 
 ## Gerät
 
-RayNeo Pocket TV mit Viture Pro 2. Alles Weitere ist noch **unbekannt**, bis die Fotos der Diagnose da sind.
+RayNeo Pocket TV mit Viture Pro 2. Alles Weitere ist noch **unbekannt**, bis der Bericht der Diagnose da ist.
 Es gibt mindestens zwei Modelle, „Pocket TV“ und „Pocket TV Pro“, mit unterschiedlicher Technik.
 
 Vom Nutzer getestet: Im 3D-Modus der Brille (L1 lange drücken) sieht jedes Auge eine Bildhälfte.

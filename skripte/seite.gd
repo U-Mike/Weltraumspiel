@@ -1,6 +1,6 @@
 class_name Seite
 extends Control
-## Grundlage aller Bildschirmseiten: grosse Schrift, gut abzufotografieren.
+## Grundlage aller Bildschirmseiten: grosse, gut lesbare Schrift.
 
 const TEXT := Color(0.93, 0.96, 1.0)
 const BLASS := Color(0.62, 0.72, 0.85)

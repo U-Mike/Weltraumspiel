@@ -3,7 +3,7 @@ extends Node
 ## Bildschirmfotos aller Seiten in 2D und 3D.
 ## Aufruf: godot res://werkzeuge/pruefung.tscn -- ZIELORDNER
 
-const SEITEN := ["info", "tasten", "sensoren", "brille", "testbild", "testflug", "ergebnis"]
+const SEITEN := ["info", "tasten", "sensoren", "brille", "testbild", "testflug", "ergebnis", "teilen"]
 
 var _fehler := 0
 var _ordner := "user://"
@@ -21,6 +21,7 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
 	await _kameras()
 	await _tasten()
+	await _netz()
 	await _fotos()
 	print("PRUEFUNG: %s" % ("BESTANDEN" if _fehler == 0 else "%d FEHLER" % _fehler))
 	get_tree().quit(0 if _fehler == 0 else 1)
@@ -101,7 +102,7 @@ func _tasten() -> void:
 	_haupt.menue_wahl = 0
 	taste.call(19, true)
 	taste.call(19, false)
-	_soll(_haupt.menue_wahl == 9, "Menue laeuft oben herum")
+	_soll(_haupt.menue_wahl == 10, "Menue laeuft oben herum")
 	_haupt.menue_wahl = 2
 	taste.call(23, true)
 	taste.call(23, false)
@@ -116,6 +117,27 @@ func _tasten() -> void:
 	taste.call(4, false)
 	Eingabe.ok_kurz.disconnect(kurz)
 	Eingabe.ok_lang.disconnect(lang)
+
+
+func _netz() -> void:
+	print("Bericht im WLAN")
+	_haupt.ergebnisse["zeiger"] = "Maus <b>&"
+	_haupt.oeffnen(load("res://seiten/teilen.gd").new())
+	var h := HTTPRequest.new()
+	add_child(h)
+	h.request("http://127.0.0.1:8080/")
+	var r: Array = await h.request_completed
+	var t: String = r[3].get_string_from_utf8()
+	_soll(r[1] == 200 and t.contains("[LEISTUNG]") and t.contains("[TASTEN]"), "Bericht kommt vollstaendig an")
+	_soll(t.contains("Maus &lt;b&gt;&amp;") and not t.contains("Maus <b>"), "Sonderzeichen werden entschaerft")
+	h.request("http://127.0.0.1:8080/anderes")
+	r = await h.request_completed
+	_soll(r[1] == 404, "Andere Adressen gibt es nicht")
+	_haupt.menue()
+	h.request("http://127.0.0.1:8080/")
+	r = await h.request_completed
+	_soll(r[0] != HTTPRequest.RESULT_SUCCESS, "Zugang nur, solange die Seite offen ist")
+	h.queue_free()
 
 
 func _fotos() -> void:

@@ -11,10 +11,13 @@ var ergebnisse := {}
 ## Protokoll der Bildschirmwechsel mit Uhrzeit.
 var protokoll: Array[String] = []
 var menue_wahl := 0
+
+const ERGEBNIS_DATEI := "user://ergebnisse.txt"
 var _war_doppelbreit := false
 
 
 func _ready() -> void:
+	_ergebnisse_laden()
 	stereo = Stereo.new()
 	add_child(stereo)
 	Eingabe.aktion.connect(func(n: String) -> void: seite.aktion(n))
@@ -34,6 +37,7 @@ func menue() -> void:
 func oeffnen(neu: Seite) -> void:
 	if seite != null:
 		seite.ende()
+		ergebnisse_sichern()
 		seite.queue_free()
 	Eingabe.verwerfen()
 	seite = neu
@@ -52,6 +56,20 @@ func _seite_melden(s: Seite) -> void:
 		await RenderingServer.frame_post_draw
 	if is_instance_valid(s) and s == seite:
 		print("SEITE-SICHTBAR %s" % s.get_script().resource_path.get_file().get_basename())
+
+
+## Ergebnisse ueberstehen so auch einen Neustart der App.
+func ergebnisse_sichern() -> void:
+	var d := FileAccess.open(ERGEBNIS_DATEI, FileAccess.WRITE)
+	if d != null:
+		d.store_string(var_to_str(ergebnisse))
+
+
+func _ergebnisse_laden() -> void:
+	if FileAccess.file_exists(ERGEBNIS_DATEI):
+		var w: Variant = str_to_var(FileAccess.get_file_as_string(ERGEBNIS_DATEI))
+		if w is Dictionary:
+			ergebnisse = w
 
 
 func protokollieren(t: String) -> void:

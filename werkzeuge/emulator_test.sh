@@ -80,6 +80,12 @@ taste 20 23; seite testbild; foto 7_testbild_2d 1; taste 23; foto 8_testbild_3d 
 taste 20 23; seite testflug; foto 9_testflug_3d 2; laeuft 3D-Testflug; taste 4
 taste 20 23; warte_auf LEISTUNGSTEST-FERTIG 1 150; foto 10_leistung 2; laeuft Leistungstest; taste 4
 taste 20 23; seite ergebnis; foto 11_ergebnis 1; taste 22; foto 12_ergebnis2 1; laeuft Ergebnis; taste 4
+taste 20 23; seite teilen; foto 13_teilen 1
+adb forward tcp:18080 tcp:8080
+curl -sS -m 20 http://127.0.0.1:18080/ > "$ziel/bericht.html"
+grep -q "LEISTUNG" "$ziel/bericht.html" || { echo "FEHLER: Bericht im WLAN fehlt"; exit 1; }
+echo "--- Bericht:"; sed -n '/<textarea/,/<\/textarea/p' "$ziel/bericht.html" | cut -c1-200
+taste 4
 taste 4 4; sleep 3
 if adb shell pidof "$paket" > /dev/null; then echo "Hinweis: Prozess nach Beenden noch vorhanden"; else echo "App sauber beendet"; fi
 

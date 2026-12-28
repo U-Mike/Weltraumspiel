@@ -49,7 +49,11 @@ import java.io.InputStreamReader;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -325,6 +329,30 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 		} catch (RuntimeException ex) {
 			return -1;
 		}
+	}
+
+	/** Eigene IPv4-Adresse im Heimnetz, WLAN und Kabel bevorzugt, sonst leer. */
+	@UsedByGodot
+	public String netzadresse() {
+		String ersatz = "";
+		try {
+			for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+				if (!n.isUp() || n.isLoopback()) {
+					continue;
+				}
+				for (InetAddress a : Collections.list(n.getInetAddresses())) {
+					if (a instanceof Inet4Address && a.isSiteLocalAddress()) {
+						if (n.getName().startsWith("wlan") || n.getName().startsWith("eth")) {
+							return a.getHostAddress();
+						}
+						ersatz = a.getHostAddress();
+					}
+				}
+			}
+		} catch (IOException | RuntimeException ex) {
+			return ersatz;
+		}
+		return ersatz;
 	}
 
 	private static String ersteZeile(String pfad) {
