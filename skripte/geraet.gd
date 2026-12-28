@@ -1,0 +1,96 @@
+extends Node
+## Zugang zum Android-Modul "Geraet". Am PC liefert es Beispielwerte,
+## damit sich alle Seiten ohne Geraet pruefen lassen.
+
+signal taste(gedrueckt: bool, code: int, tname: String, scancode: int, wiederholung: int, quelle_name: String, quelle: int)
+signal zeiger(art: String, x: float, y: float, werkzeug: int, quelle: int, quelle_name: String)
+signal anzeige_geaendert(art: String, id: int)
+
+const VITURE_USB := 0x35CA
+
+var _modul: Object = null
+
+
+func _ready() -> void:
+	if Engine.has_singleton("Geraet"):
+		_modul = Engine.get_singleton("Geraet")
+		_modul.connect("taste", taste.emit)
+		_modul.connect("zeiger", zeiger.emit)
+		_modul.connect("anzeige_geaendert", anzeige_geaendert.emit)
+	elif OS.has_feature("android"):
+		push_error("Android-Modul 'Geraet' fehlt in dieser APK.")
+
+
+func vorhanden() -> bool:
+	return _modul != null
+
+
+func _lesen(methode: String, beispiel: Dictionary) -> Dictionary:
+	if _modul == null:
+		return beispiel
+	var ergebnis: Variant = JSON.parse_string(str(_modul.call(methode)))
+	return ergebnis if ergebnis is Dictionary else {"fehler": methode}
+
+
+func geraet() -> Dictionary:
+	return _lesen("geraet", {
+		"hersteller": "PC", "modell": "Testlauf ohne Android", "android": "-", "api": 0, "abis": ["x86_64"],
+		"abis64": ["x86_64"], "prozess64": true, "kerne": OS.get_processor_count(), "ram_mb": 0, "version": "PC"})
+
+
+func grafikchip() -> Dictionary:
+	return _lesen("grafikchip", {
+		"hersteller": RenderingServer.get_video_adapter_vendor(), "chip": RenderingServer.get_video_adapter_name(),
+		"version": RenderingServer.get_video_adapter_api_version()})
+
+
+func anzeigen() -> Dictionary:
+	return _lesen("anzeigen", {"anzeigen": [{"id": 0, "name": "PC-Fenster", "breite": 1920, "hoehe": 1080,
+		"modus": "1920x1080@60", "modi": ["1920x1080@60", "3840x1080@60"]}]})
+
+
+func usb() -> Dictionary:
+	return _lesen("usb", {"dienst": true, "geraete": []})
+
+
+func eingabegeraete() -> Dictionary:
+	return _lesen("eingabegeraete", {"geraete": []})
+
+
+func sensoren() -> Dictionary:
+	return _lesen("sensoren", {"sensoren": []})
+
+
+func sensoren_starten() -> void:
+	if _modul != null:
+		_modul.call("sensorenStarten")
+
+
+func sensoren_stoppen() -> void:
+	if _modul != null:
+		_modul.call("sensorenStoppen")
+
+
+## 12 Werte: Beschleunigung xyz, Drehrate xyz, Schwerkraft xyz, drei Ereigniszaehler.
+func sensorwerte() -> PackedFloat32Array:
+	var w := PackedFloat32Array()
+	if _modul != null:
+		w = _modul.call("sensorwerte")
+	if w.size() != 12:
+		w.resize(12)
+	return w
+
+
+func waermestufe() -> int:
+	return int(_modul.call("waermestufe")) if _modul != null else -1
+
+
+## Name der erkannten VITURE-Brille oder leer. Sucht per USB und per Bildschirmname.
+func viture() -> String:
+	for g: Dictionary in usb().get("geraete", []):
+		if int(g.get("hersteller_id", 0)) == VITURE_USB or "viture" in (str(g.get("hersteller", "")) + str(g.get("name", ""))).to_lower():
+			return "USB: %s" % g.get("name", "?")
+	for a: Dictionary in anzeigen().get("anzeigen", []):
+		if "viture" in (str(a.get("name", "")) + str(a.get("produkt", ""))).to_lower():
+			return "Bildschirm: %s" % a.get("produkt", a.get("name", "?"))
+	return ""

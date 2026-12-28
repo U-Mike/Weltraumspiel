@@ -1,0 +1,653 @@
+package de.weltraumspiel.geraet;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.UiModeManager;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Point;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.hardware.display.DeviceProductInfo;
+import android.hardware.display.DisplayManager;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbInterface;
+import android.hardware.usb.UsbManager;
+import android.opengl.EGL14;
+import android.opengl.EGLConfig;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLSurface;
+import android.opengl.GLES20;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.util.DisplayMetrics;
+import android.view.Display;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.Window;
+
+import org.godotengine.godot.Godot;
+import org.godotengine.godot.plugin.GodotPlugin;
+import org.godotengine.godot.plugin.SignalInfo;
+import org.godotengine.godot.plugin.UsedByGodot;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Verbindung zwischen dem Spiel und Android: Geraetedaten, rohe Tastencodes,
+ * Bewegungssensoren, USB-Geraete und Bildschirme.
+ *
+ * Alle Abfragen liefern JSON-Text. Jede Abfrage faengt Fehler ab, damit eine
+ * fehlende Android-Funktion nie die App beendet.
+ */
+public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
+	private static final String SIGNAL_TASTE = "taste";
+	private static final String SIGNAL_ZEIGER = "zeiger";
+	private static final String SIGNAL_ANZEIGE = "anzeige_geaendert";
+
+	private SensorManager sensorManager;
+	private DisplayManager displayManager;
+	private boolean sensorenAktiv = false;
+
+	private final Object sensorSperre = new Object();
+	private final float[] beschleunigung = new float[3];
+	private final float[] drehrate = new float[3];
+	private final float[] schwerkraft = new float[3];
+	private int zaehlerBeschleunigung = 0;
+	private int zaehlerDrehrate = 0;
+	private int zaehlerSchwerkraft = 0;
+
+	public GeraetPlugin(Godot godot) {
+		super(godot);
+	}
+
+	@Override
+	public String getPluginName() {
+		return "Geraet";
+	}
+
+	@Override
+	public Set<SignalInfo> getPluginSignals() {
+		return new HashSet<>(Arrays.asList(
+				// gedrueckt, Tastencode, Name, Scancode, Wiederholung, Geraetename, Quelle
+				new SignalInfo(SIGNAL_TASTE, Boolean.class, Integer.class, String.class, Integer.class,
+						Integer.class, String.class, Integer.class),
+				// Art, x, y, Werkzeugtyp, Quelle, Geraetename
+				new SignalInfo(SIGNAL_ZEIGER, String.class, Float.class, Float.class, Integer.class,
+						Integer.class, String.class),
+				new SignalInfo(SIGNAL_ANZEIGE, String.class, Integer.class)));
+	}
+
+	// ---------------------------------------------------------------- Lebenszyklus
+
+	private final DisplayManager.DisplayListener anzeigeLauscher = new DisplayManager.DisplayListener() {
+		@Override
+		public void onDisplayAdded(int id) {
+			emitSignal(SIGNAL_ANZEIGE, "neu", id);
+		}
+
+		@Override
+		public void onDisplayRemoved(int id) {
+			emitSignal(SIGNAL_ANZEIGE, "entfernt", id);
+		}
+
+		@Override
+		public void onDisplayChanged(int id) {
+			emitSignal(SIGNAL_ANZEIGE, "geaendert", id);
+		}
+	};
+
+	@Override
+	public void onGodotMainLoopStarted() {
+		final Activity activity = getActivity();
+		if (activity == null) {
+			return;
+		}
+		activity.runOnUiThread(() -> {
+			tastenAbgreifen(activity.getWindow());
+			displayManager = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
+			if (displayManager != null) {
+				displayManager.registerDisplayListener(anzeigeLauscher, new Handler(Looper.getMainLooper()));
+			}
+		});
+	}
+
+	@Override
+	public void onMainPause() {
+		sensorenAbmelden();
+	}
+
+	@Override
+	public void onMainResume() {
+		if (sensorenAktiv) {
+			sensorenAnmelden();
+		}
+	}
+
+	@Override
+	public void onMainDestroy() {
+		sensorenAbmelden();
+		if (displayManager != null) {
+			displayManager.unregisterDisplayListener(anzeigeLauscher);
+			displayManager = null;
+		}
+	}
+
+	// ---------------------------------------------------------------- Tasten und Zeiger
+
+	/** Legt sich vor das Fenster, damit jede Taste mit ihrem echten Android-Code sichtbar ist. */
+	private void tastenAbgreifen(Window window) {
+		final Window.Callback original = window.getCallback();
+		if (original == null || Proxy.isProxyClass(original.getClass())) {
+			return;
+		}
+		InvocationHandler handler = (proxy, method, args) -> {
+			String name = method.getName();
+			if (args != null && args.length == 1) {
+				if (name.equals("dispatchKeyEvent") && args[0] instanceof KeyEvent) {
+					KeyEvent e = (KeyEvent) args[0];
+					tasteMelden(e);
+					if (istSpieltaste(e.getKeyCode())) {
+						return true; // Nur diese Tasten gehoeren dem Spiel, alles andere bleibt bei Android.
+					}
+				} else if (args[0] instanceof MotionEvent
+						&& (name.equals("dispatchGenericMotionEvent") || name.equals("dispatchTouchEvent"))) {
+					zeigerMelden((MotionEvent) args[0]);
+				}
+			}
+			try {
+				return method.invoke(original, args);
+			} catch (InvocationTargetException ex) {
+				throw ex.getCause() != null ? ex.getCause() : ex;
+			}
+		};
+		window.setCallback((Window.Callback) Proxy.newProxyInstance(
+				Window.Callback.class.getClassLoader(), new Class<?>[] { Window.Callback.class }, handler));
+	}
+
+	private static boolean istSpieltaste(int code) {
+		switch (code) {
+			case KeyEvent.KEYCODE_DPAD_UP:
+			case KeyEvent.KEYCODE_DPAD_DOWN:
+			case KeyEvent.KEYCODE_DPAD_LEFT:
+			case KeyEvent.KEYCODE_DPAD_RIGHT:
+			case KeyEvent.KEYCODE_DPAD_CENTER:
+			case KeyEvent.KEYCODE_ENTER:
+			case KeyEvent.KEYCODE_NUMPAD_ENTER:
+			case KeyEvent.KEYCODE_BUTTON_A:
+			case KeyEvent.KEYCODE_BUTTON_B:
+			case KeyEvent.KEYCODE_BACK:
+			case KeyEvent.KEYCODE_ESCAPE:
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	private static String geraetename(InputDevice d) {
+		return d == null ? "?" : d.getName();
+	}
+
+	private void tasteMelden(KeyEvent e) {
+		if (e.getAction() != KeyEvent.ACTION_DOWN && e.getAction() != KeyEvent.ACTION_UP) {
+			return;
+		}
+		emitSignal(SIGNAL_TASTE, e.getAction() == KeyEvent.ACTION_DOWN, e.getKeyCode(),
+				KeyEvent.keyCodeToString(e.getKeyCode()).replace("KEYCODE_", ""), e.getScanCode(),
+				e.getRepeatCount(), geraetename(e.getDevice()), e.getSource());
+	}
+
+	private void zeigerMelden(MotionEvent e) {
+		String art = MotionEvent.actionToString(e.getActionMasked()).replace("ACTION_", "");
+		emitSignal(SIGNAL_ZEIGER, art, e.getX(), e.getY(), e.getToolType(0), e.getSource(),
+				geraetename(e.getDevice()));
+	}
+
+	// ---------------------------------------------------------------- Geraetedaten
+
+	private interface JsonTeil {
+		void fuellen() throws Exception;
+	}
+
+	/** Fuehrt einen Abfrageteil aus. Ein Fehler wird vermerkt, der Rest laeuft weiter. */
+	private static void teil(JSONObject ziel, String name, JsonTeil t) {
+		try {
+			t.fuellen();
+		} catch (Exception | LinkageError ex) {
+			try {
+				ziel.put("fehler_" + name, ex.getClass().getSimpleName());
+			} catch (JSONException ignored) {
+				// Nur ein Vermerk, darf fehlen.
+			}
+		}
+	}
+
+	@UsedByGodot
+	public String geraet() {
+		final JSONObject o = new JSONObject();
+		final Context c = getContext();
+		teil(o, "build", () -> {
+			o.put("hersteller", Build.MANUFACTURER);
+			o.put("marke", Build.BRAND);
+			o.put("modell", Build.MODEL);
+			o.put("geraet", Build.DEVICE);
+			o.put("produkt", Build.PRODUCT);
+			o.put("board", Build.BOARD);
+			o.put("hardware", Build.HARDWARE);
+			o.put("android", Build.VERSION.RELEASE);
+			o.put("api", Build.VERSION.SDK_INT);
+			o.put("patch", Build.VERSION.SECURITY_PATCH);
+			o.put("build", Build.DISPLAY);
+			o.put("abis", new JSONArray(Arrays.asList(Build.SUPPORTED_ABIS)));
+			o.put("abis64", new JSONArray(Arrays.asList(Build.SUPPORTED_64_BIT_ABIS)));
+			o.put("prozess64", android.os.Process.is64Bit());
+			o.put("kernel", System.getProperty("os.version") + " " + System.getProperty("os.arch"));
+		});
+		teil(o, "soc", () -> {
+			String soc = "";
+			if (Build.VERSION.SDK_INT >= 31) {
+				soc = Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL;
+			}
+			o.put("soc", soc);
+			o.put("plattform", systemwert("ro.board.platform"));
+		});
+		teil(o, "cpu", () -> {
+			int kerne = Runtime.getRuntime().availableProcessors();
+			o.put("kerne", kerne);
+			long max = 0;
+			for (int i = 0; i < kerne; i++) {
+				String s = ersteZeile("/sys/devices/system/cpu/cpu" + i + "/cpufreq/cpuinfo_max_freq");
+				if (!s.isEmpty()) {
+					max = Math.max(max, Long.parseLong(s.trim()));
+				}
+			}
+			o.put("mhz", max / 1000);
+		});
+		teil(o, "cpu_teile", () -> o.put("cpu_teile", cpuTeile()));
+		teil(o, "ram", () -> {
+			ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+			ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+			am.getMemoryInfo(m);
+			o.put("ram_mb", m.totalMem / 1048576);
+			o.put("ram_frei_mb", m.availMem / 1048576);
+			o.put("wenig_ram", am.isLowRamDevice());
+			o.put("gles", am.getDeviceConfigurationInfo().getGlEsVersion());
+		});
+		teil(o, "speicher", () -> {
+			File f = c.getFilesDir();
+			o.put("speicher_mb", f.getTotalSpace() / 1048576);
+			o.put("speicher_frei_mb", f.getUsableSpace() / 1048576);
+		});
+		teil(o, "tv", () -> {
+			UiModeManager u = (UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
+			o.put("tv", u.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION);
+			PackageManager p = c.getPackageManager();
+			o.put("leanback", p.hasSystemFeature(PackageManager.FEATURE_LEANBACK));
+			o.put("touch", p.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN));
+			o.put("usb_host", p.hasSystemFeature(PackageManager.FEATURE_USB_HOST));
+			o.put("hat_beschleunigung", p.hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER));
+			o.put("hat_gyroskop", p.hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE));
+			o.put("vulkan", p.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL));
+			o.put("version", p.getPackageInfo(c.getPackageName(), 0).versionName);
+		});
+		return o.toString();
+	}
+
+	/** Temperaturstufe: -1 unbekannt, 0 normal, ab 2 drosselt das Geraet spuerbar. */
+	@UsedByGodot
+	public int waermestufe() {
+		if (Build.VERSION.SDK_INT < 29) {
+			return -1;
+		}
+		try {
+			PowerManager p = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+			return p.getCurrentThermalStatus();
+		} catch (RuntimeException ex) {
+			return -1;
+		}
+	}
+
+	private static String ersteZeile(String pfad) {
+		try (BufferedReader r = new BufferedReader(new FileReader(pfad))) {
+			String s = r.readLine();
+			return s == null ? "" : s;
+		} catch (IOException ex) {
+			return "";
+		}
+	}
+
+	private static String systemwert(String name) throws IOException {
+		java.lang.Process p = new ProcessBuilder("getprop", name).redirectErrorStream(true).start();
+		try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+			String s = r.readLine();
+			return s == null ? "" : s.trim();
+		} finally {
+			p.destroy();
+		}
+	}
+
+	/** Uebersetzt die Kennnummern der ARM-Kerne in bekannte Namen, z. B. "4x Cortex-A55". */
+	private static String cpuTeile() throws IOException {
+		java.util.TreeMap<String, Integer> anzahl = new java.util.TreeMap<>();
+		try (BufferedReader r = new BufferedReader(new FileReader("/proc/cpuinfo"))) {
+			String z;
+			while ((z = r.readLine()) != null) {
+				if (z.startsWith("CPU part")) {
+					String id = z.substring(z.indexOf(':') + 1).trim().toLowerCase(java.util.Locale.ROOT);
+					Integer n = anzahl.get(id);
+					anzahl.put(id, n == null ? 1 : n + 1);
+				}
+			}
+		}
+		StringBuilder b = new StringBuilder();
+		for (java.util.Map.Entry<String, Integer> e : anzahl.entrySet()) {
+			if (b.length() > 0) {
+				b.append(" + ");
+			}
+			b.append(e.getValue()).append("x ").append(kernname(e.getKey()));
+		}
+		return b.toString();
+	}
+
+	private static String kernname(String id) {
+		switch (id) {
+			case "0xd03": return "Cortex-A53";
+			case "0xd04": return "Cortex-A35";
+			case "0xd05": return "Cortex-A55";
+			case "0xd08": return "Cortex-A72";
+			case "0xd09": return "Cortex-A73";
+			case "0xd0a": return "Cortex-A75";
+			case "0xd0b": return "Cortex-A76";
+			case "0xd46": return "Cortex-A510";
+			default: return "Kern " + id;
+		}
+	}
+
+	// ---------------------------------------------------------------- Grafikchip
+
+	/** Eigener kleiner OpenGL-Kontext in einem eigenen Thread, damit Godots Grafik unberuehrt bleibt. */
+	@UsedByGodot
+	public String grafikchip() {
+		final JSONObject o = new JSONObject();
+		Thread t = new Thread(() -> teil(o, "gl", () -> grafikchipLesen(o)), "GrafikchipAbfrage");
+		t.start();
+		try {
+			t.join(3000);
+		} catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+		}
+		if (t.isAlive()) {
+			return "{\"fehler_gl\":\"Zeitueberschreitung\"}";
+		}
+		return o.toString();
+	}
+
+	private static void grafikchipLesen(JSONObject o) throws JSONException {
+		EGLDisplay d = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+		int[] v = new int[2];
+		EGL14.eglInitialize(d, v, 0, v, 1);
+		int[] wunsch = { EGL14.EGL_RENDERABLE_TYPE, 0x40, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE };
+		EGLConfig[] cfg = new EGLConfig[1];
+		int[] n = new int[1];
+		EGL14.eglChooseConfig(d, wunsch, 0, cfg, 0, 1, n, 0);
+		if (n[0] < 1) {
+			o.put("fehler_gl", "keine Konfiguration");
+			return;
+		}
+		EGLContext ctx = EGL14.eglCreateContext(d, cfg[0], EGL14.EGL_NO_CONTEXT,
+				new int[] { EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE }, 0);
+		EGLSurface s = EGL14.eglCreatePbufferSurface(d, cfg[0],
+				new int[] { EGL14.EGL_WIDTH, 16, EGL14.EGL_HEIGHT, 16, EGL14.EGL_NONE }, 0);
+		try {
+			if (!EGL14.eglMakeCurrent(d, s, s, ctx)) {
+				o.put("fehler_gl", "Kontext nicht aktivierbar");
+				return;
+			}
+			o.put("hersteller", GLES20.glGetString(GLES20.GL_VENDOR));
+			o.put("chip", GLES20.glGetString(GLES20.GL_RENDERER));
+			o.put("version", GLES20.glGetString(GLES20.GL_VERSION));
+			int[] w = new int[1];
+			GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, w, 0);
+			o.put("max_textur", w[0]);
+			String ext = " " + GLES20.glGetString(GLES20.GL_EXTENSIONS) + " ";
+			o.put("astc", ext.contains("GL_KHR_texture_compression_astc_ldr "));
+			o.put("multiview", ext.contains("GL_OVR_multiview2 "));
+			o.put("zeitmessung", ext.contains("GL_EXT_disjoint_timer_query "));
+			o.put("anisotrop", ext.contains("GL_EXT_texture_filter_anisotropic "));
+		} finally {
+			// Kein eglTerminate: Der Bildschirm wird mit Godot geteilt.
+			EGL14.eglMakeCurrent(d, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+			EGL14.eglDestroySurface(d, s);
+			EGL14.eglDestroyContext(d, ctx);
+			EGL14.eglReleaseThread();
+		}
+	}
+
+	// ---------------------------------------------------------------- Bildschirme
+
+	@UsedByGodot
+	public String anzeigen() {
+		final JSONObject o = new JSONObject();
+		teil(o, "anzeigen", () -> {
+			DisplayManager dm = (DisplayManager) getContext().getSystemService(Context.DISPLAY_SERVICE);
+			JSONArray liste = new JSONArray();
+			for (Display d : dm.getDisplays()) {
+				liste.put(anzeige(d));
+			}
+			o.put("anzeigen", liste);
+		});
+		return o.toString();
+	}
+
+	@SuppressWarnings("deprecation")
+	private static JSONObject anzeige(Display d) throws JSONException {
+		final JSONObject a = new JSONObject();
+		a.put("id", d.getDisplayId());
+		a.put("name", d.getName());
+		Point p = new Point();
+		d.getRealSize(p);
+		a.put("breite", p.x);
+		a.put("hoehe", p.y);
+		DisplayMetrics m = new DisplayMetrics();
+		d.getRealMetrics(m);
+		a.put("dichte", m.densityDpi);
+		Display.Mode akt = d.getMode();
+		a.put("modus", modus(akt));
+		JSONArray modi = new JSONArray();
+		for (Display.Mode x : d.getSupportedModes()) {
+			modi.put(modus(x));
+		}
+		a.put("modi", modi);
+		if (Build.VERSION.SDK_INT >= 31) {
+			teil(a, "produkt", () -> {
+				DeviceProductInfo i = d.getDeviceProductInfo();
+				if (i != null) {
+					a.put("produkt", i.getManufacturerPnpId() + " " + i.getName());
+				}
+			});
+		}
+		return a;
+	}
+
+	private static String modus(Display.Mode m) {
+		return String.format(java.util.Locale.ROOT, "%dx%d@%.0f", m.getPhysicalWidth(), m.getPhysicalHeight(),
+				m.getRefreshRate());
+	}
+
+	// ---------------------------------------------------------------- USB
+
+	/** Listet USB-Geraete. Das Auflisten braucht keine Berechtigung, erst das Oeffnen. */
+	@UsedByGodot
+	public String usb() {
+		final JSONObject o = new JSONObject();
+		teil(o, "usb", () -> {
+			UsbManager um = (UsbManager) getContext().getSystemService(Context.USB_SERVICE);
+			JSONArray liste = new JSONArray();
+			if (um != null) {
+				for (UsbDevice d : um.getDeviceList().values()) {
+					JSONObject g = new JSONObject();
+					g.put("hersteller_id", d.getVendorId());
+					g.put("produkt_id", d.getProductId());
+					g.put("hersteller", String.valueOf(d.getManufacturerName()));
+					g.put("name", String.valueOf(d.getProductName()));
+					StringBuilder k = new StringBuilder();
+					for (int i = 0; i < d.getInterfaceCount(); i++) {
+						UsbInterface f = d.getInterface(i);
+						k.append(i == 0 ? "" : ",").append(f.getInterfaceClass());
+					}
+					g.put("klassen", k.toString());
+					liste.put(g);
+				}
+			}
+			o.put("dienst", um != null);
+			o.put("geraete", liste);
+		});
+		return o.toString();
+	}
+
+	// ---------------------------------------------------------------- Eingabegeraete und Sensoren
+
+	@UsedByGodot
+	public String eingabegeraete() {
+		final JSONObject o = new JSONObject();
+		teil(o, "eingabe", () -> {
+			JSONArray liste = new JSONArray();
+			for (int id : InputDevice.getDeviceIds()) {
+				InputDevice d = InputDevice.getDevice(id);
+				if (d == null || d.isVirtual()) {
+					continue;
+				}
+				JSONObject g = new JSONObject();
+				g.put("name", d.getName());
+				g.put("hersteller_id", d.getVendorId());
+				g.put("produkt_id", d.getProductId());
+				g.put("maus", d.supportsSource(InputDevice.SOURCE_MOUSE));
+				g.put("tasten", d.supportsSource(InputDevice.SOURCE_KEYBOARD));
+				g.put("steuerkreuz", d.supportsSource(InputDevice.SOURCE_DPAD));
+				liste.put(g);
+			}
+			o.put("geraete", liste);
+		});
+		return o.toString();
+	}
+
+	private SensorManager sensorManager() {
+		if (sensorManager == null) {
+			sensorManager = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+		}
+		return sensorManager;
+	}
+
+	@UsedByGodot
+	public String sensoren() {
+		final JSONObject o = new JSONObject();
+		teil(o, "sensoren", () -> {
+			JSONArray liste = new JSONArray();
+			for (Sensor s : sensorManager().getSensorList(Sensor.TYPE_ALL)) {
+				JSONObject g = new JSONObject();
+				g.put("name", s.getName());
+				g.put("typ", s.getType());
+				g.put("art", s.getStringType());
+				g.put("hersteller", s.getVendor());
+				liste.put(g);
+			}
+			o.put("sensoren", liste);
+		});
+		return o.toString();
+	}
+
+	@UsedByGodot
+	public void sensorenStarten() {
+		sensorenAktiv = true;
+		sensorenAnmelden();
+	}
+
+	@UsedByGodot
+	public void sensorenStoppen() {
+		sensorenAktiv = false;
+		sensorenAbmelden();
+	}
+
+	private void sensorenAnmelden() {
+		SensorManager sm = sensorManager();
+		if (sm == null) {
+			return;
+		}
+		sm.unregisterListener(this);
+		Handler h = new Handler(Looper.getMainLooper());
+		for (int typ : new int[] { Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GRAVITY }) {
+			Sensor s = sm.getDefaultSensor(typ);
+			if (s != null) {
+				sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME, h);
+			}
+		}
+	}
+
+	private void sensorenAbmelden() {
+		if (sensorManager != null) {
+			sensorManager.unregisterListener(this);
+		}
+	}
+
+	/** 12 Werte: Beschleunigung xyz, Drehrate xyz, Schwerkraft xyz, dann drei Ereigniszaehler. */
+	@UsedByGodot
+	public float[] sensorwerte() {
+		float[] w = new float[12];
+		synchronized (sensorSperre) {
+			System.arraycopy(beschleunigung, 0, w, 0, 3);
+			System.arraycopy(drehrate, 0, w, 3, 3);
+			System.arraycopy(schwerkraft, 0, w, 6, 3);
+			w[9] = zaehlerBeschleunigung;
+			w[10] = zaehlerDrehrate;
+			w[11] = zaehlerSchwerkraft;
+		}
+		return w;
+	}
+
+	@Override
+	public void onSensorChanged(SensorEvent e) {
+		synchronized (sensorSperre) {
+			switch (e.sensor.getType()) {
+				case Sensor.TYPE_ACCELEROMETER:
+					System.arraycopy(e.values, 0, beschleunigung, 0, 3);
+					zaehlerBeschleunigung++;
+					break;
+				case Sensor.TYPE_GYROSCOPE:
+					System.arraycopy(e.values, 0, drehrate, 0, 3);
+					zaehlerDrehrate++;
+					break;
+				case Sensor.TYPE_GRAVITY:
+					System.arraycopy(e.values, 0, schwerkraft, 0, 3);
+					zaehlerSchwerkraft++;
+					break;
+				default:
+					break;
+			}
+		}
+	}
+
+	@Override
+	public void onAccuracyChanged(Sensor sensor, int accuracy) {
+		// Fuer die Diagnose nicht noetig.
+	}
+}

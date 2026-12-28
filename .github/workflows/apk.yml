@@ -1,0 +1,194 @@
+name: APK bauen
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_STATUS: stable
+  # Hauptversion. Die letzte Stelle zaehlt mit jedem Bau hoch.
+  APP_VERSION: "0.1"
+
+jobs:
+  bauen:
+    name: Pruefen und bauen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Godot aus dem Zwischenspeicher
+        id: godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-v1
+
+      - name: Godot laden
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          basis="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}"
+          datei="Godot_v${GODOT_VERSION}-${GODOT_STATUS}"
+          mkdir -p ~/godot/vorlagen ~/laden && cd ~/laden
+          curl -fsSLO --retry 4 "$basis/SHA512-SUMS.txt"
+          curl -fsSLO --retry 4 "$basis/${datei}_linux.x86_64.zip"
+          curl -fsSLO --retry 4 "$basis/${datei}_export_templates.tpz"
+          sha512sum --check --ignore-missing SHA512-SUMS.txt
+          unzip -q "${datei}_linux.x86_64.zip" && mv "${datei}_linux.x86_64" ~/godot/godot
+          unzip -qj "${datei}_export_templates.tpz" templates/android_source.zip templates/version.txt -d ~/godot/vorlagen
+          rm -rf ~/laden
+
+      - name: Umgebung einrichten
+        run: |
+          sudo ln -s ~/godot/godot /usr/local/bin/godot
+          v="${GODOT_VERSION}.${GODOT_STATUS}"
+          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot
+          ln -s ~/godot/vorlagen ~/.local/share/godot/export_templates/"$v"
+          cat > ~/.config/godot/editor_settings-${GODOT_VERSION}.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          TRES
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.1.0" "platform-tools" > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1 > /dev/null
+
+      - name: Projekt einlesen
+        run: |
+          timeout 300 godot --headless --import 2>&1 | tee einlesen.log
+          ! grep -E "SCRIPT ERROR|Parse Error" einlesen.log
+
+      - name: Selbstpruefung am PC
+        run: |
+          mkdir -p fotos
+          timeout 300 xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --resolution 1920x1080 res://werkzeuge/pruefung.tscn -- "$PWD/fotos" 2>&1 | tee pruefung.log
+          grep -q "PRUEFUNG: BESTANDEN" pruefung.log
+          ! grep -q "SCRIPT ERROR" pruefung.log
+
+      - name: Android-Vorlage und Version
+        run: |
+          werkzeuge/android_vorbereiten.sh ~/godot/vorlagen/android_source.zip "${GODOT_VERSION}.${GODOT_STATUS}"
+          v="${APP_VERSION}.${GITHUB_RUN_NUMBER}"
+          sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|; s|^version/name=.*|version/name=\"$v\"|" export_presets.cfg
+
+      - name: Signaturschluessel bereitlegen
+        id: schluessel
+        env:
+          # Inhalt: PASSWORT:BASE64-DER-SCHLUESSELDATEI
+          SIGNATURSCHLUESSEL: ${{ secrets.SIGNATURSCHLUESSEL }}
+        run: |
+          datei="$RUNNER_TEMP/schluessel.p12"
+          if [ -n "$SIGNATURSCHLUESSEL" ]; then
+            schluessel="$(printf %s "$SIGNATURSCHLUESSEL" | tr -d '[:space:]')"
+            passwort="${schluessel%%:*}"
+            echo "::add-mask::$passwort"
+            printf %s "${schluessel#*:}" | base64 -d > "$datei"
+            keytool -list -keystore "$datei" -storepass "$passwort" -alias weltraumspiel > /dev/null
+            echo "echt=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Das Secret SIGNATURSCHLUESSEL fehlt. Es entsteht nur eine Testdatei, keine Veroeffentlichung."
+            passwort="nurtest"
+            keytool -genkeypair -keystore "$datei" -storetype PKCS12 -storepass "$passwort" -alias weltraumspiel -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Test"
+            echo "echt=nein" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$datei"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=weltraumspiel"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$passwort"
+          } >> "$GITHUB_ENV"
+
+      - name: APKs bauen
+        run: |
+          mkdir -p ausgabe
+          for ziel in Android:Weltraumspiel Emulator:Emulator; do
+            timeout 1200 godot --headless --export-release "${ziel%%:*}" "ausgabe/${ziel#*:}.apk" 2>&1 | tail -n 60
+            test -s "ausgabe/${ziel#*:}.apk"
+          done
+
+      - name: APK kontrollieren
+        run: |
+          bt="$ANDROID_HOME/build-tools/36.1.0"
+          a=ausgabe/Weltraumspiel.apk
+          ls -la ausgabe
+          "$bt/apksigner" verify --verbose --print-certs $a | grep -vi warning
+          "$bt/aapt2" dump badging $a | tee badging.txt
+          grep -q "leanback-launchable-activity" badging.txt
+          grep -q "native-code: 'arm64-v8a' 'armeabi-v7a'" badging.txt
+          grep -q "uses-feature-not-required: name='android.hardware.touchscreen'" badging.txt
+          grep -q "versionCode='${GITHUB_RUN_NUMBER}'" badging.txt
+          "$bt/aapt2" dump xmltree --file AndroidManifest.xml $a | grep -A2 "org.godotengine.plugin.v2.Geraet"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: ausgabe/*.apk
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-pc
+          path: fotos
+          retention-days: 14
+          if-no-files-found: ignore
+    outputs:
+      echt: ${{ steps.schluessel.outputs.echt }}
+
+  emulator:
+    name: Test im Android-TV-Emulator
+    needs: bauen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: ausgabe
+      - name: Emulator starten und App bedienen
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          werkzeuge/emulator_test.sh ausgabe/Emulator.apk fotos-emulator
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-emulator
+          path: fotos-emulator
+          retention-days: 14
+
+  veroeffentlichen:
+    name: Als Release ablegen
+    needs: [bauen, emulator]
+    if: needs.bauen.outputs.echt == 'ja'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: ausgabe
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v="v${APP_VERSION}.${GITHUB_RUN_NUMBER}"
+          gh release create "$v" ausgabe/Weltraumspiel.apk --target "$GITHUB_SHA" --latest --title "Weltraumspiel $v" \
+            --notes "Installierbare APK fuer Google TV. Updates lassen sich ueber die vorhandene Version installieren."

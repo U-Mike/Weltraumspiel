@@ -1,0 +1,12 @@
+.godot/
+/android/
+/ausgabe/
+*.apk
+*.aab
+*.idsig
+# Signaturschluessel gehoeren nie ins Repository.
+*.keystore
+*.jks
+*.p12
+*signatur*.txt
+__pycache__/
