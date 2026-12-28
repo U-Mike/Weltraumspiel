@@ -18,7 +18,7 @@ PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 adb start-server
 test -s "$HOME/.android/adbkey" || adb keygen "$HOME/.android/adbkey"
 adb pubkey "$HOME/.android/adbkey" > "$HOME/.android/adbkey.pub"
-emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > "$ziel/emulator.log" 2>&1 &
+emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu "${EMULATOR_GPU:-swangle}" -memory 3072 -cores 4 > "$ziel/emulator.log" 2>&1 &
 emulator_nr=$!
 aufraeumen() {
 	timeout 20 adb logcat -d > "$ziel/logcat.txt" 2>/dev/null || true
