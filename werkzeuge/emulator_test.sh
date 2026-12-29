@@ -13,7 +13,12 @@ werkzeug="$ANDROID_HOME/cmdline-tools/latest/bin"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ziel" "$ANDROID_AVD_HOME"
 
-{ yes || true; } 2>/dev/null | "$werkzeug/sdkmanager" --install "$bild" emulator platform-tools > /dev/null
+# Der Download kommt gelegentlich beschaedigt an, darum bis zu drei Versuche.
+for versuch in 1 2 3; do
+	if { yes || true; } 2>/dev/null | "$werkzeug/sdkmanager" --install "$bild" emulator platform-tools > /dev/null; then break; fi
+	[ "$versuch" -lt 3 ] || { echo "FEHLER: Emulator laesst sich nicht laden"; exit 1; }
+	sleep 10
+done
 echo no | "$werkzeug/avdmanager" create avd --force --name tv --package "$bild" --device tv_1080p > /dev/null
 PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 # Der adb-Schluessel muss vor dem Emulator da sein, sonst gilt die Verbindung als nicht erlaubt.
