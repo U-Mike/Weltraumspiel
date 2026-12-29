@@ -174,10 +174,11 @@ func _update() -> void:
 	h.update(datei)
 	var summe := h.finish().hex_encode()
 	var kunden := []
-	# Oeffnet die Seite gegen eine Antwort und spielt Server, bis "bis" erreicht ist.
+	# Ein Schritt des Servers. Er sendet stueckweise ohne zu warten, denn der Empfaenger laeuft im selben Thread.
+	# Kunde: [Verbindung, Anfrage, noch zu sendende Bytes]. "menge" begrenzt die Datei, der Rest kommt nie.
 	var bedienen := func(antwort: String, menge: int) -> void:
 		while server.is_connection_available():
-			kunden.append([server.take_connection(), ""])
+			kunden.append([server.take_connection(), "", PackedByteArray()])
 		for k: Array in kunden.duplicate():
 			var s: StreamPeerTCP = k[0]
 			s.poll()
@@ -187,12 +188,14 @@ func _update() -> void:
 			if s.get_available_bytes() > 0:
 				k[1] += s.get_utf8_string(s.get_available_bytes())
 			if k[1].contains("\r\n\r\n"):
-				var koerper := datei if k[1].begins_with("GET /apk") else antwort.to_utf8_buffer()
-				s.put_data(("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % koerper.size()).to_utf8_buffer())
-				s.put_partial_data(koerper.slice(0, menge)) if menge < koerper.size() and koerper.size() > 100000 else s.put_data(koerper)
+				var ist_datei: bool = k[1].begins_with("GET /apk")
+				var koerper := datei if ist_datei else antwort.to_utf8_buffer()
 				k[1] = ""
-				if koerper.size() < 100000:
-					kunden.erase(k)
+				k[2] = ("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % koerper.size()).to_utf8_buffer()
+				k[2].append_array(koerper.slice(0, menge) if ist_datei else koerper)
+			if not k[2].is_empty():
+				var r: Array = s.put_partial_data(k[2].slice(0, 65536))
+				k[2] = k[2].slice(r[1])
 	var auf := func(antwort: String, ziel: Array, menge := 99999999) -> Seite:
 		var u: Seite = U.new()
 		u.quelle = basis + "/neueste"
