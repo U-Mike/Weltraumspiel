@@ -142,6 +142,9 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - Der Leistungstest misst zusätzlich im Mars-Canyon und in den Jupiter-Wolken. So übersetzt der Emulator auch deren Shader.
 - Geprüft am PC: jede Mission in drei Schwierigkeiten mit Autopilot, jeder Abschnitt mit sechs ungeübten Testspielern, alle Verstecke,
   Kauf und Freischaltung, Fotos in 2D, 3D und Cockpit.
+- 0.1.35 ist der erste Stand zum Testen für den Nutzer (29.12.2026), im Emulator bestanden. Danach nur geändert: Der Leistungstest deckt die
+  ersten Bilder schwarz ab (noch nicht gebaut).
+- Neue Bilder in `grafik/` immer mit `compress/mode=2` und `mipmaps/generate=true` importieren, sonst flimmern sie und kosten Bildrate.
 - **Nicht geprüft:** Bildrate, Schwierigkeit und Klang der neuen Missionen am echten Gerät.
 
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)

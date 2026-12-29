@@ -20,6 +20,7 @@ var _welt: Flugwelt
 var _nr := -1
 var _zeit := 0.0
 var _misst := false
+var _bilder := 0
 var _messung := Messung.new()
 var _cpu := 0.0
 var _gpu := 0.0
@@ -44,6 +45,9 @@ func _welt_bauen(neu: Flugwelt) -> void:
 	_welt = neu
 	_welt.automatik = true
 	_welt.kopf = haupt.stereo
+	# In den ersten Bildern wird alles einmal vorab gezeichnet, das soll niemand sehen.
+	_bilder = 0
+	haupt.stereo.schleier(1.0)
 	haupt.stereo.add_sibling(_welt)
 	# Wer mitten in einer Mission einsteigt, hat keinen Vorspann und steht schon am richtigen Platz.
 	if _welt.im_vorspann:
@@ -55,6 +59,7 @@ func ende() -> void:
 		_welt.queue_free()
 		_welt = null
 	haupt.stereo.messen(false)
+	haupt.stereo.schleier(0.0)
 	haupt.stereo.direkt = Einstellungen.schnelle_ausgabe
 	haupt.stereo.ui_klein = false
 	haupt.stereo.msaa = Viewport.MSAA_DISABLED
@@ -86,6 +91,9 @@ func _process(delta: float) -> void:
 	if _welt == null:
 		return
 	_welt.schritt(delta)
+	_bilder += 1
+	if _bilder == Flugwelt.AUFWAERMEN + 2:
+		haupt.stereo.schleier(0.0)
 	_zeit += delta
 	if not _misst and _zeit >= EINSCHWINGEN:
 		_misst = true
