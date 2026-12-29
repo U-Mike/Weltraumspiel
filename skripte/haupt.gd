@@ -3,6 +3,7 @@ extends Node
 ## Startet die App, verwaltet Seiten und die 3D-Ausgabe.
 
 const MENUE := preload("res://seiten/hauptmenue.gd")
+const UPDATE := preload("res://seiten/update.gd")
 const DIAGNOSE := preload("res://seiten/diagnose.gd")
 
 var stereo: Stereo
@@ -22,6 +23,7 @@ var _war_doppelbreit := false
 
 func _ready() -> void:
 	_ergebnisse_laden()
+	UPDATE.aufraeumen()
 	stereo = Stereo.new()
 	add_child(stereo)
 	Eingabe.aktion.connect(func(n: String) -> void: seite.aktion(n))

@@ -3,7 +3,10 @@ package de.weltraumspiel.geraet;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.UiModeManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Point;
@@ -16,6 +19,7 @@ import android.hardware.display.DisplayManager;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
+import android.net.Uri;
 import android.opengl.EGL14;
 import android.opengl.EGLConfig;
 import android.opengl.EGLContext;
@@ -330,6 +334,56 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 			return p.getCurrentThermalStatus();
 		} catch (RuntimeException ex) {
 			return -1;
+		}
+	}
+
+	/** Paket und Version einer APK-Datei und ob diese App Installationen anstossen darf. */
+	@UsedByGodot
+	public String apkInfo(String pfad) {
+		JSONObject o = new JSONObject();
+		try {
+			Activity activity = getActivity();
+			if (activity == null) {
+				return "{}";
+			}
+			PackageManager pm = activity.getPackageManager();
+			PackageInfo p = pm.getPackageArchiveInfo(pfad, 0);
+			if (p != null) {
+				o.put("paket", p.packageName);
+				o.put("version", p.versionName);
+				o.put("code", p.versionCode);
+			}
+			o.put("erlaubt", Build.VERSION.SDK_INT < 26 || pm.canRequestPackageInstalls());
+		} catch (JSONException | RuntimeException ex) {
+			return "{}";
+		}
+		return o.toString();
+	}
+
+	/** Oeffnet Androids Installationsdialog. Liefert leer oder eine Fehlermeldung. */
+	@UsedByGodot
+	public String apkInstallieren(String pfad) {
+		Activity activity = getActivity();
+		if (activity == null) {
+			return "Kein Fenster";
+		}
+		try {
+			Uri uri = UpdateProvider.getUriForFile(activity, activity.getPackageName() + ".update", new File(pfad));
+			// ACTION_INSTALL_PACKAGE fuehrt immer direkt zu Android, ACTION_VIEW evtl. erst zu einer Auswahl.
+			for (String art : new String[] { Intent.ACTION_INSTALL_PACKAGE, Intent.ACTION_VIEW }) {
+				Intent i = new Intent(art);
+				i.setDataAndType(uri, "application/vnd.android.package-archive");
+				i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+				try {
+					activity.startActivity(i);
+					return "";
+				} catch (ActivityNotFoundException ex) {
+					// Naechste Art versuchen.
+				}
+			}
+			return "Auf diesem Gerät fehlt der Installationsdialog.";
+		} catch (RuntimeException ex) {
+			return String.valueOf(ex.getMessage());
 		}
 	}
 

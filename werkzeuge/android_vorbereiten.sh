@@ -23,6 +23,7 @@ pfad = sys.argv[1]
 s = open(pfad, encoding="utf-8").read()
 
 merkmale = """
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
@@ -36,6 +37,15 @@ modul = """
         <meta-data
             android:name="org.godotengine.plugin.v2.Geraet"
             android:value="de.weltraumspiel.geraet.GeraetPlugin" />
+        <provider
+            android:name="de.weltraumspiel.geraet.UpdateProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_pfade" />
+        </provider>
 
     </application>"""
 for alt, neu in (("\n    <application", merkmale), ("\n    </application>", modul)):

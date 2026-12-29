@@ -22,6 +22,7 @@ func _ready() -> void:
 	await _kameras()
 	await _tasten()
 	await _netz()
+	await _update()
 	_himmelsrichtungen()
 	_neigen()
 	await _streifen()
@@ -157,6 +158,88 @@ func _netz() -> void:
 	r = await h.request_completed
 	_soll(r[0] != HTTPRequest.RESULT_SUCCESS, "Zugang nur, solange die Seite offen ist")
 	h.queue_free()
+
+
+## Update gegen einen kleinen Server auf diesem Rechner, also ohne Internet.
+func _update() -> void:
+	print("Update")
+	var U: GDScript = load("res://seiten/update.gd")
+	_soll(U.neuer("0.1.22", "0.1.9") and U.neuer("v0.2.0", "0.1.99") and not U.neuer("0.1.22", "0.1.22") and not U.neuer("0.1.9", "0.1.10"), "Versionen werden als Zahlen verglichen")
+	var server := TCPServer.new()
+	server.listen(0, "127.0.0.1")
+	var basis := "http://127.0.0.1:%d" % server.get_local_port()
+	var datei := Crypto.new().generate_random_bytes(3000000)
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update(datei)
+	var summe := h.finish().hex_encode()
+	var kunden := []
+	# Oeffnet die Seite gegen eine Antwort und spielt Server, bis "bis" erreicht ist.
+	var bedienen := func(antwort: String, menge: int) -> void:
+		while server.is_connection_available():
+			kunden.append([server.take_connection(), ""])
+		for k: Array in kunden.duplicate():
+			var s: StreamPeerTCP = k[0]
+			s.poll()
+			if s.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+				kunden.erase(k)
+				continue
+			if s.get_available_bytes() > 0:
+				k[1] += s.get_utf8_string(s.get_available_bytes())
+			if k[1].contains("\r\n\r\n"):
+				var koerper := datei if k[1].begins_with("GET /apk") else antwort.to_utf8_buffer()
+				s.put_data(("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % koerper.size()).to_utf8_buffer())
+				s.put_partial_data(koerper.slice(0, menge)) if menge < koerper.size() and koerper.size() > 100000 else s.put_data(koerper)
+				k[1] = ""
+				if koerper.size() < 100000:
+					kunden.erase(k)
+	var auf := func(antwort: String, ziel: Array, menge := 99999999) -> Seite:
+		var u: Seite = U.new()
+		u.quelle = basis + "/neueste"
+		u.meine_version = "0.1.22"
+		_haupt.oeffnen(u)
+		var ende := Time.get_ticks_msec() + 8000
+		while not u.zustand in ziel and Time.get_ticks_msec() < ende:
+			bedienen.call(antwort, menge)
+			await get_tree().process_frame
+		return u
+	var warten := func(u: Seite, antwort: String, ziel: Array, menge := 99999999) -> void:
+		var ende := Time.get_ticks_msec() + 8000
+		while not u.zustand in ziel and Time.get_ticks_msec() < ende:
+			bedienen.call(antwort, menge)
+			await get_tree().process_frame
+	var antwort := func(v: String, sha: String) -> String:
+		return JSON.stringify({"tag_name": "v" + v, "assets": [{"name": "Weltraumspiel.apk", "size": datei.size(), "digest": "sha256:" + sha, "browser_download_url": basis + "/apk"}]})
+	DirAccess.remove_absolute(U.DATEI)
+	var a: String = antwort.call("0.1.22", summe)
+	var u: Seite = await auf.call(a, ["aktuell", "fehler", "gefunden"])
+	_soll(u.zustand == "aktuell", "Gleiche Version: nichts zu tun (%s)" % u.zustand)
+	a = antwort.call("0.1.23", "00")
+	u = await auf.call(a, ["aktuell", "fehler", "gefunden"])
+	_soll(u.zustand == "gefunden", "Neuere Version wird gefunden (%s)" % u.zustand)
+	u.aktion("ok")
+	await warten.call(u, a, ["bereit", "fehler"])
+	_soll(u.zustand == "fehler" and not FileAccess.file_exists(U.TEIL) and not FileAccess.file_exists(U.DATEI), "Beschaedigte Datei wird geloescht (%s)" % u._status.text)
+	a = antwort.call("0.1.23", summe)
+	u = await auf.call(a, ["aktuell", "fehler", "gefunden"])
+	u.aktion("ok")
+	await warten.call(u, a, ["bereit", "fehler"], 500000)
+	var halb: bool = u.zustand == "laedt" and FileAccess.file_exists(U.TEIL)
+	u.aktion("zurueck")
+	_soll(halb and not FileAccess.file_exists(U.TEIL) and _haupt.seite._liste[_haupt.seite._wahl][0] == "update", "Abbrechen raeumt auf und fuehrt zurueck")
+	kunden.clear()
+	u = await auf.call(a, ["aktuell", "fehler", "gefunden"])
+	u.aktion("ok")
+	await warten.call(u, a, ["bereit", "fehler"])
+	_soll(u.zustand == "bereit" and FileAccess.get_sha256(U.DATEI) == summe, "Download kommt vollstaendig an (%s)" % u.zustand)
+	server.stop()
+	u = await auf.call(a, ["aktuell", "fehler", "gefunden", "bereit"])
+	_soll(u.zustand == "bereit", "Geladenes Update geht auch ohne Internet (%s)" % u.zustand)
+	DirAccess.remove_absolute(U.DATEI)
+	u = await auf.call(a, ["aktuell", "fehler", "gefunden", "bereit"])
+	_soll(u.zustand == "fehler", "Ohne Internet: %s" % u._status.text)
+	_haupt.menue()
+	await _bilder(2)
 
 
 ## Der Sternenhimmel stammt aus NASA-Karten. Stimmt die Lage bekannter Sterne zueinander?
@@ -529,6 +612,17 @@ func _fotos() -> void:
 			if n == "info" or n == "ergebnis":
 				_haupt.seite.aktion("rechts")
 				await _foto(n + "_2", stereo)
+		var u: Seite = load("res://seiten/update.gd").new()
+		u.quelle = "http://127.0.0.1:9/" # Kein echter Zugriff, die Zustaende setzt die Pruefung selbst.
+		u.meine_version = "0.1.22"
+		_haupt.oeffnen(u)
+		u._abbrechen()
+		u._neueste.text = "0.1.23   (62 MB)"
+		u._setzen("laedt", "Lade Version 0.1.23 …   38 von 62 MB", "Bitte diese Seite offen lassen.")
+		u._balken.size.x = 1040.0
+		await _foto("update_laedt", stereo)
+		u._bereit("0.1.23")
+		await _foto("update_bereit", stereo)
 		var f := _flug(7)
 		for i in 60 * 20:
 			f._process(1.0 / 60.0)

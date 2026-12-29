@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Startet einen Android-TV-Emulator (Android 11), installiert die App, bedient
 # sie nur mit Tasten und macht Bildschirmfotos.
-# Aufruf: werkzeuge/emulator_test.sh APK ZIELORDNER
+# Aufruf: werkzeuge/emulator_test.sh APK VERALTETE_APK ZIELORDNER
 set -euo pipefail
 apk="$1"
-ziel="$2"
+veraltet="$2"
+ziel="$3"
 paket=de.weltraumspiel.pilot
 bild="system-images;android-30;android-tv;x86"
 werkzeug="$ANDROID_HOME/cmdline-tools/latest/bin"
@@ -101,8 +102,59 @@ taste 4; sleep 2
 taste 4 4; sleep 3
 if adb shell pidof "$paket" > /dev/null; then echo "Hinweis: Prozess nach Beenden noch vorhanden"; else echo "App sauber beendet"; fi
 
-adb logcat -d > "$ziel/logcat.txt"
-echo "--- Meldungen der App:"
-grep -E " godot|Godot" "$ziel/logcat.txt" | grep -E " [EW] " | sort -u -k6 | head -40 || true
-if grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal|linking failed|compilation failed|unable to bind shader" "$ziel/logcat.txt"; then echo "FEHLER im Protokoll"; exit 1; fi
+protokoll_pruefen() {
+	adb logcat -d > "$ziel/$1"
+	echo "--- Meldungen der App:"
+	grep -E " godot|Godot" "$ziel/$1" | grep -E " [EW] " | sort -u -k6 | head -40 || true
+	if grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal|linking failed|compilation failed|unable to bind shader" "$ziel/$1"; then echo "FEHLER im Protokoll"; exit 1; fi
+}
+protokoll_pruefen logcat1.txt
+
+# Update: Eine absichtlich veraltete Fassung sucht und laedt das echte Release von GitHub. Das enthaelt nur Bibliotheken
+# fuer ARM, der Emulator braucht x86. Darum tauscht der Test die geladene Datei vor dem Installieren gegen die neue Emulator-APK.
+echo "--- Update"
+code() { adb shell dumpsys package "$paket" | grep -oE "versionCode=[0-9]+" | head -1 | cut -d= -f2; }
+starten() { adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null; }
+# Drueckt den Bestaetigen-Knopf in Androids Dialog.
+bestaetigen() {
+	for _ in $(seq 15); do
+		adb shell uiautomator dump /sdcard/f.xml > /dev/null 2>&1 || true
+		ort=$(adb shell cat /sdcard/f.xml 2>/dev/null | python3 -c '
+import re, sys
+for k in re.findall(r"<node [^>]*>", sys.stdin.read()):
+    if "android:id/button1" in k and "enabled=\"true\"" in k:
+        a = [int(z) for z in re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", k).groups()]
+        print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
+        break')
+		if [ -n "$ort" ]; then echo "Knopf bei $ort"; adb shell input tap $ort; return 0; fi
+		sleep 2
+	done
+	echo "FEHLER: Androids Dialog kam nicht"; foto 98_dialog_fehlt 0
+	adb shell cat /sdcard/f.xml | head -c 3000; adb logcat -d | grep -iE "PackageInstaller|InstallStart|ActivityTaskManager" | tail -30
+	exit 1
+}
+adb uninstall "$paket" > /dev/null
+adb install "$veraltet"
+adb logcat -c
+starten; warte_auf APP-BEREIT 1 90
+taste 20 20 20 23; seite optionen; taste 19; foto 18_optionen 2; taste 23
+warte_auf UPDATE-GEFUNDEN 1 60; foto 19_gefunden 1
+taste 23; foto 20_laedt 6; warte_auf UPDATE-BEREIT 1 240; foto 21_bereit 1
+adb shell appops set "$paket" REQUEST_INSTALL_PACKAGES deny
+taste 23; foto 22_erlaubnis 6
+adb shell appops set "$paket" REQUEST_INSTALL_PACKAGES allow
+adb shell am force-stop "$paket"; adb shell input keyevent 3
+adb root > /dev/null; sleep 3; adb wait-for-device
+adb push "$apk" /data/local/tmp/neu.apk > /dev/null
+adb shell "cat /data/local/tmp/neu.apk > /data/data/$paket/files/update/update.apk && rm /data/local/tmp/neu.apk"
+starten; warte_auf APP-BEREIT 2 90
+taste 20 20 20 23; seite optionen 2; taste 19 23; warte_auf UPDATE-BEREIT 2 60
+echo "Vorher: Version $(code)"
+taste 23; foto 23_dialog 6; bestaetigen; foto 24_installiert 12
+for _ in $(seq 30); do [ "$(code)" != 1 ] && break; sleep 2; done
+echo "Nachher: Version $(code)"
+[ "$(code)" != 1 ] || { echo "FEHLER: Update wurde nicht installiert"; exit 1; }
+starten; warte_auf APP-BEREIT 3 90; foto 25_neu 2; laeuft "Start nach dem Update"
+if adb shell ls "/data/data/$paket/files/update/update.apk" > /dev/null 2>&1; then echo "FEHLER: Alte Update-Datei liegt noch da"; exit 1; fi
+protokoll_pruefen logcat.txt
 echo "EMULATORTEST BESTANDEN"

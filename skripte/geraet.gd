@@ -94,6 +94,19 @@ func netzadresse() -> String:
 	return ""
 
 
+## Paket und Version einer APK-Datei und ob die App Installationen anstossen darf.
+func apk_info(datei: String) -> Dictionary:
+	if _modul == null:
+		return {"paket": "de.weltraumspiel.pilot", "version": "999", "code": 999, "erlaubt": false}
+	var w: Variant = JSON.parse_string(str(_modul.call("apkInfo", ProjectSettings.globalize_path(datei))))
+	return w if w is Dictionary else {}
+
+
+## Oeffnet Androids Installationsdialog. Liefert leer oder den Fehler.
+func apk_installieren(datei: String) -> String:
+	return str(_modul.call("apkInstallieren", ProjectSettings.globalize_path(datei))) if _modul != null else "Das geht nur auf dem Android-Gerät."
+
+
 func waermestufe() -> int:
 	return int(_modul.call("waermestufe")) if _modul != null else -1
 

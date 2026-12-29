@@ -5,18 +5,26 @@ const LISTE := [
 	["stereo", "Bild"], ["tiefe", "3D-Tiefe"], ["augen_tauschen", "Augen tauschen"], ["cockpit", "Ansicht"], ["schwierigkeit", "Schwierigkeit (ab nächstem Start)"],
 	["qualitaet", "Schärfe"], ["schnelle_ausgabe", "Schnelle Bildausgabe"], ["bildrate_zeigen", "Bildrate anzeigen"], ["empfindlichkeit", "Lenkung: Empfindlichkeit"],
 	["hoch_umkehren", "Oben und unten umkehren"], ["lenkhilfe", "Lenkhilfe zum Ziel"], ["autofeuer", "Laser feuert von allein"],
-	["ruhige_kamera", "Ruhige Kamera"], ["randabdunklung", "Rand abdunkeln bei Boost"], ["musik", "Musik"], ["effekte", "Effekte"],
+	["ruhige_kamera", "Ruhige Kamera"], ["randabdunklung", "Rand abdunkeln bei Boost"], ["musik", "Musik"], ["effekte", "Effekte"], ["update", "Nach Update suchen"],
 ]
-const HOEHE := 51.0
+const HOEHE := 48.0
+const UPDATE := preload("res://seiten/update.gd")
 
 var zurueck: Callable
+## Steht nach der Rueckkehr von der Update-Seite wieder auf deren Zeile.
+var beim_update := false
 var _wahl := 0
+var _liste: Array = []
 var _namen: Array[Label] = []
 var _werte: Array[Label] = []
 var _balken: ColorRect
 
 
 func start() -> void:
+	# In der Flugpause fehlt die Update-Zeile: Ein Update wuerde die Mission beenden.
+	_liste = LISTE if haupt.seite == self else LISTE.slice(0, -1)
+	if beim_update:
+		_wahl = _liste.size() - 1
 	var grund := ColorRect.new()
 	grund.color = Color(0.015, 0.03, 0.065, 0.86)
 	grund.position = Vector2(60, 30)
@@ -27,13 +35,15 @@ func start() -> void:
 	_balken.color = Color(0.10, 0.32, 0.48)
 	_balken.size = Vector2(BREITE, HOEHE)
 	add_child(_balken)
-	for i in LISTE.size():
-		_namen.append(text(LISTE[i][1], Vector2(RAND + 30, 150 + i * HOEHE), 40, BLASS, 900))
+	for i in _liste.size():
+		_namen.append(text(_liste[i][1], Vector2(RAND + 30, 150 + i * HOEHE), 40, BLASS, 900))
 		_werte.append(text("", Vector2(RAND + 1000, 150 + i * HOEHE), 40, TEXT, 680))
 	_zeichnen()
 
 
 func _wert(n: String) -> String:
+	if n == "update":
+		return "installiert: %s" % Geraet.geraet().get("version", "")
 	var w: Variant = Einstellungen.get(n)
 	match n:
 		"stereo": return "3D (zwei Bildhälften)" if w else "2D"
@@ -47,14 +57,19 @@ func _wert(n: String) -> String:
 
 
 func _zeichnen() -> void:
-	for i in LISTE.size():
-		_werte[i].text = "‹  %s  ›" % _wert(LISTE[i][0])
+	for i in _liste.size():
+		_werte[i].text = ("%s     OK" if _liste[i][0] == "update" else "‹  %s  ›") % _wert(_liste[i][0])
 		_namen[i].add_theme_color_override("font_color", Color.WHITE if i == _wahl else BLASS)
 	_balken.position = Vector2(RAND, 150 + _wahl * HOEHE)
 	haupt.stereo.ui_neu()
 
 
 func aktion(n: String) -> void:
+	if _liste[_wahl][0] == "update" and n in ["links", "rechts", "ok"]:
+		if n == "ok":
+			Klang.effekt("klick", 1.3)
+			haupt.oeffnen(UPDATE.new())
+		return
 	match n:
 		"zurueck":
 			if zurueck.is_valid():
@@ -62,9 +77,9 @@ func aktion(n: String) -> void:
 			else:
 				haupt.menue()
 			return
-		"hoch": _wahl = posmod(_wahl - 1, LISTE.size())
-		"runter": _wahl = posmod(_wahl + 1, LISTE.size())
-		"links": Einstellungen.verstellen(LISTE[_wahl][0], -1)
-		"rechts", "ok": Einstellungen.verstellen(LISTE[_wahl][0], 1)
+		"hoch": _wahl = posmod(_wahl - 1, _liste.size())
+		"runter": _wahl = posmod(_wahl + 1, _liste.size())
+		"links": Einstellungen.verstellen(_liste[_wahl][0], -1)
+		"rechts", "ok": Einstellungen.verstellen(_liste[_wahl][0], 1)
 	Klang.effekt("klick")
 	_zeichnen()
