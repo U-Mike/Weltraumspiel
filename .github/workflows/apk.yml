@@ -116,6 +116,7 @@ jobs:
           done
           # Dieselbe App mit alter Nummer: Damit prueft der Emulator die Update-Funktion.
           sed -i 's|^version/code=.*|version/code=1|; s|^version/name=.*|version/name="0.1.1"|' export_presets.cfg
+          sed -i 's|^const QUELLE := .*|const QUELLE := "http://10.0.2.2:8099/neueste.json"|' seiten/update.gd
           timeout 1200 godot --headless --export-release Emulator ausgabe/Veraltet.apk 2>&1 | tail -n 10
           test -s ausgabe/Veraltet.apk
 
@@ -165,11 +166,13 @@ jobs:
           name: apk
           path: ausgabe
       - name: Emulator starten und App bedienen
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1 libegl1 mesa-vulkan-drivers > /dev/null
-          xvfb-run -a -s "-screen 0 1920x1080x24" werkzeuge/emulator_test.sh ausgabe/Emulator.apk ausgabe/Veraltet.apk fotos-emulator
+          xvfb-run -a -s "-screen 0 1920x1080x24" werkzeuge/emulator_test.sh ausgabe/Emulator.apk ausgabe/Veraltet.apk fotos-emulator "${APP_VERSION}.${GITHUB_RUN_NUMBER}"
       - name: Bilduebersicht ins Protokoll
         if: always()
         run: |

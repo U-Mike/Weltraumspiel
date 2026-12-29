@@ -699,7 +699,7 @@ func _marken(delta: float, blick: Transform3D) -> void:
 	_marke_ziel.visible = frei and dort != null and not (_rahmen.visible and (ziel[2] as Vector3).distance_to(dort) < 12.0)
 	if _marke_ziel.visible:
 		# Pulsiert leicht und wird nie kleiner als ein gut erkennbares Zeichen.
-		_setzen(_marke_ziel, dort, blick, maxf(0.11, 20.0 / maxf(blick.origin.distance_to(dort), 1.0)) * (1.0 + 0.10 * sin(zeit * 6.0)))
+		_setzen(_marke_ziel, dort, blick, clampf(20.0 / maxf(blick.origin.distance_to(dort), 1.0), 0.11, 0.28) * (1.0 + 0.10 * sin(zeit * 6.0)))
 	_pfeil.visible = false
 	var wohin: Variant = zielort()
 	if frei and wohin != null:
