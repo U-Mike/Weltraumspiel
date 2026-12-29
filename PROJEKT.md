@@ -160,6 +160,8 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - Geprüft am PC: alle zwölf Missionen mit Autopilot in drei Schwierigkeiten samt Fortsetzen und Scheitern, alle Verstecke, jeder neue Abschnitt mit
   sechs ungeübten Testspielern, Fotos in 2D, 3D und Cockpit. Zeit je Bild am PC mit unkomprimierten Bildern: 66 bis 98 ms, Saturn 79, Mars 92.
 - Mit komprimierten Bildern täuscht die Messung am PC: Der Eistunnel schien doppelt so teuer wie Saturn, in Wahrheit ist er günstiger.
+- 0.1.37 ist der Stand zum Testen für den Nutzer (29.12.2026), im Emulator bestanden. Dort laufen Mond, Erdorbit und der Leistungstest
+  (mit Eistunnel und Neptun-Sturm), nicht die ganzen neuen Missionen. Fragen dazu sind gestellt, Antwort steht aus.
 - **Nicht geprüft:** Bildrate, Schwierigkeit und Klang am echten Gerät. Die Musik hat bisher niemand angehört.
 
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
