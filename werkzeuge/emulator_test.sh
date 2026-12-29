@@ -118,7 +118,7 @@ timeout 90 adb shell "hid /data/local/tmp/c.json" > "$ziel/hid.txt" 2>&1 &
 hid_nr=$!
 sleep 8; adb shell dumpsys input > "$ziel/eingabe.txt"
 adb logcat -d -s godot:V | grep -c CONTROLLER || true
-foto 17a_controller 7
+foto 30_controller 7
 wait "$hid_nr" || true
 echo "hid: $(head -c 600 "$ziel/hid.txt")"
 grep -m1 -A14 "Xbox Wireless" "$ziel/eingabe.txt" || true

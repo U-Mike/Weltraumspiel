@@ -28,7 +28,7 @@ def befehl(**k):
     print(json.dumps({"id": 1, **k}))
 
 
-befehl(command="register", name="Xbox Wireless Controller", vid=0x045E, pid=0x02FD, descriptor=list(BESCHREIBUNG))
+befehl(command="register", name="Xbox Wireless Controller", vid=0x045E, pid=0x02FD, bus="bluetooth", descriptor=list(BESCHREIBUNG))
 befehl(command="delay", duration=3000)
 # Knoepfe nach der Zaehlung des echten Geraets: 1 A, 7 LB, 8 RB. Hut: 1 oben.
 for b in ({"lx": 0xFFFF}, {"ly": 0}, {"ly": 0xFFFF}, {"rx": 0xFFFF}, {"ry": 0}, {"lt": 1023}, {"rt": 1023},
