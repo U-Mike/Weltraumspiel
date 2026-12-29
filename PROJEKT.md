@@ -121,7 +121,11 @@ Musik für Saturn und den Eisriesen: `musik_erzeugen.py toene`. Saturn: `saturn_
 - Die Fernbedienung gilt weiter. Wer zuletzt gelenkt hat (Sticks oder Steuerkreuz), steuert (`Eingabe.stick_lenkt`).
 - Das Java-Modul liest die Achsen selbst (`sticksLesen`): bekannte Controller haben den rechten Stick auf Z/RZ, unbekannte auf RX/RY.
 - Seite „Xbox-Controller“ in den Einstellungen zeigt Sticks und Knöpfe live. Name und Achsenbereiche stehen danach im Diagnosebericht.
-- Der Emulatortest bildet einen Controller nach (`werkzeuge/controller_nachbilden.py`). Am echten Gerät noch nicht geprüft.
+- Der Emulatortest bildet einen Controller nach (`werkzeuge/controller_nachbilden.py`).
+- **Am Gerät bestätigt (0.1.32, 29.12.2026):** Der Nutzer meldet: Controller wird erkannt, beide Sticks stimmen, Belegung ist Mode 4
+  wie erwartet, die Sticks reagieren angenehm.
+- Der Nutzer hat zurzeit kein WLAN am Gerät, der Diagnosebericht lässt sich dort nicht verschicken. Werte nur als kurzen Text erfragen.
+- Weiter offen: Rückmeldung zur Saturn-Mission (flüssig, verständlich, Schwierigkeit, Dauer) und zum Gefühl der Loopings. Danach Phase 4.
 
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
 
