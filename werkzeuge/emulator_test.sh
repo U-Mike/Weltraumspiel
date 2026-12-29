@@ -140,8 +140,10 @@ import re, sys
 for k in re.findall(r"<node [^>]*>", sys.stdin.read()):
     if "android:id/button1" in k and "enabled=\"true\"" in k:
         a = [int(z) for z in re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", k).groups()]
-        print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
+        print("OK-Taste" if "focused=\"true\"" in k else "%d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2))
         break')
+		# Moeglichst mit der OK-Taste wie auf der Fernbedienung. Tippen nur, wenn der Knopf nicht angewaehlt ist.
+		if [ "$ort" = OK-Taste ]; then echo "Knopf angewaehlt"; taste 23; return 0; fi
 		if [ -n "$ort" ]; then echo "Knopf bei $ort"; adb shell input tap $ort; return 0; fi
 		sleep 2
 	done
@@ -167,8 +169,11 @@ taste 4; seite optionen 2; taste 23; warte_auf UPDATE-GEFUNDEN 2 60; taste 23; w
 sterben() { adb logcat -d -b main,system,crash,events | grep -E "Fatal signal|FATAL|am_kill|am_proc_died|am_crash|Killing|lowmemorykiller|lmkd" | grep -E "$paket|signal|FATAL" | cut -c1-220 | tail -"${1:-8}" || true; }
 taste 23; foto 23_erlaubnis 6; echo "App nach dem Dialog: $(adb shell pidof "$paket" || echo beendet)"; sterben
 if knopf; then
-	sleep 4; taste 23; foto 24_einstellung 3; taste 4; foto 25_nach_erlaubnis 5
-	echo "Recht: $(adb shell appops get "$paket" REQUEST_INSTALL_PACKAGES)"; sterben 3
+	sleep 4
+	recht() { adb shell appops get "$paket" REQUEST_INSTALL_PACKAGES; }
+	for _ in 1 2 3; do taste 23; sleep 3; if recht | grep -q allow; then break; fi; done
+	foto 24_einstellung 1; echo "Recht: $(recht)"
+	taste 4; foto 25_nach_erlaubnis 6
 fi
 # Hier abbrechen, wie jemand, bei dem sich das Spiel dabei geschlossen hat. Die geladene Datei muss noch da sein.
 adb shell input keyevent 3; adb shell am force-stop "$paket"; sleep 2
