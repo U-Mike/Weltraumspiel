@@ -31,6 +31,7 @@ func _ready() -> void:
 		_:
 			await _grundlagen()
 			await _runde()
+			_textlaengen()
 			await _karriere()
 			_spielstand()
 			await _fotos()
@@ -785,6 +786,20 @@ func _missionsfotos(id: String, cockpit: bool, nur_nr := 0) -> void:
 				naechstes = t + 1.6
 				await _foto("%d_ende_%05.1f" % [nr + 1, t], false)
 	Einstellungen.cockpit = false
+
+
+## Kein Text einer Mission darf laenger als zwei Zeilen sein, sonst fehlt am Bildschirm das Ende.
+func _textlaengen() -> void:
+	var suche := RegEx.create_from_string("\"([^\"]{12,})\"")
+	var zu_lang := PackedStringArray()
+	for datei in DirAccess.get_files_at("res://skripte/flug"):
+		if datei.ends_with(".gd"):
+			for zeile in FileAccess.get_file_as_string("res://skripte/flug/" + datei).split("\n"):
+				for m in suche.search_all(zeile):
+					var s := m.get_string(1)
+					if " " in s and ThemeDB.fallback_font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, 1340, 44).y > ThemeDB.fallback_font.get_height(44) * 2.1:
+						zu_lang.append(s)
+	_soll(zu_lang.is_empty(), "Funktexte passen in zwei Zeilen %s" % " / ".join(zu_lang))
 
 
 ## Freischalten, Kaufen, Ausbauen, Lackieren. Alles nur mit der Fernbedienung bedient.

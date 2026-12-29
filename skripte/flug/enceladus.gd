@@ -232,7 +232,7 @@ func _probe_gefangen() -> void:
 	if zaehler >= PROBEN:
 		_geschafft()
 	elif zaehler == 1:
-		funk.emit("DR. LINDQVIST", "Prima! Das Wasser schießt mit über tausend Stundenkilometern ins All. Daraus entsteht sogar ein Saturnring.")
+		funk.emit("DR. LINDQVIST", "Prima! Das Wasser schießt so weit ins All, dass daraus ein ganzer Saturnring entsteht.")
 	elif zaehler == 3:
 		_meteore(6)
 

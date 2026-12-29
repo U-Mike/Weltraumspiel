@@ -103,8 +103,19 @@ func _startplatz_mitte() -> void:
 	if abschnitt >= TAUCHGANG:
 		_hinunter()
 	else:
-		ort = _stadt.position + Vector3(0, 0, 480.0)
-		ort.y = maxf(ort.y, _wolken.gipfel(ort.x, ort.z, 60.0) + 40.0)
+		# Dort anfangen, wo die wenigsten Wolken zwischen Schiff und Stadt stehen.
+		var tief := INF
+		for i in 12:
+			var weg := Vector3(sin(i * TAU / 12.0), 0, cos(i * TAU / 12.0))
+			var hoch := -INF
+			for m: float in [180.0, 270.0, 360.0, 450.0]:
+				var q := _stadt.position + weg * m
+				hoch = maxf(hoch, _wolken.gipfel(q.x, q.z, 60.0))
+			if hoch < tief:
+				tief = hoch
+				var platz := _stadt.position + weg * 450.0
+				platz.y = maxf(platz.y, hoch + 25.0)
+				_versetzen(platz, i * TAU / 12.0)
 
 
 func vorspann_ueberspringen() -> void:
