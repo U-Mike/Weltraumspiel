@@ -23,6 +23,8 @@ var empfindlichkeit := 5
 ## Wie im Flugzeug: Taste runter = Nase hoch.
 var hoch_umkehren := false
 var autofeuer := true
+## Voller 3D-Flug mit Loopings. Aus: Der Horizont bleibt immer waagerecht.
+var freier_flug := true
 ## Zieht das Schiff sanft zum naechsten Ring, solange nicht gelenkt wird.
 var lenkhilfe := true
 ## 0 leicht, 1 mittel, 2 schwer
@@ -36,7 +38,7 @@ var effekte := 7
 ## Name im Skript -> Bereich in der Datei
 const _FELDER := {
 	"stereo": "anzeige", "tiefe": "anzeige", "augen_tauschen": "anzeige", "qualitaet": "anzeige", "bildrate_zeigen": "anzeige", "schnelle_ausgabe": "anzeige",
-	"empfindlichkeit": "steuerung", "hoch_umkehren": "steuerung", "autofeuer": "steuerung", "lenkhilfe": "steuerung", "schwierigkeit": "spiel",
+	"empfindlichkeit": "steuerung", "hoch_umkehren": "steuerung", "autofeuer": "steuerung", "freier_flug": "steuerung", "lenkhilfe": "steuerung", "schwierigkeit": "spiel",
 	"cockpit": "komfort", "ruhige_kamera": "komfort", "randabdunklung": "komfort", "musik": "ton", "effekte": "ton",
 }
 const _GRENZEN := {"schwierigkeit": [0, 2], "tiefe": [0, TIEFE_MAX], "qualitaet": [0, 3], "empfindlichkeit": [1, 10], "musik": [0, 10], "effekte": [0, 10]}

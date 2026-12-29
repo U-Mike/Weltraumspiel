@@ -575,5 +575,5 @@ func _protokoll() -> void:
 	liste.append("%s  %s  %d s, %s, %s, Tiefe %d, Schaerfe %s, Verlauf %s | %.1f Bilder/s, zaeh %.1f | %d Punkte, Ringe %d, Asteroiden %d, Kristalle %d, Zusammenstoesse %d" % [
 		Time.get_time_string_from_system(), mission, roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", "Cockpit" if Einstellungen.cockpit else "Aussen",
 		Einstellungen.tiefe, Einstellungen.QUALITAETEN[Einstellungen.qualitaet], _schaerfe.verlauf, _messung.schnitt(), _messung.ein_prozent(),
-		welt.punkte, welt.ringe_getroffen, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if welt.notiz() == "" else " | " + welt.notiz()) + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
+		welt.punkte, welt.ringe_getroffen, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if welt.loopings == 0 else ", Loopings %d" % welt.loopings) + ("" if welt.notiz() == "" else " | " + welt.notiz()) + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
 	haupt.ergebnisse["fluege"] = liste.slice(-12)

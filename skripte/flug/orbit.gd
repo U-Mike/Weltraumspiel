@@ -37,7 +37,7 @@ func _ring(nr: int, wo: Vector3) -> void:
 func begruessung() -> Array:
 	return [["", "ERDORBIT"], ["", "Flieg durch die %d Ringe" % RINGE],
 		["", "Steuerkreuz lenkt.   Der Laser feuert von allein." if Einstellungen.autofeuer else "Steuerkreuz lenkt.   OK schießt."],
-		["", "OK halten: Boost" + ("      OK kurz: Impulswelle" if Einstellungen.autofeuer else "")]]
+		["", "OK halten: Boost" + ("      OK kurz: Impulswelle" if Einstellungen.autofeuer else "")]] + ([["", "Hoch oder Runter lange halten: Looping"]] if Einstellungen.freier_flug else [])
 
 
 func auftrag() -> String:

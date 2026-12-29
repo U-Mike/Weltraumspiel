@@ -40,7 +40,7 @@ func start() -> void:
 	text(bisher + "\nGuthaben:  %d Credits" % Spielstand.daten()["guthaben"], Vector2(RAND, 480), 38, WARNUNG, 900)
 	for i in 4:
 		_zeilen.append(text("", Vector2(RAND, 600 + i * 74), 52, BLASS, 1100))
-	text("Im Flug:  Steuerkreuz lenkt, %s,  OK halten: Boost\nOben in der Mitte steht immer, was gerade zu tun ist." % ("Laser feuert von allein, OK kurz: Impulswelle" if Einstellungen.autofeuer else "OK kurz: Laser"), Vector2(RAND, 890), 34, TEXT, 1500)
+	text("Im Flug:  Steuerkreuz lenkt, %s,  OK halten: Boost\n%sOben in der Mitte steht immer, was zu tun ist." % ["Laser feuert von allein, OK kurz: Impulswelle" if Einstellungen.autofeuer else "OK kurz: Laser", "Hoch lange halten: Looping.   " if Einstellungen.freier_flug else ""], Vector2(RAND, 890), 34, TEXT, 1500)
 	text("Steuerkreuz: wählen     OK: bestätigen     Zurück: Hauptmenü", Vector2(RAND, 985), 36, BLASS)
 	Klang.musik("saturn")
 	_drehen()

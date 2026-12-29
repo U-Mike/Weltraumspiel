@@ -113,6 +113,15 @@ Musik für Saturn und den Eisriesen: `musik_erzeugen.py toene`. Saturn: `saturn_
 - Für Leistungsvergleiche am PC die Bilder unkomprimiert importieren (`compress/mode=0`), sonst zählt vor allem das Entpacken in Software.
   So gemessen sank der Anteil von Himmel und Saturn von 37 auf 21 ms je Bild, das ganze Bild von 80 auf 62 ms.
 
+## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
+
+- Der Nutzer hat bestätigt: Das Update in der App funktioniert am Gerät (0.1.27 → 0.1.28). Die übrigen Fragen zu Phase 3 sind noch offen.
+- `Flugwelt._drehen_frei`: Drehung immer um die Schiffsachsen. Hoch oder Runter lange halten = Looping (rund 5 s, 200 Punkte).
+  Beim Loslassen richtet sich das Schiff von allein auf. Abschaltbar („Loopings und Rückenflug“), dann `_drehen_begrenzt` wie bisher.
+- `_gier` ist im freien Flug abgeleitet und gilt kopfüber unverändert weiter, damit nichts hinter dem Schiff aufgestellt wird.
+- Der blaue Richtungspfeil zeigte bis 0.1.28 verkehrt herum (Spitze zur Bildmitte). Das trug vermutlich zu „unklar, was zu tun ist“ bei.
+- Eisriese: 25 s mehr Zeit (schwer 20 s), weil der ungeübte Testspieler durch Loopings Zeit verliert.
+
 ## Geprüft und nicht geprüft (Phase 3, Saturn)
 
 - Geprüft am PC: ganze Mission mit Autopilot in allen drei Schwierigkeiten (knapp 4 Minuten ohne Umwege), jeder Abschnitt mit dem

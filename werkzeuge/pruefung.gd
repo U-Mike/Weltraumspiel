@@ -27,6 +27,7 @@ func _ready() -> void:
 	_neigen()
 	await _streifen()
 	_schaerfe()
+	_kunstflug()
 	if a.size() > 1 and a[1] == "laie":
 		await _laie()
 	elif a.size() > 1 and a[1] == "mission":
@@ -331,6 +332,57 @@ func _schaerfe() -> void:
 	_haupt.stereo.anwenden()
 
 
+## Loopings, Rueckenflug und wildes Herumlenken, im Orbit und in den engen Saturnringen.
+func _kunstflug() -> void:
+	print("Kunstflug")
+	for wo: Array in [["orbit", {}], ["saturn", {"abschnitt": 1}]]:
+		var w: Flugwelt = _flug(5, wo[0], wo[1]).welt
+		w.automatik = false
+		w.vorspann_ueberspringen()
+		var lauf := func(e: Vector2, sekunden: float, wenn := Callable()) -> void:
+			for i in int(sekunden * 60.0):
+				w.eingabe = e
+				w.schritt(1.0 / 60.0)
+				if wenn.is_valid():
+					wenn.call()
+		lauf.call(Vector2.ZERO, 4.0)
+		for taste: float in [1.0, -1.0]:
+			var vorher := w.loopings
+			var m := {"kopf": false, "dauer": 0, "hoehe": 0.0}
+			lauf.call(Vector2(0, taste), 7.0, func() -> void:
+				m["kopf"] = m["kopf"] or w.lage.y.y < -0.8
+				m["dauer"] += 1 if w.loopings == vorher else 0
+				m["hoehe"] = maxf(m["hoehe"], absf(w.ort.y)))
+			_soll(w.loopings > vorher and m["kopf"], "%s: Looping %s in %.1f s, Hoehe bis %.0f" % [wo[0], "hoch" if taste > 0.0 else "runter", m["dauer"] / 60.0, m["hoehe"]])
+			lauf.call(Vector2.ZERO, 5.0)
+			_soll(w.lage.y.y > 0.6 and absf(w.lage.x.y) < 0.15, "%s: danach wieder aufrecht (%.2f, schief %.2f)" % [wo[0], w.lage.y.y, w.lage.x.y])
+		# Kopfueber loslassen
+		var n := 0
+		while w.lage.y.y > -0.95 and n < 600:
+			lauf.call(Vector2(0, 1), 1.0 / 60.0)
+			n += 1
+		lauf.call(Vector2.ZERO, 3.5)
+		_soll(n < 600 and w.lage.y.y > 0.5, "%s: aus dem Rueckenflug in 3,5 s aufrecht (%.2f)" % [wo[0], w.lage.y.y])
+		var z := RandomNumberGenerator.new()
+		z.seed = 4
+		var hoehe := {"max": 0.0}
+		for i in 90:
+			w.boost_wunsch = z.randf() < 0.3
+			var e: Vector2 = [Vector2.ZERO, Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT][z.randi() % 5]
+			lauf.call(e, z.randf_range(0.1, 4.0), func() -> void: hoehe["max"] = maxf(hoehe["max"], absf(w.ort.y)))
+		_soll(w.lage.is_finite() and w.lage.is_conformal() and (w.hoehe_max() == 0.0 or hoehe["max"] < 400.0), "%s: 3 Minuten wildes Lenken (Hoehe bis %.0f)" % [wo[0], hoehe["max"]])
+	Einstellungen.freier_flug = false
+	var w: Flugwelt = _flug(5, "orbit").welt
+	w.automatik = false
+	w.vorspann_ueberspringen()
+	for i in 600:
+		w.eingabe = Vector2(0, 1)
+		w.schritt(1.0 / 60.0)
+	_soll(w.loopings == 0 and w.lage.y.y > 0.5, "Abgeschaltet: Horizont bleibt waagerecht")
+	Einstellungen.freier_flug = true
+	_haupt.menue()
+
+
 func _flug(keim: int, mission := "orbit", ab := {}) -> Seite:
 	var f: Seite = load("res://seiten/flug.gd").new()
 	f.automatik = true
@@ -574,6 +626,19 @@ func _saturnfotos(was: String) -> void:
 
 
 func _flugfotos() -> void:
+	# Looping ueber den Saturnringen, aussen und im Cockpit
+	for cockpit: bool in [false, true]:
+		Einstellungen.cockpit = cockpit
+		var l := _flug(5, "saturn", {"abschnitt": 1})
+		l.welt.automatik = false
+		l.welt.vorspann_ueberspringen()
+		for i in 60 * 11:
+			l.automatik = true
+			l.welt.eingabe = Vector2(0, 1) if i > 300 else Vector2.ZERO
+			l._process(1.0 / 60.0)
+			if i > 300 and i % 60 == 0:
+				await _foto("looping_%s_%d" % ["innen" if cockpit else "aussen", i / 60], false)
+	Einstellungen.cockpit = false
 	for ansicht in 2:
 		Einstellungen.cockpit = ansicht == 1
 		Einstellungen.stereo = false

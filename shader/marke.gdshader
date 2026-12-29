@@ -18,8 +18,9 @@ void fragment() {
 		float r = q.x + q.y;
 		a = smoothstep(0.70, 0.76, r) * smoothstep(0.96, 0.90, r) * step(0.16, min(q.x, q.y));
 	} else {
-		float d = p.y * 0.5 + q.x * 0.9;
-		a = smoothstep(0.42, 0.36, d) * smoothstep(-0.02, 0.05, d + p.y * 0.0) * step(-0.75, -p.y) ;
+		// Spitze nach oben (UV zaehlt nach unten), so dreht ihn flugwelt.gd zum Ziel.
+		float d = q.x * 0.9 - p.y * 0.5;
+		a = smoothstep(0.42, 0.36, d) * smoothstep(-0.02, 0.05, d) * step(-0.75, p.y);
 	}
 	ALBEDO = farbe.rgb;
 	ALPHA = clamp(a, 0.0, 1.0) * farbe.a;

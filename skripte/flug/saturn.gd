@@ -227,6 +227,8 @@ func _proben_beginnen() -> void:
 ## Eine Probe, die jemand verpasst hat, taucht wieder vor dem Schiff auf. Niemand muss lange suchen.
 func _probe_nachholen(delta: float) -> void:
 	var wo: Vector3 = _gut_netz.position if _gut_da else _probe.ort
+	if kopfueber():
+		return # Mitten im Looping liegt alles kurz hinter dem Schiff.
 	var r := wo - ort
 	_verloren = _verloren + delta if r.dot(-lage.z) < 0.0 and r.length() > 60.0 else 0.0
 	if _gut_da or (_verloren < 3.0 and r.length() < 620.0):
@@ -417,7 +419,7 @@ func _riese_beginnen() -> void:
 	Klang.effekt("warnung")
 	funk.emit("DR. RENN", "Notruf! Ein Eisriese hat sich gelöst und treibt genau auf unsere Station zu!")
 	funk.emit("ZENTRALE", "Triff die glühenden Schwachstellen. Sie drehen sich mit, warte auf die nächste.")
-	restzeit = [200.0, 150.0, 110.0][Einstellungen.schwierigkeit]
+	restzeit = [225.0, 175.0, 130.0][Einstellungen.schwierigkeit]
 	var hin := _voraus() * Vector3.FORWARD
 	_riese.aufstellen(Vector3(ort.x, 52.0, ort.z) + hin * 430.0, hin)
 	_station.visible = true

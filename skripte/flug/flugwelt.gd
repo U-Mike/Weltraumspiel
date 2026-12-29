@@ -99,6 +99,11 @@ var _nick := 0.0
 var _rate := Vector2.ZERO
 var _gehalten := Vector2.ZERO
 var _roll := 0.0
+var _aufrichten := 0.0
+## Wie weit das Schiff bei gehaltener Taste schon herum ist, im Bogenmass.
+var _kreis := 0.0
+var _seit_looping := 99.0
+var loopings := 0
 var _kamera_lage := Basis.IDENTITY
 var _kamera_weit := 11.0
 var _ruetteln := 0.0
@@ -435,6 +440,9 @@ func _lenken(delta: float) -> void:
 	var kraft := Vector2(smoothstep(0.0, 0.42, _gehalten.x), smoothstep(0.0, 0.42, _gehalten.y)) * 0.62 + Vector2(0.38, 0.38)
 	var stark := 0.55 + 0.09 * Einstellungen.empfindlichkeit
 	var soll := e * kraft * Vector2(0.98, 0.78) * stark
+	if Einstellungen.freier_flug:
+		# Wer Hoch oder Runter lange haelt, will herum: Dann zieht das Schiff enger.
+		soll.y *= 1.0 + 0.85 * smoothstep(0.9, 1.8, _gehalten.y)
 	var wohin: Variant = zielort()
 	if Einstellungen.lenkhilfe and not im_vorspann and not im_abspann and wohin != null:
 		# Achsen ohne Taste gleiten sanft Richtung Ziel, das ersetzt schraeges Lenken.
@@ -442,13 +450,24 @@ func _lenken(delta: float) -> void:
 		var w := Vector2(atan2(r.x, -r.z), atan2(r.y, Vector2(r.x, r.z).length()))
 		if r.z < 0.0 and absf(w.x) < 0.5 and absf(w.y) < 0.5:
 			for a in 2:
-				if e[a] == 0.0:
+				if e[a] == 0.0 and absf(_kreis) < 0.9:
 					soll[a] = clampf(w[a] * 1.3, -0.26, 0.26)
 		elif _ohne_taste > 2.0:
 			# Wer das Ziel verloren hat und loslaesst, wird sanft dorthin zurueckgedreht.
 			soll = Vector2(clampf(w.x, -0.5, 0.5), clampf(w.y, -0.3, 0.3)) * smoothstep(2.0, 3.0, _ohne_taste)
 	for a in 2:
 		_rate[a] = lerpf(_rate[a], soll[a], 1.0 - exp(-(6.0 if e[a] != 0.0 else 4.0) * delta))
+	if im_abspann and Einstellungen.freier_flug:
+		lage = lage.slerp(Basis.from_euler(Vector3(_nick, _gier, 0.0)), 1.0 - exp(-3.0 * delta)).orthonormalized()
+	elif im_vorspann or not Einstellungen.freier_flug:
+		_drehen_begrenzt(delta)
+	else:
+		_drehen_frei(delta, e)
+	_roll = lerpf(_roll, -_rate.x * 0.85, 1.0 - exp(-5.0 * delta))
+
+
+## Ohne Loopings: Der Horizont bleibt immer waagerecht, die Nase geht nie ganz nach oben oder unten.
+func _drehen_begrenzt(delta: float) -> void:
 	_gier -= _rate.x * delta
 	_nick += _rate.y * delta
 	# Steil nach oben oder unten verliert man leicht die Orientierung und den Schauplatz. Darum wird die Nase
@@ -459,7 +478,54 @@ func _lenken(delta: float) -> void:
 	if not im_abspann:
 		_nick = move_toward(_nick, clampf(_nick, -runter, rauf), 1.3 * delta)
 	lage = Basis.from_euler(Vector3(_nick, _gier, 0.0))
-	_roll = lerpf(_roll, -_rate.x * 0.85, 1.0 - exp(-5.0 * delta))
+
+
+## Voller 3D-Flug: Gedreht wird immer um die Achsen des Schiffs, auch kopfueber.
+func _drehen_frei(delta: float, e: Vector2) -> void:
+	lage = lage * Basis(Vector3.UP, -_rate.x * delta) * Basis(Vector3.RIGHT, _rate.y * delta)
+	# Von allein aufrichten, damit oben oben bleibt. Nicht waehrend eines Loopings, dort soll es kopfueber gehen.
+	var flach := sqrt(maxf(0.0, 1.0 - lage.z.y * lage.z.y))
+	var schief := atan2(-lage.x.y, lage.y.y)
+	var soll := 0.0
+	if e.y == 0.0 or absf(schief) < 0.5:
+		soll = clampf(schief * 2.5, -1.0, 1.0) * (1.1 if Einstellungen.ruhige_kamera else 1.8) * smoothstep(0.1, 0.5, flach)
+	_aufrichten = lerpf(_aufrichten, soll, 1.0 - exp(-8.0 * delta))
+	lage = lage * Basis(Vector3.BACK, _aufrichten * delta)
+	# Weit ueber oder unter dem Schauplatz neigt sich die Nase zurueck. Ein Looping darf dabei hoeher hinaus.
+	var h := hoehe_max() * 1.25
+	if h > 0.0:
+		var seite := signf(ort.y)
+		var hoch := absf(ort.y) / h
+		var zug := smoothstep(0.55, 1.0, hoch) if e.y == 0.0 else smoothstep(1.3, 2.0, hoch)
+		var hinaus := clampf((-lage.z.y * seite + 0.2) * 2.0, 0.0, 1.0)
+		if zug * hinaus > 0.0:
+			var achse := (-lage.z).cross(Vector3.DOWN * seite)
+			achse = achse.normalized() if achse.length() > 0.05 else lage.x
+			lage = Basis(achse, zug * hinaus * 1.6 * delta) * lage
+	lage = lage.orthonormalized()
+	# Kurs und Neigung fuer alles, was sich danach richtet. Kopfueber gilt der Kurs von vorher weiter.
+	_nick = asin(clampf(-lage.z.y, -1.0, 1.0))
+	if lage.y.y > 0.1 and flach > 0.3:
+		_gier = atan2(lage.z.x, lage.z.z)
+	_looping_zaehlen(delta, e.y)
+
+
+## Einmal ganz herum gibt Punkte.
+func _looping_zaehlen(delta: float, taste: float) -> void:
+	_seit_looping += delta
+	_kreis = _kreis + _rate.y * delta if taste != 0.0 else 0.0
+	if absf(_kreis) > TAU * 0.97:
+		_kreis = 0.0
+		loopings += 1
+		if _seit_looping > 15.0:
+			_seit_looping = 0.0
+			_gutschreiben(200)
+			meldung.emit("Looping!", "gut")
+			Klang.effekt("ring", 1.5)
+
+
+func kopfueber() -> bool:
+	return lage.y.y < 0.0
 
 
 func _werte_nachfuehren(delta: float) -> void:
@@ -614,7 +680,7 @@ func _darstellen(delta: float) -> void:
 		f.scale = Vector3.ONE * (2.4 + 2.2 * maxf(glut - 0.5, 0.0))
 
 	# Die Kamera dreht verzoegert nach, dadurch schwingt das Schiff sichtbar in die Kurve.
-	var folge := 1.0 - exp(-(7.0 if innen else 4.2) * delta)
+	var folge := 1.0 - exp(-(7.0 if innen else 4.2 + 3.5 * maxf(absf(_rate.y) - 0.7, 0.0)) * delta)
 	_kamera_lage = _kamera_lage.slerp(lage, folge).orthonormalized()
 	_kamera_weit = lerpf(_kamera_weit, 13.0 if _boost_an else 11.0, 1.0 - exp(-2.0 * delta))
 	var kipp := 0.0 if ruhig else _roll * (0.30 if innen else 0.22)
@@ -707,8 +773,9 @@ func _marken(delta: float, blick: Transform3D) -> void:
 		var winkel := Vector3(0, 0, -1).angle_to(r)
 		if winkel > 0.36:
 			_pfeil.visible = true
+			# Oben naeher an der Mitte, sonst liegt er hinter dem Funktext.
 			var q := Vector2(r.x, r.y).normalized()
-			_pfeil.global_transform = blick * Transform3D(Basis(Vector3.BACK, q.angle() - PI / 2.0).scaled(Vector3.ONE * 1.8), Vector3(q.x * 5.2, q.y * 4.2, -17.0))
+			_pfeil.global_transform = blick * Transform3D(Basis(Vector3.BACK, q.angle() - PI / 2.0).scaled(Vector3.ONE * 1.8), Vector3(q.x * 5.2, q.y * (1.6 if q.y > 0.0 else 4.2), -17.0))
 
 
 func _setzen(k: MeshInstance3D, wo: Vector3, blick: Transform3D, winkelgroesse: float) -> void:
