@@ -92,10 +92,12 @@ Musik für Saturn und den Eisriesen: `musik_erzeugen.py toene`. Saturn: `saturn_
   Seit 28.12.2026 ist das Secret hinterlegt und geprüft. Releases kann nur der automatische Bau anlegen, nicht die Sitzung selbst.
 - Der Nutzer installiert mit der App „Downloader“ über den festen Link
   `https://github.com/U-Mike/Weltraumspiel/releases/latest/download/Weltraumspiel.apk`. Diesen Link nach jeder Phase nennen.
-- Ab 0.1.23 geht es auch in der App: Einstellungen → „Nach Update suchen“ (`seiten/update.gd`). Fragt nur auf Knopfdruck die
+- Ab 0.1.27 geht es auch in der App: Einstellungen → „Nach Update suchen“ (`seiten/update.gd`). Fragt nur auf Knopfdruck die
   GitHub-API nach dem neuesten Release, lädt `Weltraumspiel.apk` (Name nicht ändern), prüft Größe und SHA-256 und öffnet Androids
   Installationsdialog (`UpdateProvider`, Recht `REQUEST_INSTALL_PACKAGES`). In der Flugpause fehlt die Zeile absichtlich.
   Der Download läuft ohne eigenen Thread, sonst friert Abbrechen die App ein. Der Emulatortest spielt das mit einer veralteten APK durch.
+  Android beendet das Spiel, sobald sich die Erlaubnis zum Installieren ändert. Das ist normal, die geladene Datei bleibt erhalten.
+  Geprüft im Emulator (Android 11), **noch nicht am Gerät**.
 - Der Paketname `de.weltraumspiel.pilot` und der Schlüssel dürfen sich nie ändern, sonst gehen Updates nicht mehr.
 
 ## Rückmeldung zu 0.1.21 (Gerät, 28.12.2026) und was daraus wurde

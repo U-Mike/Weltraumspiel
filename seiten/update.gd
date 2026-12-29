@@ -261,7 +261,7 @@ func _geprueft(summe: String) -> void:
 
 func _bereit(v: String) -> void:
 	_neueste.text = v
-	var hilfe := "Drücke OK. Android fragt dann, ob das Update installiert werden soll. Bestätige das.\nDas Spiel schließt sich dabei. Danach startest du es neu."
+	var hilfe := "Drücke OK und wähle dann „Installieren“ (zuerst ist oft „Abbrechen“ markiert).\nDas Spiel schließt sich dabei. Danach startest du es neu."
 	if not Geraet.apk_info(DATEI).get("erlaubt", true):
 		hilfe += "\n\nBeim ersten Mal musst du es erlauben: Android öffnet dafür seine Einstellungen. Schalte dort „Weltraumspiel“ ein und drücke Zurück. Schließt sich das Spiel dabei, öffne es neu und gehe wieder auf „Nach Update suchen“."
 	_setzen("bereit", "Version %s ist geladen und geprüft." % v, hilfe, GUT)
