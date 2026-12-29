@@ -134,7 +134,7 @@ func _zeichnen() -> void:
 		_stand.text = "Diese Mission kommt mit einem der nächsten Updates"
 		farbe = BLASS
 	elif not Karriere.offen(id):
-		_stand.text = "Gesperrt.  Schaffe zuerst die Mission am Ort: %s" % Karriere.DATEN[d["nach"]]["ort"]
+		_stand.text = "Gesperrt.  Schaffe zuerst: %s" % " und ".join(Karriere.fehlt(id))
 		farbe = SCHLECHT
 	elif not Spielstand.zwischenstand(id).is_empty():
 		_stand.text = "Angefangen.  Du kannst weiterfliegen: %s" % Karriere.abschnitte(id)[Spielstand.zwischenstand(id)["abschnitt"]]

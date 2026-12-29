@@ -594,10 +594,15 @@ func _ergebnis_zeigen() -> void:
 		if e.has("lohn"):
 			var s := {"alt": 0, "lohn": e["lohn"]} if automatik else Spielstand.abschliessen(mission, welt.punkte, e["medaille"], e["lohn"], (welt as Missionsflug).entdeckungen)
 			alt = s["alt"]
-			var frei := Karriere.nachfolger(mission) if s.get("erstes_mal", false) else ""
+			var frei := PackedStringArray()
+			if s.get("erstes_mal", false):
+				for n in Karriere.nachfolger(mission):
+					frei.append(Karriere.DATEN[n]["ort"])
 			lohn = "+%d Credits%s        Guthaben:  %s" % [s["lohn"], "  (Erstbonus 500)" if s.get("erstes_mal", false) else "", _tausend(Spielstand.daten()["guthaben"])]
-			if frei != "":
-				lohn += "\nNeue Mission frei:  %s" % Karriere.DATEN[frei]["ort"]
+			if not frei.is_empty():
+				lohn += "\nNeue Mission frei:  %s" % " und ".join(frei)
+			elif mission == Karriere.FOLGE[-1] and s.get("erstes_mal", false):
+				lohn += "\nKarriere geschafft!  Das ganze Sonnensystem kennt deinen Namen."
 		else:
 			haupt.ergebnisse["rekord"] = maxi(alt, welt.punkte)
 		_auf_tafel(_ergebnis, "Neuer Rekord!" if welt.punkte > alt else "Rekord:  %s" % _tausend(alt), Vector2(460, 708), 44, GUT if welt.punkte > alt else BLASS)

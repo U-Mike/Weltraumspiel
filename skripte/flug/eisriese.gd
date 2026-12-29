@@ -3,9 +3,9 @@ extends Node3D
 ## Riesiger Eisbrocken mit sechs gluehenden Schwachstellen, der vor dem Schiff her auf die Station zutreibt.
 
 const STELLEN := 6
-## So weit bleibt er vor dem Schiff.
-const ABSTAND := 104.0
 
+## So weit bleibt er vor dem Schiff.
+var abstand := 104.0
 var radius := 34.0
 var ziele: Array[Flugwelt.Sonderziel] = []
 var hindernis := Flugwelt.Hindernis.new()
@@ -17,16 +17,23 @@ var _seiten: Array[Vector3] = []
 var _drehung := 0.0
 var _treffer := 0.0
 var _basis_y := 0.0
+## Der Kern des Kometen ist eine Doppelkugel, darum liegt die Oberflaeche je Richtung verschieden weit draussen.
+var _weit := PackedFloat32Array()
 
 
-func _init(leben: float) -> void:
+func _init(leben: float, komet := false) -> void:
 	_koerper = MeshInstance3D.new()
-	_koerper.mesh = load("res://netze/eisriese.res")
+	_koerper.mesh = load("res://netze/komet.res" if komet else "res://netze/eisriese.res")
 	_koerper.material_override = Himmel.material("riese", {"oberflaeche": load("res://grafik/oberflaeche.png"), "risse": 0.35, "muster": 2.2})
+	if komet:
+		(_koerper.material_override as ShaderMaterial).set_shader_parameter("farbe", Vector3(0.42, 0.44, 0.50))
+		radius = 58.0
+		abstand = 135.0
 	add_child(_koerper)
 	for i in STELLEN:
 		_seiten.append(Vector3.FORWARD.rotated(Vector3.UP, TAU * i / STELLEN) + Vector3.UP * (0.42 if i % 2 else -0.30))
 		_seiten[i] = _seiten[i].normalized()
+		_weit.append(_huelle(_seiten[i]) if komet else 0.92)
 		var k := MeshInstance3D.new()
 		k.mesh = load("res://netze/fels_klein.res")
 		k.material_override = Himmel.material("probe", {"leuchten": Color(1.0, 0.30, 0.10), "staerke": 1.6})
@@ -43,9 +50,20 @@ func _init(leben: float) -> void:
 
 func _groesse() -> void:
 	_koerper.scale = Vector3.ONE * radius
-	hindernis.radius = radius * 0.95
+	hindernis.radius = radius * (0.95 if _weit[0] == 0.92 else 0.72)
 	for i in STELLEN:
-		_stellen[i].transform = Transform3D(Basis.from_scale(Vector3.ONE * 6.2 / radius), _seiten[i] * 0.86)
+		_stellen[i].transform = Transform3D(Basis.from_scale(Vector3.ONE * 6.2 / radius), _seiten[i] * (_weit[i] - 0.06))
+
+
+## Dieselbe Doppelkugel wie in werkzeuge/netze_erzeugen.py, komet().
+static func _huelle(r: Vector3) -> float:
+	var h := 0.3
+	for k: Array in [[Vector3(-0.36, 0, 0), 0.62], [Vector3(0.52, 0.10, 0.05), 0.44]]:
+		var b := r.dot(k[0])
+		var w: float = b * b - ((k[0] as Vector3).length_squared() - k[1] * k[1])
+		if w > 0.0:
+			h = maxf(h, b + sqrt(w))
+	return h
 
 
 func aufstellen(wo: Vector3, hin: Vector3) -> void:
@@ -59,7 +77,7 @@ func aufstellen(wo: Vector3, hin: Vector3) -> void:
 ## Bewegt sich so, dass er stets ein Stueck vor dem Schiff bleibt.
 func schritt(delta: float, zeit: float, schiff: Vector3) -> void:
 	var vor := (position - schiff).dot(richtung)
-	tempo = lerpf(tempo, clampf(40.0 + (ABSTAND - vor) * 0.55, 8.0, 135.0), 1.0 - exp(-2.0 * delta))
+	tempo = lerpf(tempo, clampf(40.0 + (abstand - vor) * 0.55, 8.0, 135.0), 1.0 - exp(-2.0 * delta))
 	position += richtung * tempo * delta
 	position.y = _basis_y + sin(zeit * 0.35) * 14.0
 	_drehung += delta * 0.30
@@ -69,7 +87,7 @@ func schritt(delta: float, zeit: float, schiff: Vector3) -> void:
 	for i in STELLEN:
 		var z := ziele[i]
 		var nach := (_koerper.basis * _seiten[i]).normalized()
-		z.ort = position + nach * radius * 0.92
+		z.ort = position + nach * radius * _weit[i]
 		z.offen = z.leben > 0.0 and nach.dot((schiff - position).normalized()) > 0.22
 		_stellen[i].visible = z.leben > 0.0
 		(_stellen[i].material_override as ShaderMaterial).set_shader_parameter("treffer", _treffer if z.offen else 0.0)

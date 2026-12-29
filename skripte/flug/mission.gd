@@ -26,6 +26,12 @@ var _station: MeshInstance3D
 var _station_hin := Vector3.FORWARD
 var _abspann_zeit := 0.0
 var _unten := 9.0
+## Blitze: Netz, Ort, Zeitpunkt des Einschlags, schon eingeschlagen
+var _blitze: Array[Dictionary] = []
+var _blitz_pause := 4.0
+## Ortswechsel hinter dunklem Bild: Sekunden seit Beginn (unter 0 = keiner) und was dabei zu tun ist.
+var _wechsel := -1.0
+var _wechsel_tun := Callable()
 
 
 func _init(keim := 0, stand_ := {}) -> void:
@@ -49,6 +55,16 @@ func _abschnitt_beginnen(_nr: int) -> void:
 
 
 func _abschnitt_schritt(_nr: int, _delta: float) -> void:
+	pass
+
+
+## Nur fuer die Pruefung: Wohin muss man fliegen, um das naechste Versteck zu finden? null = normal weiter.
+func versteck() -> Variant:
+	return null
+
+
+## Ein Blitz hat das Schiff getroffen.
+func _vom_blitz() -> void:
 	pass
 
 
@@ -101,6 +117,77 @@ func _geschafft() -> void:
 func _ablauf(delta: float) -> void:
 	_dauer += delta
 	_abschnitt_schritt(abschnitt, delta)
+	if _wechsel >= 0.0:
+		_wechsel_schritt(delta)
+
+
+## Bild wird dunkel, tun wird gerufen, Bild wird wieder hell.
+func _wechseln(tun: Callable) -> void:
+	_wechsel = 0.0
+	_wechsel_tun = tun
+
+
+func _wechsel_schritt(delta: float) -> void:
+	var vorher := _wechsel
+	_wechsel += delta
+	_ruetteln = maxf(_ruetteln, 0.6)
+	if vorher < 1.0 and _wechsel >= 1.0:
+		_wechsel_tun.call()
+	if kopf != null:
+		kopf.schleier(smoothstep(0.0, 0.9, _wechsel) if _wechsel < 1.0 else 1.0 - smoothstep(1.15, 2.0, _wechsel))
+	if _wechsel >= 2.0:
+		_wechsel = -1.0
+
+
+## Tauscht Himmel und Boden. Alles Herumfliegende verschwindet. boden = null: keiner.
+func _schauplatz_wechseln(h: Himmel, boden: Gelaende, weich := false) -> void:
+	felder.leeren()
+	for i in Felder.STUECKE:
+		felder.stuecke[i][3] = 0.0
+	if himmel != h:
+		himmel.visible = false
+	himmel = h
+	himmel.visible = true
+	himmel.leuchten()
+	if gelaende != null and gelaende != boden:
+		gelaende.visible = false
+	gelaende = boden
+	boden_weich = weich
+	if gelaende != null:
+		gelaende.visible = true
+	if strecke != null:
+		strecke.queue_free()
+		strecke = null
+
+
+## Zweiter Schauplatz: unsichtbar, aber schon beim Laden vorgezeichnet.
+func _zweiter_himmel(art: String) -> Himmel:
+	var h := Himmel.new(art)
+	add_child(h)
+	h.visible = false
+	_spaeter_dabei(h)
+	himmel.leuchten()
+	return h
+
+
+func _zweites_gelaende(name_: String) -> Gelaende:
+	var g := Gelaende.new(name_, Gelaende.WERTE.get(name_, {}))
+	add_child(g)
+	g.folgen(Vector3.ZERO)
+	g.visible = false
+	_spaeter_dabei(g)
+	return g
+
+
+## Setzt das Schiff an einen neuen Ort, ohne dass Kamera und Lenkung nachschwingen.
+func _versetzen(wo: Vector3, gier: float, nick := 0.0) -> void:
+	ort = wo
+	lage = Basis.from_euler(Vector3(nick, gier, 0))
+	_gier = gier
+	_nick = nick
+	_kamera_lage = lage
+	_rate = Vector2.ZERO
+	_kreis = 0.0
 
 
 func _scheitern(warum: String) -> void:
@@ -135,6 +222,19 @@ func notiz() -> String:
 ## Flugrichtung ohne Hoehe.
 func _kurs_jetzt() -> Basis:
 	return Basis(Vector3.UP, _gier)
+
+
+## Liegt dieser Ort so weit hinter dem Schiff, dass man ihn verpasst hat?
+func _vorbei(wo: Vector3, weit: float) -> bool:
+	var r := wo - ort
+	return not im_looping() and r.dot(-lage.z) < 0.0 and r.length() > weit
+
+
+## Dreht die Nase sanft in eine Richtung.
+func _hindrehen(hin: Vector3, w: float) -> void:
+	var achse := (-lage.z).cross(hin)
+	if achse.length() > 0.01:
+		_kippen(achse.normalized(), minf(w, (-lage.z).angle_to(hin)))
 
 
 ## Entfernung in Schritten, die sich nicht staendig aendern: Jedes Neuzeichnen der Anzeige kostet Zeit.
@@ -283,6 +383,48 @@ func _bodenkurs(von: Vector3, gier: float, anzahl: int, schritt_: float, ueber: 
 	return p
 
 
+# ---------------------------------------------------------------- Blitze
+
+func _blitze_bauen(farbe: Color) -> void:
+	for i in 3:
+		_blitze.append({"netz": _spaet("saeule", {"farbe": farbe}, "saeule"), "ort": Vector3.ZERO, "wann": -1.0, "da": true})
+
+
+## Eine blasse Saeule zeigt, wo es gleich einschlaegt.
+func _blitze_schritt(delta: float) -> void:
+	_blitz_pause -= delta
+	for b in _blitze:
+		var n: MeshInstance3D = b["netz"]
+		var m: ShaderMaterial = n.material_override
+		var bis: float = b["wann"] - zeit
+		if b["da"]:
+			if bis < -0.35:
+				n.visible = false
+				if _blitz_pause <= 0.0:
+					_blitz_pause = randf_range(1.6, 3.0) * [1.5, 1.0, 0.75][Einstellungen.schwierigkeit]
+					var weit := tempo * randf_range(1.9, 2.6)
+					var p := ort + _kurs_jetzt() * Vector3(randf_range(-45, 45), 0, -weit)
+					b["ort"] = Vector3(p.x, -160.0, p.z)
+					b["wann"] = zeit + 1.7
+					b["da"] = false
+					n.visible = true
+			else:
+				m.set_shader_parameter("staerke", 9.0 * (1.0 - (-bis / 0.35)))
+		else:
+			n.transform = Transform3D(Basis.from_scale(Vector3(9.0, 620.0, 9.0)), b["ort"])
+			m.set_shader_parameter("staerke", 0.5 + 0.35 * sin(zeit * 30.0))
+			if bis <= 0.0:
+				b["da"] = true
+				n.transform = Transform3D(Basis.from_scale(Vector3(3.0, 900.0, 3.0)), b["ort"])
+				Klang.effekt("explosion_gross", randf_range(1.1, 1.5), -3.0)
+				var q := Vector2(ort.x - b["ort"].x, ort.z - b["ort"].z).length()
+				_ruetteln = maxf(_ruetteln, 1.0 - q / 90.0)
+				if q < 12.0:
+					_zusammenstoss(5.0)
+					_vom_blitz()
+					meldung.emit("Blitzschlag!", "schlecht")
+
+
 # ---------------------------------------------------------------- Heimflug
 
 func _station_bauen() -> void:
@@ -308,8 +450,9 @@ func _heimkurs(anzahl: int, weit: float, hoehe: float, seitlich := 85.0) -> void
 
 
 ## Liefert true, solange noch selbst geflogen wird. Danach gleitet das Schiff von allein in die Station.
-func _heimflug_schritt(delta: float) -> bool:
-	_station.rotate_object_local(Vector3.BACK, delta * 0.03)
+func _heimflug_schritt(delta: float, drehen := true) -> bool:
+	if drehen:
+		_station.rotate_object_local(Vector3.BACK, delta * 0.03)
 	if not im_abspann:
 		if strecke.fertig():
 			im_abspann = true

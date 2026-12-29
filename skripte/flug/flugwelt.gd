@@ -222,6 +222,11 @@ func _ring(nr: int, _wo: Vector3) -> void:
 	_gutschreiben(100)
 
 
+## Wohin ein Spieler fliegt, der den Auftrag liest. Meist zeigt die Zielmarke dasselbe.
+func wunschort() -> Variant:
+	return zielort()
+
+
 ## Ein Schuss ist an einem Sonderziel angekommen.
 func _sonder_treffer(_nr: int) -> void:
 	pass
@@ -451,7 +456,7 @@ func _abprallen(delta: float) -> float:
 # ---------------------------------------------------------------- Fliegen
 
 func _automatik() -> void:
-	var wohin: Variant = umweg if umweg != null else zielort()
+	var wohin: Variant = umweg if umweg != null else wunschort()
 	if wohin == null:
 		eingabe = Vector2(sin(zeit * 0.5), cos(zeit * 0.37) * 0.5)
 		return

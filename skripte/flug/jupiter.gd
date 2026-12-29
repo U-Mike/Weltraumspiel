@@ -26,9 +26,6 @@ var _ballon: MeshInstance3D
 var _ballonlicht: MeshInstance3D
 var _mond: MeshInstance3D
 var _mond_fest := Hindernis.new()
-## Blitze: Netz, Ort, Zeitpunkt des Einschlags, schon eingeschlagen
-var _blitze: Array[Dictionary] = []
-var _blitz_pause := 4.0
 
 
 func _himmel_bauen() -> Himmel:
@@ -66,8 +63,7 @@ func _aufbauen() -> void:
 	_mond_fest.radius = 37.0
 	_mond_fest.da = false
 	hindernisse.append(_mond_fest)
-	for i in 3:
-		_blitze.append({"netz": _spaet("saeule", {"farbe": Color(0.62, 0.55, 1.0)}, "saeule"), "ort": Vector3.ZERO, "wann": -1.0, "da": true})
+	_blitze_bauen(Color(0.62, 0.55, 1.0))
 	ort = Vector3(0, 0, 60)
 
 
@@ -279,42 +275,9 @@ func _ballon_schritt() -> void:
 		_ballon.visible = false
 
 
-# ---------------------------------------------------------------- Blitze
-
-## Eine blasse Saeule zeigt, wo es gleich einschlaegt.
-func _blitze_schritt(delta: float) -> void:
-	_blitz_pause -= delta
-	for b in _blitze:
-		var n: MeshInstance3D = b["netz"]
-		var m: ShaderMaterial = n.material_override
-		var bis: float = b["wann"] - zeit
-		if b["da"]:
-			if bis < -0.35:
-				n.visible = false
-				if _blitz_pause <= 0.0:
-					_blitz_pause = randf_range(1.6, 3.0) * [1.5, 1.0, 0.75][Einstellungen.schwierigkeit]
-					var weit := tempo * randf_range(1.9, 2.6)
-					var p := ort + _kurs_jetzt() * Vector3(randf_range(-45, 45), 0, -weit)
-					b["ort"] = Vector3(p.x, -160.0, p.z)
-					b["wann"] = zeit + 1.7
-					b["da"] = false
-					n.visible = true
-			else:
-				m.set_shader_parameter("staerke", 9.0 * (1.0 - (-bis / 0.35)))
-		else:
-			n.transform = Transform3D(Basis.from_scale(Vector3(9.0, 620.0, 9.0)), b["ort"])
-			m.set_shader_parameter("staerke", 0.5 + 0.35 * sin(zeit * 30.0))
-			if bis <= 0.0:
-				b["da"] = true
-				n.transform = Transform3D(Basis.from_scale(Vector3(3.0, 900.0, 3.0)), b["ort"])
-				Klang.effekt("explosion_gross", randf_range(1.1, 1.5), -3.0)
-				var q := Vector2(ort.x - b["ort"].x, ort.z - b["ort"].z).length()
-				_ruetteln = maxf(_ruetteln, 1.0 - q / 90.0)
-				if q < 12.0:
-					_zusammenstoss(5.0)
-					if _am_haken:
-						_huelle -= 0.08
-					meldung.emit("Blitzschlag!", "schlecht")
+func _vom_blitz() -> void:
+	if _am_haken:
+		_huelle -= 0.08
 
 
 func _ring(nr: int, wo: Vector3) -> void:

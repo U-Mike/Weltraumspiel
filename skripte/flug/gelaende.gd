@@ -5,11 +5,17 @@ extends Node3D
 
 const FELD := 320.0
 const RASTER := 10.0
-## Aussehen je Landschaft
+## Aussehen je Landschaft. netz: benutzt die Hoehen einer anderen (alle Wolkenmeere haben dieselbe Form).
 const WERTE := {
 	"mond": {"kornkraft": 0.75, "kornmass": 53.0},
 	"mars": {"kruemmung": 0.00001, "rand": Vector2(1400, 1600), "dunst": Vector2(150, 1500), "dunstfarbe": Color(0.86, 0.62, 0.43), "kornkraft": 0.45, "kornmass": 47.0},
 	"jupiter": {"kruemmung": 0.00003, "dunst": Vector2(100, 1150), "dunstfarbe": Color(0.86, 0.66, 0.50), "kornkraft": 0.0},
+	"merkur": {"kruemmung": 0.00005, "kornkraft": 0.8, "kornmass": 51.0},
+	"venus": {"netz": "jupiter", "kruemmung": 0.00003, "dunst": Vector2(80, 1050), "dunstfarbe": Color(0.93, 0.80, 0.50), "kornkraft": 0.0},
+	"venusboden": {"kruemmung": 0.00001, "rand": Vector2(1400, 1600), "dunst": Vector2(60, 1150), "dunstfarbe": Color(0.62, 0.32, 0.12), "kornkraft": 0.5, "kornmass": 47.0},
+	"enceladus": {"kruemmung": 0.00009, "kornkraft": 0.35, "kornmass": 39.0},
+	"neptun": {"netz": "jupiter", "kruemmung": 0.00003, "dunst": Vector2(80, 1100), "dunstfarbe": Color(0.22, 0.42, 0.80), "kornkraft": 0.0},
+	"pluto": {"kruemmung": 0.00007, "kornkraft": 0.35, "kornmass": 43.0},
 }
 
 var name_ := ""
@@ -26,7 +32,7 @@ var _fz := 0
 
 func _init(name__: String, werte := {}) -> void:
 	name_ = name__
-	_netze = load("res://netze/gelaende_%s.res" % name_)
+	_netze = load("res://netze/gelaende_%s.res" % werte.get("netz", name_))
 	_nx = _netze.get_meta("breite")
 	_nz = _netze.get_meta("laenge")
 	_hoehen = _netze.get_meta("hoehen")
@@ -34,6 +40,7 @@ func _init(name__: String, werte := {}) -> void:
 	_fz = roundi(_nz * RASTER / FELD)
 	var w := {"karte": load("res://grafik/gelaende_%s.jpg" % name_), "korn": load("res://grafik/oberflaeche.png"), "groesse": Vector2(_nx, _nz) * RASTER}
 	w.merge(werte, true)
+	w.erase("netz")
 	material = Himmel.material("boden", w)
 	for i in _fx * _fz:
 		var k := MeshInstance3D.new()

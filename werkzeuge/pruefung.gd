@@ -557,7 +557,7 @@ func _runde() -> void:
 func _ab(id: String, nr: int) -> Dictionary:
 	if nr == 0:
 		return {}
-	var n: int = {"mond": 5, "mars": 5, "jupiter": 3, "saturn": 8}.get(id, 0)
+	var n: int = {"mond": 5, "mars": 5, "jupiter": 3, "saturn": 8, "merkur": 4, "venus": 4, "enceladus": 5, "uranus": 7, "neptun": 24, "pluto": 6}.get(id, 0)
 	return {"abschnitt": nr, "punkte": 1234, "zaehler": n if nr > 1 else 0}
 
 
@@ -656,8 +656,8 @@ func _laie(id: String, nur_nr := 0, nur_keim := 0) -> void:
 					taste = Vector2.ZERO
 					if abgelenkt:
 						taste = [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN][z.randi() % 5]
-					elif w.zielort() != null:
-						var r: Vector3 = w.lage.inverse() * (w.zielort() - w.ort)
+					elif w.wunschort() != null:
+						var r: Vector3 = w.lage.inverse() * (w.wunschort() - w.ort)
 						var q := Vector2(atan2(r.x, -r.z), atan2(r.y, Vector2(r.x, r.z).length()))
 						if q.length() > 0.22:
 							taste = Vector2(signf(q.x), 0) if absf(q.x) > absf(q.y) else Vector2(0, signf(q.y))
@@ -718,7 +718,7 @@ func _versteck(w: Missionsflug) -> Variant:
 			return j._mond.position + Vector3(0, 60.0, 0)
 		if j._ballon.visible and not "Uralter Wetterballon" in j.entdeckungen:
 			return j._ballon.position + Vector3(0, 6, 0)
-	return null
+	return w.versteck()
 
 
 ## Beide Verstecke anfliegen wie ein Spieler, danach die Mission mit echtem Ergebnis beenden.
@@ -756,7 +756,7 @@ func _missionsfotos(id: String, cockpit: bool, nur_nr := 0) -> void:
 	Einstellungen.cockpit = cockpit
 	Spielstand.profile = [Spielstand._LEER.duplicate(true)]
 	if cockpit:
-		Spielstand.daten()["schiff"] = {"mond": "albatros", "mars": "falke", "guertel": "bueffel", "jupiter": "libelle"}.get(id, "pionier")
+		Spielstand.daten()["schiff"] = {"mond": "albatros", "mars": "falke", "guertel": "bueffel", "jupiter": "libelle", "merkur": "bueffel", "venus": "albatros", "enceladus": "libelle", "uranus": "falke", "neptun": "libelle", "pluto": "falke"}.get(id, "pionier")
 	for nr in Karriere.abschnitte(id).size():
 		if nur_nr > 0 and nr != nur_nr - 1:
 			continue
@@ -798,10 +798,12 @@ func _karriere() -> void:
 	Spielstand.abschliessen("saturn", 100, 1, 0, [])
 	_soll(Karriere.offen("saturn") and not Karriere.offen("jupiter"), "Ein geschaffter Saturn bleibt offen, Jupiter noch nicht")
 	Spielstand.abschliessen("mond", 100, 1, 0, [])
-	_soll(Karriere.offen("mars") and Karriere.naechste() == "mars" and Karriere.nachfolger("mond") == "mars", "Mond geschafft oeffnet den Mars")
+	_soll(Karriere.offen("mars") and Karriere.offen("venus") and not Karriere.offen("merkur") and Karriere.naechste() == "venus" and Karriere.nachfolger("mond") == (["venus", "mars"] as Array[String]), "Mond geschafft oeffnet Venus und Mars")
+	Spielstand.abschliessen("neptun", 100, 1, 0, [])
+	_soll(not Karriere.offen("pluto") and Karriere.fehlt("pluto") == PackedStringArray(["Merkur"]), "Pluto braucht Neptun und Merkur")
 	_haupt.karte_wahl = ""
 	_haupt.karte()
-	_soll(Karriere.LISTE[_haupt.seite._wahl] == "mars", "Karte zeigt auf die naechste Mission")
+	_soll(Karriere.LISTE[_haupt.seite._wahl] == "venus", "Karte zeigt auf die naechste Mission")
 	for i in 20:
 		_haupt.seite.aktion("rechts")
 	_haupt.seite.aktion("ok")

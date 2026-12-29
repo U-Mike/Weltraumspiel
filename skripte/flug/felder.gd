@@ -27,6 +27,8 @@ var hoechstens := 60
 var gasse := Vector2.ZERO
 ## Bruchstuecke: [Ort, Tempo, Radius, Leben, Ablaufzeit, gluehend]. Leben 0 = frei.
 var stuecke: Array[Array] = []
+## Groesse der Kristalle, 1 = wie sie aus Asteroiden fallen.
+var kristall_gross := 1.0
 ## Kristalle: [Ort, Tempo, da]
 var kristalle: Array[Array] = []
 
@@ -309,7 +311,7 @@ func kristalle_schritt(delta: float, schiff: Vector3, tempo: float) -> int:
 			n += 1
 		if d < 3.5 or d > 240.0:
 			k[2] = false
-		_kristall_menge.set_instance_transform(i, _lage_klein(k[0], 1.0 if k[2] else 0.0))
+		_kristall_menge.set_instance_transform(i, _lage_klein(k[0], kristall_gross if k[2] else 0.0))
 	_knoten[3].visible = kristalle.any(func(k: Array) -> bool: return k[2])
 	return n
 

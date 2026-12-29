@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt Landschaften, die sich nahtlos wiederholen: Mond, Mars-Canyon, Jupiters Wolkenmeer.
+"""Erzeugt Landschaften, die sich nahtlos wiederholen: Mond, Mars-Canyon, Klippe auf dem Merkur, Eis, Lava, Wolkenmeere.
 Licht, Schatten und Farben stecken fertig in der Karte. Die Sonnenrichtungen muessen zu skripte/flug/himmel.gd passen.
 
 Ergebnis je Landschaft: grafik/gelaende_NAME.jpg und ROH/NAME.gel (Hoehen alle 10 m), daraus baut
@@ -130,8 +130,9 @@ def bauen_mars():
     l.speichern("mars", h, f * ao[..., None] ** .6)
 
 
-def bauen_jupiter():
-    """Wolkenmeer: weiche Ballen, von der Seite beleuchtet, in den Farben der Baender."""
+def wolken(name, dunkel, hell, tief, sonne, schatten, guete=90):
+    """Wolkenmeer: weiche Ballen, von der Seite beleuchtet. Alle Wolkenmeere haben dieselbe Form, nur andere Farben.
+    Darum gibt es das Netz nur einmal (gelaende_jupiter.res)."""
     l = Land(2560, 2560, 2.5, 5)
     grob = l.rauschen(1300, 260, 2.4, (1.5, .8))
     ball = np.zeros_like(grob)
@@ -144,11 +145,131 @@ def bauen_jupiter():
     li, ao, n = l.licht(h, (-.70, .42, -.30), 900, .30)
     ao = ao ** .55
     t = stufe(l.rauschen(1500, 200, 2.2, (2.6, .7)) * .6 + grob * .5 + ball * .12, -1.1, 1.2)[..., None]
-    alb = np.array([.50, .235, .105]) * (1 - t) + np.array([.90, .80, .66]) * t
-    alb += np.array([.16, .02, -.03]) * stufe(-grob, .8, 1.8)[..., None]
+    alb = np.array(dunkel) * (1 - t) + np.array(hell) * t
+    alb += np.array(tief) * stufe(-grob, .8, 1.8)[..., None]
     durch = stufe(ball, -.5, 1.6)[..., None]
-    f = alb * (li[..., None] * np.array([1.25, 1.05, .84]) * 1.05 + (.24 + .16 * durch) * ao[..., None] * np.array([1.0, .86, .82]))
-    l.speichern("jupiter", h, f, 90)
+    f = alb * (li[..., None] * np.array(sonne) * 1.05 + (.24 + .16 * durch) * ao[..., None] * np.array(schatten))
+    l.speichern(name, h, f, guete)
+
+
+def bauen_jupiter():
+    wolken("jupiter", (.50, .235, .105), (.90, .80, .66), (.16, .02, -.03), (1.25, 1.05, .84), (1.0, .86, .82))
+
+
+def bauen_venus():
+    wolken("venus", (.62, .42, .13), (.92, .80, .45), (.10, -.04, -.06), (1.22, 1.08, .74), (1.0, .82, .55))
+
+
+def bauen_neptun():
+    wolken("neptun", (.035, .11, .42), (.26, .52, .88), (-.02, -.05, -.12), (.95, 1.08, 1.22), (.50, .78, 1.25))
+
+
+def klippe(z):
+    """Verlauf der grossen Klippe auf dem Merkur. Dieselbe Formel steht in skripte/flug/merkur.gd."""
+    p = 2 * np.pi * z / 2560
+    return 1500 + 95 * np.sin(p + .5) + 48 * np.sin(p * 3 + 1.7)
+
+
+def bauen_merkur():
+    """Verkraterte Ebene mit einer hohen Klippe laengs z. Die Sonne steht flach hinter der Klippe, davor liegt ein breiter Schatten."""
+    l = Land(2560, 2560, 1.25, 31)
+    h = l.rauschen(1100, 140, 2.1) * 13 + np.clip(l.rauschen(700, 40, 1.9) - 1.0, 0, None) * 26
+    hell = l.krater(h, 16, 70, 170, .17) + l.krater(h, 240, 16, 80, .20) + l.krater(h, 2400, 4.5, 15, .20)
+    d = l.x - klippe(l.z) + l.rauschen(170, 20, 1.7) * 9 + l.rauschen(40, 6, 1.4) * 1.6       # Abstand hinter der Kante
+    d = np.where(d < -1500, d + 2560, d)
+    wand = stufe(d, -34, 26); zurueck = 1 - stufe(d, 120, 1050)
+    h += 138 * wand * zurueck
+    h += stufe(-np.abs(d + 48), -46, 0) * (6 + 4 * np.abs(l.rauschen(36, 7, 1.4)))              # Schutt am Fuss
+    h += l.rauschen(60, 6, 1.5) * .6
+    h -= np.median(h) + 40
+    li, ao, n = l.licht(h, (.86, .34, -.38), 640, .02)
+    ton = .27 + .024 * l.rauschen(500, 30) + .012 * l.rauschen(30, 3, 1.2) + .085 * np.clip(hell, 0, 1.6)
+    steil = stufe(1 - n[..., 1], .10, .40); ton = ton * (1 - .18 * steil) + .03 * steil * l.rauschen(24, 4, 1.2)
+    f = np.clip(ton, .08, .6)[..., None] * np.array([1.08, .98, .86]) * (li[..., None] * np.array([2.7, 2.42, 2.0]) * 1.5 + (.055 * ao)[..., None] * np.array([.75, .95, 1.6]))
+    l.speichern("merkur", h, f * ao[..., None] ** .5)
+
+
+def zellen(l, anzahl, keim):
+    """Abstand zur naechsten Zellgrenze (Meter) und Nummer der Zelle, nahtlos."""
+    from scipy.spatial import cKDTree
+    p = np.random.default_rng(keim).random((anzahl, 2)) * (l.gx, l.gz)
+    alle = np.concatenate([p + (i * l.gx, j * l.gz) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    d, nr = cKDTree(alle).query(np.stack([l.x + l.wx, l.z + l.wz], 2).reshape(-1, 2), k=2, workers=-1)
+    return ((d[:, 1] - d[:, 0]) * .5).reshape(l.x.shape), (nr[:, 0] % anzahl).reshape(l.x.shape)
+
+
+def tiger(z, i):
+    """Mitte der Tigerstreifen auf Enceladus. Dieselbe Formel steht in skripte/flug/enceladus.gd."""
+    p = 2 * np.pi * z / 2560
+    return 427 + 853 * i + 70 * np.sin(p + 1.3 * i) + 34 * np.sin(p * 3 + 2.1 * i)
+
+
+def bauen_enceladus():
+    """Helles Eis mit Rippen und drei tiefen, blauen Spalten laengs z, den Tigerstreifen."""
+    l = Land(2560, 2560, 1.25, 41)
+    h = l.rauschen(1000, 120, 2.2) * 17
+    rippe = np.abs(l.rauschen(240, 26, 1.9, (1.0, .30))); h += (1 - np.minimum(rippe, 1)) ** 2 * 7      # laengliche Grate
+    h += l.rauschen(70, 14, 1.8) * .7
+    hell = l.krater(h, 10, 40, 110, .10, alt=.9)
+    blau = np.zeros_like(h)
+    for i in range(3):
+        d = l.x - tiger(l.z, i); d = np.abs((d + 1280) % 2560 - 1280) + l.rauschen(120, 14, 1.7) * 5
+        h += 16 * np.exp(-((d - 74) / 26) ** 2) - 74 * (1 - stufe(d, 16, 60))                       # Wulst am Rand, tiefer Spalt
+        blau = np.maximum(blau, 1 - stufe(d, 18, 92))
+    riss = np.abs(l.rauschen(420, 20, 1.8)); spalte = 1 - stufe(riss, .0, .035); h -= spalte * 5; blau = np.maximum(blau, spalte * .75)
+    h += l.rauschen(26, 4, 1.3) * .35
+    h -= np.median(h) + 46
+    li, ao, n = l.licht(h, (-.60, .40, .52), 620, .05)
+    alb = np.array([.80, .84, .88]) * (1 + .035 * l.rauschen(300, 20) + .03 * l.rauschen(14, 3, 1.1))[..., None]
+    alb = alb * (1 - blau[..., None]) + np.array([.16, .52, .68]) * blau[..., None]
+    f = alb * (li[..., None] * np.array([1.18, 1.12, 1.02]) + (.19 * ao)[..., None] * np.array([.62, .92, 1.40]) + (.10 * blau * ao)[..., None] * np.array([.2, .9, 1.3]))
+    l.speichern("enceladus", h, f * ao[..., None] ** .5)
+
+
+def bauen_pluto():
+    """Ebene aus Stickstoffeis mit grossen Zellen, dazwischen Berge aus Wassereis."""
+    l = Land(2560, 2560, 1.25, 51)
+    l.wx, l.wz = l.rauschen(400, 40, 2.0) * 15, l.rauschen(400, 40, 2.0) * 15
+    d, nr = zellen(l, 70, 7); fd, _ = zellen(l, 700, 8)
+    berg = stufe(l.rauschen(1500, 220, 2.6) + .16 * l.rauschen(120, 16, 1.8), .95, 1.45)               # wo Gebirge steht
+    h = 7 * stufe(d, 0, 46) + 1.2 * stufe(fd, 0, 10) + l.rauschen(700, 120, 2.2) * 2.4
+    zack = np.zeros_like(h)
+    for g, a in ((420, 1.), (200, .45), (90, .18), (40, .07)): r = np.abs(l.rauschen(g, g * .16, 1.7)); zack += (1 - np.minimum(r, 1.4)) * a
+    zack = (zack - zack.min()) / (zack.max() - zack.min()); h += berg * (18 + 112 * zack ** 1.25)
+    h += l.rauschen(24, 4, 1.3) * .3 * (1 + 2 * berg)
+    h -= np.median(h) + 52
+    li, ao, n = l.licht(h, (-.62, .36, .42), 700, .035)
+    zt = np.random.default_rng(3).random(70)[nr]
+    eis = np.array([.86, .76, .64]) * (.90 + .13 * zt + .02 * l.rauschen(60, 6, 1.4))[..., None]
+    eis = eis * (1 - .42 * (1 - stufe(d, 0, 7)) - .10 * (1 - stufe(fd, 0, 3)))[..., None]
+    rot = np.array([.34, .17, .10]); grau = np.array([.58, .56, .56]); st = stufe(1 - n[..., 1], .08, .40)[..., None]
+    fels = grau * (1 - st) + rot * st; fels = fels * (1 + .08 * l.rauschen(20, 3, 1.2))[..., None]
+    b = stufe(berg, .05, .5)[..., None]; alb = eis * (1 - b) + fels * b
+    f = alb * (li[..., None] * np.array([1.16, 1.06, .96]) + (.10 * ao)[..., None] * np.array([.55, .78, 1.45]))
+    l.speichern("pluto", h, f * ao[..., None] ** .5)
+
+
+def bauen_venusboden():
+    """Unter den Wolken: dunkler Basalt in orangem Daemmerlicht, Lavastroeme und ein Vulkan in der Mitte."""
+    l = Land(2560, 2560, 1.25, 61)
+    r = np.hypot(l.x - 1280, l.z - 1280); w = np.arctan2(l.z - 1280, l.x - 1280)
+    h = l.rauschen(1100, 130, 2.2) * 15 + np.abs(l.rauschen(260, 30, 1.9)) * 9
+    kegel = 215 * np.clip(1 - r / 560, 0, 1) ** 1.45 * (1 + .05 * np.sin(w * 9 + r * .01) + .03 * np.sin(w * 17))
+    kegel = np.where(r < 74, np.minimum(kegel, 150 + (r / 74) ** 2 * 26 - 34 * (r < 60)), kegel); h = h * np.clip(r / 520, .15, 1) + kegel
+    strom = np.abs(l.rauschen(900, 60, 2.1) + .05 * l.rauschen(80, 10, 1.6)); breit = 1 - stufe(strom, .022, .062)
+    rinne = 1 - stufe(strom, .02, .10); h -= rinne * 9 * (r > 300)
+    arme = np.abs(((w * 5 / (2 * np.pi) + .10 * np.sin(r * .013) + .05 * l.rauschen(160, 20, 1.8)) % 1) - .5) * 2 * np.pi * r / 5   # fuenf Stroeme am Hang
+    hang = (1 - stufe(arme, 5, 13 + r * .012)) * (r > 60) * (1 - stufe(r, 560, 760)); h -= hang * 5
+    h += l.rauschen(46, 5, 1.4) * .9
+    h -= np.median(h) + 46
+    li, ao, n = l.licht(h, (-.45, .80, -.40), 260, .6)
+    glut = np.maximum(np.maximum(breit * (r > 330), hang), (1 - stufe(r, 56, 72)))
+    schein = nd.gaussian_filter(glut, 22, mode="wrap") * 1.5 + nd.gaussian_filter(glut, 7, mode="wrap") * .8
+    alb = (.105 + .018 * l.rauschen(300, 20) + .012 * l.rauschen(18, 3, 1.2))[..., None] * np.array([1.0, .80, .66])
+    f = alb * ((.5 + .5 * li)[..., None] * np.array([2.3, 1.30, .60]) * (ao ** .8)[..., None] + schein[..., None] * np.array([2.6, .62, .08]))
+    kruste = .62 + .38 * stufe(l.rauschen(26, 4, 1.4), -.9, .5)
+    f = f * (1 - glut[..., None]) + (glut * kruste)[..., None] * np.array([1.0, .34, .035]) * 1.15 + (glut ** 3 * kruste ** 4)[..., None] * np.array([.2, .30, .06])
+    l.speichern("venusboden", h, f)
 
 
 for n in sys.argv[2:] or [k[6:] for k in list(globals()) if k.startswith("bauen_")]:

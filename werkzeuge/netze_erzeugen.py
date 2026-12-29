@@ -503,6 +503,114 @@ def saeule():
     return n
 
 
+def kreis(r, y, k=24, ab=0.):
+    return [(r * np.cos(t), y, r * np.sin(t)) for t in np.arange(k) * 2 * np.pi / k + ab]
+
+
+def parasol():
+    """Frachter mit riesigem Sonnenschild am Merkur. Der Schild (Radius 30) sitzt vorn bei -Z, der Rumpf dahinter im Schatten."""
+    n = Netz(); w = np.arange(12) * np.pi / 6
+    sch = [[(r * np.cos(t), r * np.sin(t), z) for t in w] for r, z in ((.1, -13), (10, -12.6), (20, -11.2), (30, -8.6))]
+    n.gitter(sch, lambda i, j: (.20, .19, .20) if j % 2 else (.26, .24, .24)); n.gitter([[(x, y, z - .5) for x, y, z in r] for r in sch][::-1], (.95, .90, .80), .5)
+    n.gitter([sch[-1], [(x, y, z - .5) for x, y, z in sch[-1]]], ORANGE)
+    for t in w: n.rohr((3 * np.cos(t), 3 * np.sin(t), -6), (27 * np.cos(t), 27 * np.sin(t), -9.0), .35, .22, GRAU, 5)
+    n.rohr((0, 0, -12.5), (0, 0, 14), 2.6, 2.6, WEISS, 12, .5)
+    for z in (-3, 3, 9): n.rohr((0, 0, z), (0, 0, z + .8), 2.9, 2.9, ORANGE, 12)
+    for i in range(6):
+        t = i * np.pi / 3; c, s_ = np.cos(t), np.sin(t)
+        n.rohr((5.2 * c, 5.2 * s_, -3), (5.2 * c, 5.2 * s_, 9), 1.9, 1.9, (.62, .44, .12) if i % 2 else WEISS, 10, .5); n.rohr((2 * c, 2 * s_, 3), (4 * c, 4 * s_, 3), .4, .4, GRAU, 5)
+    for x, y in ((3.2, 3.2), (-3.2, 3.2), (3.2, -3.2), (-3.2, -3.2)): n.rohr((x, y, 9), (x, y, 15), .9, 1.5, DUNKEL, 12); n.rohr((x, y, 15.02), (x, y, 15.06), 1.2, 1.2, (1., .62, .25), 12, 1.)
+    n.kasten((0, 0, 14.6), (2.4, 2.4, .8), DUNKEL, fase=.4); n.kasten((0, 0, 15.1), (1.4, .3, .1), (.3, 1., .6), 1.)
+    return n
+
+
+def heliumtank():
+    """Kugeltank mit Haltering und Lampen, haengt an einem kleinen Schirm."""
+    n = Netz(); k = [oval(w, w, 0, z, 16, 2.) for z, w in ((-1.7, .1), (-1.5, .8), (-.9, 1.42), (0, 1.7), (.9, 1.42), (1.5, .8), (1.7, .1))]
+    n.gitter(k, lambda i, j: ORANGE if i in (2, 3) and j % 4 == 0 else WEISS, .5)
+    n.gitter([kreis(r, y) for r, y in ((1.75, -.18), (2.0, -.18), (2.0, .18), (1.75, .18))][::-1], DUNKEL)
+    for t in np.arange(6) * np.pi / 3: n.kasten((2.05 * np.cos(t), 0, 2.05 * np.sin(t)), (.3, .22, .3), (.25, 1., .6), 1.)
+    pr = [(.1, 5.6), (1.3, 5.3), (2.3, 4.6), (2.7, 3.7)]; n.gitter([kreis(r, y, 16) for r, y in pr], lambda i, j: ORANGE if j % 4 < 2 else WEISS, .5); n.gitter([kreis(r, y - .05, 16) for r, y in pr][::-1], GRAU)
+    for t in np.arange(4) * np.pi / 2: n.rohr((2.6 * np.cos(t), 3.7, 2.6 * np.sin(t)), (1.6 * np.cos(t), .6, 1.6 * np.sin(t)), .03, .03, GRAU, 4)
+    return n
+
+
+def ballonstadt():
+    """Schwebende Stadt ueber der Venus: grosse Huelle, darunter Haeuser auf einer Scheibe und ein Andockring (Mitte = Ursprung, Oeffnung laengs Z)."""
+    n = Netz(); r_ = np.random.default_rng(4); LICHT = (1., .82, .45)
+    ob = lambda r, y, k=28: [(r * np.cos(t), y, r * np.sin(t)) for t in np.arange(k) * 2 * np.pi / k]
+    pr = [(2, 104), (18, 101.5), (32, 94), (41, 83), (44, 71), (40, 60), (31, 52), (20, 47.5), (9, 46)]
+    n.gitter([ob(r, y) for r, y in pr], lambda i, j: ORANGE if i in (3, 4) and j % 4 < 2 else (.80, .78, .72) if j % 2 else WEISS)
+    for t in np.arange(12) * np.pi / 6: n.rohr((26 * np.cos(t), 50, 26 * np.sin(t)), (25 * np.cos(t), 30, 25 * np.sin(t)), .3, .3, GRAU, 5)
+    n.gitter([ob(r, y) for r, y in ((.5, 31), (27, 31), (29, 29.5), (27, 27.5), (16, 24), (5, 20.5), (.5, 20))], lambda i, j: WEISS if i == 0 else ORANGE if i == 1 else GRAU if j % 2 else DUNKEL)
+    for i in range(26):
+        a, q = r_.uniform(0, 6.28), r_.uniform(4, 23); b, h = r_.uniform(2.2, 4.4), r_.uniform(3, 11) * (1 - q / 40); x, z = q * np.cos(a), q * np.sin(a)
+        n.kasten((x, 31 + h / 2, z), (b, h, b), WEISS if i % 3 else GRAU)
+        for s_ in (-1, 1):
+            for y in np.arange(1., h - .4, 1.5): n.kasten((x, 31 + y, z + s_ * (b / 2 + .02)), (b * .7, .45, .06), LICHT, 1.); n.kasten((x + s_ * (b / 2 + .02), 31 + y, z), (.06, .45, b * .7), LICHT, 1.)
+    w = np.arange(33) * 2 * np.pi / 32                                                          # Andockring
+    n.gitter([[((13 + a) * np.cos(t), (13 + a) * np.sin(t), b) for a, b in ((0, -2), (2.2, -2), (2.2, 2), (0, 2))] for t in w][::-1], lambda i, j: ORANGE if i % 4 == 0 else WEISS)
+    for t in w[:-1:2]: n.kasten((13.0 * np.cos(t), 13.0 * np.sin(t), 0), (.5, .5, 2.6), (.3, 1., .65), 1.)
+    for x in (-7, 7): n.rohr((x, 13, 0), (x, 24, 0), .7, .7, GRAU, 7)
+    return n
+
+
+def relais():
+    """Funkrelais am Uranus: Knoten mit drei Spiegeln, die den Funken weitergeben."""
+    n = Netz(); n.rohr((0, -2.6, 0), (0, 2.6, 0), .55, .55, WEISS, 10, .5); n.rohr((0, -.5, 0), (0, .5, 0), .95, .95, (.62, .44, .12), 10, .5)
+    for i in range(3):
+        t = i * 2 * np.pi / 3; c, s_ = np.cos(t), np.sin(t); n.rohr((.8 * c, 0, .8 * s_), (4.2 * c, 0, 4.2 * s_), .13, .10, GRAU, 6)
+        n.rohr((4.2 * c, 0, 4.2 * s_), (4.75 * c, 0, 4.75 * s_), .3, 1.7, WEISS, 14, .5, False); n.rohr((4.75 * c, 0, 4.75 * s_), (4.2 * c, 0, 4.2 * s_), 1.7, .3, GRAU, 14, .5, False)
+        n.kasten((2.4 * c, .0, 2.4 * s_), (.35, .35, .35), CYAN, 1.)
+    for y in (2.7, -2.7): n.kasten((0, y, 0), (.5, .4, .5), CYAN, 1.)
+    return n
+
+
+def tor(ecken):
+    """Leuchtendes Tor mit ecken Kanten (32 = Kreis), lichte Weite rund 9, Oeffnung laengs Z."""
+    n = Netz(); ab = {3: np.pi / 2, 4: np.pi / 4}.get(ecken, 0); R = {3: 17., 4: 14.}.get(ecken, 11.); f = 1 / np.cos(np.pi / ecken); k = []
+    for i in range(ecken + 1):
+        t = ab + i * 2 * np.pi / ecken; k.append([((R + a * f) * np.cos(t), (R + a * f) * np.sin(t), b) for a, b in ((.75, -.75), (.75, .75), (-.75, .75), (-.75, -.75))])
+    n.gitter(k[::-1], (1., 1., 1.), 1.); n.weich = 0
+    return n
+
+
+def boje():
+    """Wetterstation, die im Sturm des Neptun treibt."""
+    n = Netz(); kr = lambda r, y: kreis(r, y, 16)
+    n.gitter([kr(r, y) for r, y in ((.1, 2.4), (.9, 2.2), (1.4, 1.4), (1.5, .4), (1.2, -.6), (.5, -1.6), (.1, -1.9))], lambda i, j: ORANGE if i in (1, 4) else WEISS, .5)
+    n.gitter([[((2.5 + .45 * np.cos(a)) * np.cos(t), .3 + .45 * np.sin(a), (2.5 + .45 * np.cos(a)) * np.sin(t)) for a in np.arange(8) * np.pi / 4] for t in np.arange(25) * 2 * np.pi / 24], lambda i, j: ORANGE if i % 6 < 3 else WEISS, .5)
+    for t in np.arange(4) * np.pi / 2: n.rohr((1.3 * np.cos(t), .3, 1.3 * np.sin(t)), (2.2 * np.cos(t), .3, 2.2 * np.sin(t)), .1, .1, GRAU, 5)
+    n.rohr((0, 2.3, 0), (0, 5.0, 0), .10, .06, GRAU, 6)
+    for t in np.arange(3) * 2 * np.pi / 3: n.rohr((0, 4.3, 0), (1.0 * np.cos(t), 4.3, 1.0 * np.sin(t)), .04, .04, GRAU, 4); n.kasten((1.1 * np.cos(t), 4.3, 1.1 * np.sin(t)), (.35, .35, .35), WEISS)
+    n.kasten((0, 5.1, 0), (.3, .3, .3), (1., .15, .08), 1.); n.rohr((0, -1.9, 0), (0, -4.2, 0), .06, .05, GRAU, 5); n.kasten((0, -4.4, 0), (.6, .6, .6), (.62, .44, .12), .5)
+    return n
+
+
+def leuchtfeuer():
+    """Leuchtfeuer fuer den Pluto: Dreibein mit grosser Lampe. Steht auf y = 0."""
+    n = Netz()
+    for t in np.arange(3) * 2 * np.pi / 3: c, s_ = np.cos(t), np.sin(t); n.rohr((.5 * c, 2.0, .5 * s_), (2.2 * c, 0, 2.2 * s_), .14, .10, GRAU, 6); n.rohr((2.2 * c, -.3, 2.2 * s_), (2.2 * c, .1, 2.2 * s_), .45, .4, ORANGE, 8)
+    n.rohr((0, 1.5, 0), (0, 2.6, 0), .8, .8, WEISS, 10, .5); n.rohr((0, 2.6, 0), (0, 2.8, 0), 1.1, 1.1, ORANGE, 10); n.rohr((0, 2.8, 0), (0, 4.6, 0), .75, .75, (1., .85, .5), 8, 1.); n.rohr((0, 4.6, 0), (0, 5.2, 0), 1.1, .2, WEISS, 10, .5)
+    for t in np.arange(4) * np.pi / 2: n.rohr((.95 * np.cos(t), 2.7, .95 * np.sin(t)), (.95 * np.cos(t), 4.7, .95 * np.sin(t)), .06, .06, DUNKEL, 4)
+    return n
+
+
+def komet():
+    """Kern des Kometen: zwei verwachsene Klumpen wie bei echten Kometen, groesster Radius rund 1."""
+    r = np.random.default_rng(19); p, d = ikosaeder(4); h = np.zeros(len(p))
+    for m, q in (((-.36, 0, 0), .62), ((.52, .10, .05), .44)):                                     # Strahl von der Mitte bis zum Rand beider Kugeln
+        m = np.array(m); b = p @ m; c = m @ m - q * q; w = b * b - c; h = np.maximum(h, np.where(w > 0, b + np.sqrt(np.maximum(w, 0)), 0))
+    for f, st in ((3., .05), (6., .03), (11., .016)):
+        for _ in range(5): a = r.normal(size=3); a /= np.linalg.norm(a); h += st * .45 * np.sin(p @ a * f * 2.2 + r.uniform(0, 6.3))
+    ton = np.full(len(p), .62)
+    for _ in range(16):
+        a = r.normal(size=3); a /= np.linalg.norm(a); w = np.arccos(np.clip(p @ a, -1, 1)) / r.uniform(.12, .34); h += np.where(w < 1, -.06 * (1 - w ** 2), .02 * np.exp(-((w - 1) * 6) ** 2)); ton += np.where(w < 1, -.16 * (1 - w), .25 * np.exp(-((w - 1) * 5) ** 2))
+    q = p * h[:, None]; n = Netz(); n.weich = 60
+    for a, b, c in d: t = float(np.clip(ton[[a, b, c]].mean(), .2, 1)); n.dreieck(q[a], q[b], q[c], (t, t, t))
+    return n
+
+
 def verdeckung(p, nr, t, strahlen, weit):
     """Wie viel Himmel sieht jeder Punkt? Ergibt weiche Schatten in Ecken, einmal vorab gerechnet."""
     rng = np.random.default_rng(1); a, e1, e2 = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
@@ -551,7 +659,9 @@ if __name__ == '__main__':
     auftraege = [('schiff', schiff(), 1.6, .5), *[(c, cockpit(c), 1.8, .5) for c in COCKPITS], ('albatros', albatros(), 1.6, .5), ('libelle', libelle(), 1.6, .5), ('bueffel', bueffel(), 1.6, .5), ('falke', falke(), 1.6, .5), ('cockpit_schirme', cockpit_schirme(), 0, 1), ('station', station(), 14, .11),
                  ('fels_a', fels(5, 3, 7), .6, .55), ('fels_b', fels(8, 3, 9), .6, .55), ('fels_mittel', fels(21, 2, 5), .6, .55), ('fels_klein', fels(33, 1, 2), 0, .55), ('ring', ring(), 0, 1), ('eis_klein', fels(14, 0, 0, 4), 0, .55),
                  ('eisriese', fels(77, 3, 4, 13, (1.1, .9, 1.)), .5, .55), ('daphnis', fels(58, 3, 12, 3, (1.25, .82, .95)), .4, .55), ('sonde', sonde(), 1.2, .5), ('kristall', kristall(), 0, 1),
-                 ('messstation', messstation(), 1.2, .5), ('landestufe', landestufe(), 1.6, .4), ('rover', rover(), 1., .5), ('drohne', drohne(), 1.2, .5), ('kapsel', kapsel(), 1.5, .3), ('bogen', bogen(), 22, .035), ('saeule', saeule(), 0, 1), ('brocken', brocken(), 0, .02)]
+                 ('messstation', messstation(), 1.2, .5), ('landestufe', landestufe(), 1.6, .4), ('rover', rover(), 1., .5), ('drohne', drohne(), 1.2, .5), ('kapsel', kapsel(), 1.5, .3), ('bogen', bogen(), 22, .035), ('saeule', saeule(), 0, 1), ('brocken', brocken(), 0, .02),
+                 ('parasol', parasol(), 9, .12), ('heliumtank', heliumtank(), 1.5, .4), ('ballonstadt', ballonstadt(), 14, .08), ('relais', relais(), 1.5, .4), ('tor_dreieck', tor(3), 0, 1), ('tor_viereck', tor(4), 0, 1), ('tor_kreis', tor(32), 0, 1),
+                 ('boje', boje(), 1.5, .4), ('leuchtfeuer', leuchtfeuer(), 1.5, .4), ('komet', komet(), .4, .8)]
     auftraege = [a for a in auftraege if len(sys.argv) < 3 or a[0] in sys.argv[2:]]
     with ProcessPoolExecutor(4) as pool:
         for r in pool.map(fertig, *zip(*auftraege)): print(r)

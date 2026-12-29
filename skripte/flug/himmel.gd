@@ -30,7 +30,7 @@ const ORTE := {
 		"schein": Vector3(0.12, 0.10, 0.08), "stein_a": Vector3(0.46, 0.42, 0.37), "stein_b": Vector3(0.36, 0.34, 0.32)},
 	"venus": {"karte": "venus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.82, 0.30, 0.20), "dunst": Color(1.0, 0.85, 0.55), "hell": 0.80, "kern": 0.12,
 		"schein": Vector3(0.36, 0.30, 0.20), "stein_a": Vector3(0.50, 0.42, 0.30), "stein_b": Vector3(0.40, 0.36, 0.30)},
-	"uranus": {"karte": "uranus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.66, 0.30, 0.52), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0,
+	"uranus": {"karte": "uranus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.66, 0.30, 0.52), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0, "ringe_fein": true,
 		"schein": Vector3(0.14, 0.24, 0.27), "stein_a": Vector3(0.42, 0.46, 0.50), "stein_b": Vector3(0.36, 0.38, 0.42)},
 	"neptun": {"karte": "neptun", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.70, 0.45, 0.40), "dunst": Color(0.35, 0.55, 1.0), "hell": 0.80, "kern": 0.010,
 		"schein": Vector3(0.08, 0.13, 0.32), "stein_a": Vector3(0.42, 0.46, 0.56), "stein_b": Vector3(0.36, 0.38, 0.46)},
@@ -44,6 +44,15 @@ const ORTE := {
 		"schein": Vector3(0.36, 0.24, 0.16), "stein_a": Vector3(0.52, 0.27, 0.16), "stein_b": Vector3(0.42, 0.24, 0.16)},
 	"jupiter_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "dom": [Color(0.86, 0.66, 0.50), Color(0.26, 0.24, 0.34), Color(0.80, 0.60, 0.45), Color(1.0, 0.80, 0.55)],
 		"schein": Vector3(0.40, 0.29, 0.21), "stein_a": Vector3(0.50, 0.44, 0.38), "stein_b": Vector3(0.42, 0.38, 0.36)},
+	"merkur_boden": {"sonne": Vector3(0.86, 0.34, -0.38), "kern": 0.17, "gross": 1.35, "schein": Vector3(0.12, 0.10, 0.09), "stein_a": Vector3(0.46, 0.42, 0.37), "stein_b": Vector3(0.36, 0.34, 0.32)},
+	"venus_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "dom": [Color(0.93, 0.80, 0.50), Color(0.62, 0.52, 0.34), Color(0.86, 0.72, 0.42), Color(1.0, 0.90, 0.62)],
+		"schein": Vector3(0.44, 0.36, 0.22), "stein_a": Vector3(0.50, 0.42, 0.30), "stein_b": Vector3(0.40, 0.36, 0.30)},
+	"venus_boden": {"sonne": Vector3(-0.45, 0.80, -0.40), "ohne_sonne": true, "dom": [Color(0.62, 0.32, 0.12), Color(0.36, 0.17, 0.07), Color(0.50, 0.24, 0.09), Color(0.30, 0.17, 0.07)],
+		"schein": Vector3(0.52, 0.28, 0.12), "stein_a": Vector3(0.30, 0.20, 0.15), "stein_b": Vector3(0.22, 0.17, 0.14)},
+	"enceladus_boden": {"sonne": Vector3(-0.60, 0.40, 0.52), "saturn": Vector3(0.36, 0.23, -0.90), "schein": Vector3(0.16, 0.19, 0.24), "stein_a": Vector3(0.78, 0.88, 1.0), "stein_b": Vector3(0.95, 0.97, 1.0)},
+	"neptun_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "kern": 0.010, "dom": [Color(0.22, 0.42, 0.80), Color(0.025, 0.05, 0.20), Color(0.12, 0.26, 0.62), Color(0.55, 0.72, 0.95)],
+		"schein": Vector3(0.12, 0.22, 0.46), "stein_a": Vector3(0.42, 0.46, 0.56), "stein_b": Vector3(0.36, 0.38, 0.46)},
+	"pluto_boden": {"sonne": Vector3(-0.62, 0.36, 0.42), "kern": 0.008, "monde": [["merkur", 330.0, Vector3(0.40, 0.26, -0.88), 3000.0]], "schein": Vector3(0.10, 0.10, 0.13), "stein_a": Vector3(0.56, 0.50, 0.46), "stein_b": Vector3(0.42, 0.40, 0.42)},
 }
 
 var art := "erde"
@@ -52,6 +61,8 @@ var _ebene: Node3D
 var _planet: Node3D
 ## Richtung zum Planeten, sein Licht, zwei Steinfarben
 var _schein := []
+## Die Sonne als Lichtfleck, bei Eruptionen wird sie groesser.
+var sonnenfleck: MeshInstance3D
 var _fern := Node3D.new()
 var _ringe: ShaderMaterial
 
@@ -66,7 +77,9 @@ func _init(wo := "erde") -> void:
 	else:
 		_sterne()
 	var schein := _koerper(QuadMesh.new(), "schein", {"farbe": Color(1.0, 0.84, 0.62), "kern": o.get("kern", 0.075 if wo in ["erde", "mond", "mond_boden"] else 0.03)}, sonne * 6500.0, self)
-	schein.scale = Vector3.ONE * 2600.0
+	schein.scale = Vector3.ONE * 2600.0 * float(o.get("gross", 1.0))
+	schein.visible = not o.has("ohne_sonne") # Unter dicken Wolken sieht man sie nicht.
+	sonnenfleck = schein
 	schein.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
 	if wo == "saturn":
 		_saturn()
@@ -94,6 +107,11 @@ func _ort(o: Dictionary) -> void:
 		_planet = _kugelbild(o["karte"], o["radius"], hin * ERDE_WEIT, o.get("dreh", 0.0), o)
 		_planet.basis = _planet.basis * Basis(Vector3.BACK, deg_to_rad(o.get("kippen", 8.0)))
 		_planet.scale = Vector3(1, o.get("flach", 1.0), 1)
+		if o.get("ringe_fein", false):
+			for nah: bool in [false, true]:
+				var ring := _koerper(_scheibe(1.20, 2.35, nah), "kartenring", {"ringe": _feine_ringe()}, Vector3.ZERO, _planet)
+				ring.scale = Vector3.ONE * (o["radius"] as float)
+				ring.basis = _planet.basis.inverse() * Basis.from_euler(Vector3(0.32, 0.0, 1.38)).scaled(ring.scale)
 		if o.has("dunst"):
 			var luft := _koerper(_kugel(o["radius"] * 1.035, 80, 40), "luft", {"schaerfe": 3.6, "farbe": o["dunst"]}, _planet.position, self)
 			luft.scale = Vector3(1, o.get("flach", 1.0), 1)
@@ -103,9 +121,26 @@ func _ort(o: Dictionary) -> void:
 		_planet.basis = Basis(Vector3(0.35, 0.1, 1.0).normalized(), 0.55) * Basis(Vector3.UP, deg_to_rad(107.0))
 		_planet.material_override.render_priority = 5
 		_koerper(_kugel(318.0, 48, 24), "luft", {"schaerfe": 3.0}, _planet.position, self).material_override.render_priority = -5
+	if o.has("saturn"):
+		_planet = _kugelbild("karte_saturn", 560.0, (o["saturn"] as Vector3).normalized() * ERDE_WEIT, 0.0, {"hell": 1.05, "weich": 0.12})
+		_planet.basis = Basis.from_euler(Vector3(0.30, 0.0, -0.34))
+		for nah: bool in [false, true]:
+			var ring := _koerper(_scheibe(1.20, 2.35, nah), "kartenring", {"ringe": load("res://grafik/saturnringe.png")}, Vector3.ZERO, _planet)
+			ring.scale = Vector3.ONE * 560.0
 	for m: Array in o.get("monde", []):
 		_kugelbild(m[0], m[1], (m[2] as Vector3).normalized() * m[3], 0.0, {"hell": 0.95, "weich": 0.05})
 	_schein = [hin, o["schein"], o["stein_a"], o["stein_b"]]
+
+
+## Die Ringe des Uranus: wenige schmale, dunkle Linien, die aeusserste am kraeftigsten.
+static func _feine_ringe() -> ImageTexture:
+	var b := Image.create_empty(512, 1, false, Image.FORMAT_RGBA8)
+	b.fill(Color(0.45, 0.50, 0.55, 0.0))
+	for r: Array in [[1.64, 0.25], [1.66, 0.25], [1.70, 0.30], [1.75, 0.35], [1.79, 0.35], [1.86, 0.30], [1.89, 0.32], [1.95, 0.35], [2.005, 0.75], [2.012, 0.75]]:
+		var x := roundi((r[0] - 1.20) / 1.15 * 512.0)
+		for i in 2:
+			b.set_pixel(x + i, 0, Color(0.50, 0.55, 0.60, r[1]))
+	return ImageTexture.create_from_image(b)
 
 
 func _kugelbild(karte: String, r: float, wo: Vector3, dreh: float, o: Dictionary) -> MeshInstance3D:
