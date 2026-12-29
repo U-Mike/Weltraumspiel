@@ -12,6 +12,7 @@ var _teufel_da := false
 var _teufel_ort := Vector3.ZERO
 var _bogen: MeshInstance3D
 var _bogen_da := false
+var _bogen_davor := 0.0
 var _pfeiler: Array[Hindernis] = []
 var _rover: MeshInstance3D
 var _roverlicht: MeshInstance3D
@@ -251,11 +252,13 @@ func _bogen_schritt() -> void:
 	if not _bogen_da:
 		return
 	var r := _bogen.basis.orthonormalized().inverse() * (ort - _bogen.position)
-	if r.z < 0.0:
+	# Das Tal windet sich, darum zaehlt nur der Durchflug selbst und nicht jedes Kreuzen der gedachten Ebene.
+	var hindurch := _bogen_davor > 0.0 and r.z <= 0.0
+	_bogen_davor = r.z
+	if hindurch and absf(r.x) < 34.0 and r.y < 44.0:
 		_bogen_da = false
-		if absf(r.x) < 34.0 and r.y < 44.0:
-			if _entdeckt("Durch den Felsbogen", 1000):
-				funk.emit("FORSCHERIN", "Mitten hindurch! Diesen Bogen hat der Wind in Jahrmillionen geschliffen.")
+		if _entdeckt("Durch den Felsbogen", 1000):
+			funk.emit("FORSCHERIN", "Mitten hindurch! Diesen Bogen hat der Wind in Jahrmillionen geschliffen.")
 
 
 # ---------------------------------------------------------------- Sturm
@@ -306,7 +309,8 @@ func _ring(nr: int, wo: Vector3) -> void:
 
 func _vorspann(ende: Transform3D) -> Transform3D:
 	var platz := Vector3(_talmitte(3250.0, 800.0) + 26.0, 272, 3262)
-	var schau := Transform3D(Basis.looking_at((ort + Vector3(0, -6, -14) - platz).normalized()), platz)
+	# Leicht nach unten, damit der Canyon das Bild fuellt.
+	var schau := Transform3D(Basis.looking_at((ort + Vector3(0, -6, -14) - platz).normalized() + Vector3(0, -0.14, 0)), platz)
 	return ueberblenden(schau, ende, smoothstep(3.4, 8.4, zeit))
 
 

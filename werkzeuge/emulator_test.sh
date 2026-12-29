@@ -74,16 +74,19 @@ taste() { for t in "$@"; do adb shell input keyevent "$t"; sleep 0.4; done; }
 warte_auf APP-BEREIT 1 90
 foto 1_menue 2; laeuft Start
 seite() { warte_auf "SEITE-SICHTBAR $1" "${2:-1}" 60; } # $1 = Seite, $2 = zum wievielten Mal
-# Erst die Saturn-Mission (2D). Der Emulator schafft nur wenige Bilder je Sekunde, darum dauert der Vorspann lange.
+# Erst die Mond-Mission (2D), sie ist beim ersten Start auf der Karte vorgewaehlt. Der Emulator schafft nur wenige
+# Bilder je Sekunde, darum dauert der Vorspann lange.
+taste 23; seite karte; foto 2_karte 3; laeuft Karte
 taste 23; seite einweisung; foto 2_einweisung 2; laeuft Einweisung
 taste 23; seite flug; foto 3_vorspann 4; foto 4_vorspann 20
 taste 23; foto 5_flug 25; laeuft Vorspann # OK ueberspringt den Rest des Vorspanns.
 adb shell input keyevent --longpress 23; taste 21 21 19 23; foto 6_flug 8; laeuft Lenken
 taste 4; warte_auf PAUSE-AN 1 20; taste 20 23; foto 7_pause 2; taste 4; foto 8_cockpit 3; laeuft Cockpit
-taste 4; warte_auf PAUSE-AN 2 20; taste 19 23; seite einweisung 2; taste 4; seite hauptmenue 2
-# Kurz in den Erdorbit
-taste 20 23; seite flug 2; foto 9_erdorbit 6; laeuft Erdorbit
-taste 4; warte_auf PAUSE-AN 3 20; taste 19 23; seite hauptmenue 3
+taste 4; warte_auf PAUSE-AN 2 20; taste 19 23; seite einweisung 2; taste 4; seite karte 2
+# Auf der Karte eins nach links: Erde. Kurz in den Erdorbit.
+taste 21; sleep 3; taste 23; seite einweisung 3; taste 23; seite flug 2; foto 9_erdorbit 6; laeuft Erdorbit
+taste 4; warte_auf PAUSE-AN 3 20; taste 19 23; seite einweisung 4; taste 4; seite karte 3; taste 4; seite hauptmenue 2
+taste 20 23; seite hangar; taste 22; foto 9_hangar 3; laeuft Hangar; taste 4; seite hauptmenue 3
 taste 20 20 20 23; seite diagnose
 taste 20 23; seite info; foto 10_info 1; laeuft Geraete-Infos; taste 4
 taste 20 23; seite tasten; taste 19 20 21 22 23 82; foto 11_tasten 1; laeuft Tasten-Test
@@ -96,7 +99,7 @@ taste 20 20 20 23; seite sensoren; foto 12_sensoren 2; laeuft Sensoren; taste 4
 taste 20 23; seite brille; laeuft Brille; taste 4
 taste 20 23; seite testbild; taste 23; foto 13_testbild_3d 3; laeuft 3D-Testbild; taste 4
 taste 20 23; warte_auf "LEISTUNG-STUFE 3" 1 90; foto 14_leistung_3d 1
-warte_auf "LEISTUNG-STUFE 7" 1 90; foto 15_leistung_orbit 2; warte_auf LEISTUNGSTEST-FERTIG 1 60; foto 16_leistung 2; laeuft Leistungstest; taste 4
+warte_auf "LEISTUNG-STUFE 5" 1 120; foto 15_leistung_mars 2; warte_auf "LEISTUNG-STUFE 6" 1 90; foto 15_leistung_jupiter 2; warte_auf "LEISTUNG-STUFE 7" 1 90; foto 15_leistung_orbit 2; warte_auf LEISTUNGSTEST-FERTIG 1 90; foto 16_leistung 2; laeuft Leistungstest; taste 4
 taste 20 23; seite ergebnis; taste 22; foto 17_ergebnis2 1; laeuft Ergebnis; taste 4
 taste 20 23; seite teilen
 adb forward tcp:18080 tcp:8080

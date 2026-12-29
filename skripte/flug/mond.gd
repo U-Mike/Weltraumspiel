@@ -89,7 +89,7 @@ func _abschnitt_beginnen(nr: int) -> void:
 		HEIM:
 			Klang.musik("spannung")
 			funk.emit("BASIS LUNA", "Achtung, ein Meteorstrom trifft den Mond! Komm nach Hause, schnell!")
-			_heimkurs(17, 3000.0, 210.0, 110.0)
+			_heimkurs(14, 2500.0, 210.0, 110.0)
 
 
 func _abschnitt_schritt(nr: int, delta: float) -> void:
@@ -271,10 +271,9 @@ func _entdeckungen_suchen(delta: float) -> void:
 # ---------------------------------------------------------------- Kamera und Anzeige
 
 func _vorspann(ende: Transform3D) -> Transform3D:
-	var platz := Vector3(1262, 312, 1330)
-	var schau := Transform3D(Basis.looking_at((Vector3(1700, 520, 0) - platz).normalized()), platz)
-	if zeit > 1.0:
-		schau.basis = schau.basis.slerp(Basis.looking_at((ort + Vector3(0, 0, -10) - platz).normalized()), smoothstep(1.5, 4.5, zeit) * (1.0 - smoothstep(5.0, 7.0, zeit)))
+	# Weiter Blick ueber die Krater mit der Erde am Himmel, dann zieht das Schiff dicht unter der Kamera hindurch.
+	var platz := Vector3(1250, 346.0 - zeit * 3.0, 1430.0 - zeit * 6.0)
+	var schau := Transform3D(Basis.from_euler(Vector3(deg_to_rad(lerpf(-13.0, -9.0, smoothstep(0.0, 5.0, zeit))), deg_to_rad(-9.0), 0)), platz)
 	return ueberblenden(schau, ende, smoothstep(5.4, 8.8, zeit))
 
 

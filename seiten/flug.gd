@@ -29,6 +29,7 @@ var _sprecher: Label
 var _zusatz: Label
 var _funk_grund: ColorRect
 var _auftrag: Label
+var _auftrag_grund: ColorRect
 var _gross_name: Label
 var _gross_grund: ColorRect
 var _gross: ColorRect
@@ -195,7 +196,11 @@ func _bauen() -> void:
 	_zusatz = _schild("", Vector2(1130, 128), 40, WARNUNG, 700)
 	_zusatz.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_rate = _schild("", Vector2(190, 140), 28, BLASS, 380)
-	_auftrag = _schild("", Vector2(560, 142), 40, Color(1.0, 0.86, 0.45), 800)
+	# Dunkler Streifen hinter dem Auftrag, sonst ist er vor hellem Boden nicht zu lesen.
+	_auftrag_grund = ColorRect.new()
+	_auftrag_grund.color = Color(0.01, 0.02, 0.05, 0.5)
+	_hud.add_child(_auftrag_grund)
+	_auftrag = _schild("", Vector2(460, 142), 40, Color(1.0, 0.86, 0.45), 1000)
 	_auftrag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gross_name = _schild("", Vector2(610, 56), 36, TEXT, 700)
 	_gross_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -359,6 +364,10 @@ func _hud_zeichnen() -> void:
 	_zusatz.text = rechts[1]
 	_rate.text = rate
 	_auftrag.text = auftrag
+	var breit := _auftrag.get_theme_font("font").get_string_size(auftrag, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 44.0
+	_auftrag_grund.size = Vector2(breit, 56)
+	_auftrag_grund.position = Vector2(960.0 - breit / 2.0, 142)
+	_auftrag_grund.visible = auftrag != "" and not film
 	for l: Control in [_punkte, _combo, _ring, _zusatz, _rate, _auftrag]:
 		l.visible = not film
 	for l: Control in [_gross_name, _gross_grund, _gross]:
@@ -578,8 +587,8 @@ func _ergebnis_zeigen() -> void:
 		_auf_tafel(_ergebnis, "%s:  %s" % [e["titel"], Spielstand.MEDAILLEN[e["medaille"]]], Vector2(460, 165), 62, MEDAILLENFARBEN[e["medaille"]])
 		zeilen.append(["Punkte", _tausend(welt.punkte)])
 		for i in zeilen.size():
-			_auf_tafel(_ergebnis, zeilen[i][0], Vector2(460, 285 + i * 68), 44, BLASS, 560)
-			_auf_tafel(_ergebnis, zeilen[i][1], Vector2(1040, 285 + i * 68), 44, TEXT, 480)
+			_auf_tafel(_ergebnis, zeilen[i][0], Vector2(460, 272 + i * 62), 44, BLASS, 560)
+			_auf_tafel(_ergebnis, zeilen[i][1], Vector2(1040, 272 + i * 62), 44, TEXT, 480)
 		var alt := int(haupt.ergebnisse.get("rekord", 0))
 		var lohn := ""
 		if e.has("lohn"):
@@ -591,9 +600,9 @@ func _ergebnis_zeigen() -> void:
 				lohn += "\nNeue Mission frei:  %s" % Karriere.DATEN[frei]["ort"]
 		else:
 			haupt.ergebnisse["rekord"] = maxi(alt, welt.punkte)
-		_auf_tafel(_ergebnis, "Neuer Rekord!" if welt.punkte > alt else "Rekord:  %s" % _tausend(alt), Vector2(460, 712), 44, GUT if welt.punkte > alt else BLASS)
-		_auf_tafel(_ergebnis, lohn, Vector2(460, 776), 40, WARNUNG)
-		_auf_tafel(_ergebnis, "OK: noch einmal     Runter: frei weiterfliegen     Zurück: Karte" if mission == "orbit" else "OK: noch einmal von vorn     Zurück: Karte", Vector2(460, 850), 34, BLASS)
+		_auf_tafel(_ergebnis, "Neuer Rekord!" if welt.punkte > alt else "Rekord:  %s" % _tausend(alt), Vector2(460, 708), 44, GUT if welt.punkte > alt else BLASS)
+		_auf_tafel(_ergebnis, lohn, Vector2(460, 766), 40, WARNUNG)
+		_auf_tafel(_ergebnis, "OK: noch einmal     Runter: frei weiterfliegen     Zurück: Karte" if mission == "orbit" else "OK: noch einmal von vorn     Zurück: Karte", Vector2(460, 886), 34, BLASS)
 		Klang.effekt("bergung", 0.8)
 	Eingabe.verwerfen()
 	haupt.stereo.ui_neu()

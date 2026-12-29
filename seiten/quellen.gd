@@ -6,19 +6,20 @@ func start() -> void:
 	heim = "menue"
 	kopf("Quellen und Lizenzen", "Zurück: Hauptmenü")
 	var z := [
-		["Erde", "NASA Earth Observatory, Blue Marble Next Generation (R. Stöckli)"],
-		["Wolken", "NASA Blue Marble (NASA Goddard Space Flight Center, Reto Stöckli)"],
-		["Nachtlichter", "NASA Black Marble 2012 (NASA Earth Observatory / NOAA NGDC)"],
-		["Mond", "NASA CGI Moon Kit (NASA Scientific Visualization Studio, LRO)"],
+		["Erde, Wolken, Nacht", "NASA Earth Observatory, Blue Marble (R. Stöckli), Black Marble 2012 (mit NOAA)"],
+		["Mond", "NASA Scientific Visualization Studio, CGI Moon Kit (LRO)"],
 		["Sterne, Milchstraße", "NASA/Goddard SVS, Deep Star Maps 2020. Gaia DR2: ESA/Gaia/DPAC"],
-		["Saturn, Ringe", "Cassini, PIA06193 und PIA11142: NASA/JPL/Space Science Institute"],
+		["Merkur", "MESSENGER: NASA/JHUAPL/Carnegie Institution of Washington"],
+		["Venus, Mars", "Mariner 10: NASA/JPL-Caltech.  Viking: NASA/JPL-Caltech/USGS"],
+		["Jupiter, Saturn, Ringe", "Cassini: NASA/JPL/Space Science Institute"],
+		["Io, Europa, Ganymed", "Galileo: NASA/JPL/University of Arizona, NASA/JPL-Caltech/SETI Institute, NASA/JPL"],
 		["Enceladus", "Cassini: NASA/JPL-Caltech/Space Science Institute"],
-		["Technik", "Godot Engine, MIT-Lizenz, © Godot-Mitwirkende"],
-		["Schrift", "Open Sans, SIL Open Font License"],
-		["Schiff, Station, Felsen", "eigenes Werk, aus Formeln erzeugt"],
-		["Musik und Klänge", "eigenes Werk, aus Formeln erzeugt"],
+		["Uranus, Neptun", "Voyager 2: NASA Scientific Visualization Studio"],
+		["Pluto", "New Horizons: NASA/JHUAPL/SwRI"],
+		["Technik, Schrift", "Godot Engine, MIT-Lizenz, © Godot-Mitwirkende.  Open Sans, SIL Open Font License"],
+		["Schiffe, Musik, Klänge", "eigenes Werk, aus Formeln erzeugt"],
 	]
 	for i in z.size():
-		text(z[i][0], Vector2(RAND, 165 + i * 64), 36, BLASS, 460)
-		text(z[i][1], Vector2(RAND + 470, 165 + i * 64), 34, TEXT, 1260)
+		text(z[i][0], Vector2(RAND, 160 + i * 59), 33, BLASS, 460)
+		text(z[i][1], Vector2(RAND + 470, 162 + i * 59), 30, TEXT, 1290)
 	text("Die NASA unterstützt oder empfiehlt dieses Spiel nicht. Vollständige Liste: CREDITS.md im Projekt auf GitHub.", Vector2(RAND, 885), 30, BLASS)

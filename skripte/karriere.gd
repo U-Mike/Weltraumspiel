@@ -17,7 +17,7 @@ const DATEN := {
 	"mond": {"ort": "Mond", "titel": "Stille Signale", "himmel": "mond", "musik": "mond", "karte": ["mond", 1.4, Color.BLACK, 170.0],
 		"text": "Ein Mondbeben hat fünf Messstationen verstummen lassen. Fliege tief durch Krater und Täler, wecke die Stationen und fange eine ausgerissene Drohne ein. Zwei Dinge stehen auf keiner Karte."},
 	"mars": {"ort": "Mars", "titel": "Im Tal der Mariner", "himmel": "mars", "musik": "mars", "karte": ["mars", 2.4, Color(0.75, 0.45, 0.30), 0.0], "nach": "mond",
-		"text": "Hinein in den größten Canyon des Sonnensystems. Miss den Wind in den Staubteufeln, weich dem Steinschlag aus und entkomm dem Sturm, der hinter dir aufzieht. Halte Ausschau nach einem alten Bekannten."},
+		"text": "Hinein in den größten Canyon des Sonnensystems. Miss den Wind in den Staubteufeln, weich dem Steinschlag aus und entkomm dem Sturm, der hinter dir aufzieht."},
 	"guertel": {"ort": "Asteroidengürtel", "titel": "Schild für Ceres", "himmel": "guertel", "musik": "saturn", "karte": ["merkur", 0.9, Color.BLACK, 0.0], "nach": "mars",
 		"text": "Die Bergbaustation Ceres zieht um, mitten durch den Gürtel. Schieß alles ab, was ihr zu nahe kommt. Und dann ist da noch ein Brocken, für den kein Laser reicht."},
 	"jupiter": {"ort": "Jupiter", "titel": "Tauchgang im Riesen", "himmel": "jupiter", "musik": "jupiter", "karte": ["jupiter", 7.5, Color(0.55, 0.42, 0.32), 25.0], "nach": "guertel",

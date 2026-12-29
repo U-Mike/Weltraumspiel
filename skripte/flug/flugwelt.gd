@@ -308,7 +308,9 @@ func _kurs(punkte_: Array[Vector3], ende: Vector3) -> void:
 func _kurs_verbinden() -> void:
 	ringe_gesamt += strecke.orte.size()
 	strecke.durchflogen.connect(_ring)
-	strecke.verfehlt.connect(func(_n: int) -> void: meldung.emit("Ring verfehlt", "schlecht"))
+	strecke.verfehlt.connect(func(_n: int) -> void:
+		if not im_abspann:
+			meldung.emit("Ring verfehlt", "schlecht"))
 
 
 func _druckwelle() -> void:

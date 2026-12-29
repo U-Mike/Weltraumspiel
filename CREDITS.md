@@ -13,10 +13,23 @@
 | Saturn, Farben und Wolkenbänder | Raumsonde Cassini, „The Greatest Saturn Portrait ...Yet“, PIA06193: https://photojournal.jpl.nasa.gov/catalog/PIA06193 | NASA/JPL/Space Science Institute, frei verwendbar mit Nennung |
 | Saturnringe | Raumsonde Cassini, „Expanse of Ice“, PIA11142: https://photojournal.jpl.nasa.gov/catalog/PIA11142 | NASA/JPL/Space Science Institute, frei verwendbar mit Nennung |
 | Saturnmond Enceladus | Weltkarte aus Cassini-Bildern, Dezember 2011, auf science.nasa.gov | NASA/JPL-Caltech/Space Science Institute, frei verwendbar mit Nennung |
-| Schiff, Cockpit, Station, Asteroiden, Eisbrocken, Daphnis, Sonde, Ringe, Kristalle | selbst erzeugt mit `werkzeuge/netze_erzeugen.py` und `werkzeuge/oberflaeche_erzeugen.py` | eigenes Werk |
+| Merkur | Raumsonde MESSENGER, PIA17386: https://photojournal.jpl.nasa.gov/catalog/PIA17386 | NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington, frei verwendbar mit Nennung |
+| Venus | Raumsonde Mariner 10, PIA23791: https://photojournal.jpl.nasa.gov/catalog/PIA23791 | NASA/JPL-Caltech, frei verwendbar mit Nennung |
+| Mars | Viking-Orbiter, „Valles Marineris enhanced“, auf science.nasa.gov | NASA/JPL-Caltech/USGS, frei verwendbar mit Nennung |
+| Jupiter | Raumsonde Cassini, PIA07782: https://photojournal.jpl.nasa.gov/catalog/PIA07782 | NASA/JPL/Space Science Institute, frei verwendbar mit Nennung |
+| Jupitermond Io | Raumsonde Galileo, PIA02308: https://photojournal.jpl.nasa.gov/catalog/PIA02308 | NASA/JPL/University of Arizona, frei verwendbar mit Nennung |
+| Jupitermond Europa | Raumsonde Galileo, PIA19048: https://photojournal.jpl.nasa.gov/catalog/PIA19048 | NASA/JPL-Caltech/SETI Institute, frei verwendbar mit Nennung |
+| Jupitermond Ganymed | Raumsonde Galileo, PIA00716: https://photojournal.jpl.nasa.gov/catalog/PIA00716 | NASA/JPL, frei verwendbar mit Nennung |
+| Uranus | Raumsonde Voyager 2, NASA Scientific Visualization Studio: https://svs.gsfc.nasa.gov/30356/ | NASA, gemeinfrei |
+| Neptun | Raumsonde Voyager 2, NASA Scientific Visualization Studio: https://svs.gsfc.nasa.gov/30343/ | NASA, gemeinfrei |
+| Pluto | Raumsonde New Horizons, PIA11707: https://photojournal.jpl.nasa.gov/catalog/PIA11707 | NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute, frei verwendbar mit Nennung |
+| Landschaften von Mond und Mars, Wolkenmeer des Jupiter | selbst erzeugt mit `werkzeuge/gelaende_backen.py`, frei gestaltet | eigenes Werk |
+| Alle Schiffe und Cockpits, Station, Rover, Drohne, Kapseln, Asteroiden, Eisbrocken, Daphnis, Sonde, Ringe, Kristalle | selbst erzeugt mit `werkzeuge/netze_erzeugen.py` und `werkzeuge/oberflaeche_erzeugen.py` | eigenes Werk |
 | Musik und alle Klänge | selbst erzeugt mit `werkzeuge/toene_erzeugen.py` und `werkzeuge/musik_erzeugen.py` | eigenes Werk |
 | App-Symbol, TV-Kachel | selbst erzeugt mit `werkzeuge/grafik_erzeugen.py` | eigenes Werk |
 
 Die NASA-Karten wurden mit `werkzeuge/himmel_erzeugen.py` verkleinert, farblich angepasst und zusammengefasst,
-die Bilder vom Saturn mit `werkzeuge/saturn_backen.py` entzerrt und zu Karten zusammengesetzt. Daphnis und die Eisbrocken sind frei gestaltet.
+die Bilder vom Saturn mit `werkzeuge/saturn_backen.py` entzerrt und zu Karten zusammengesetzt.
+Die Bilder der übrigen Planeten und Monde rechnet `werkzeuge/planeten_backen.py` zu Kugelkarten um. Wo ein Foto nur eine Seite zeigt, ist die
+Rückseite ergänzt und keine echte Karte. Das betrifft auch die kleinen Bilder der Karriere-Karte (`werkzeuge/karten_backen.py`). Daphnis und die Eisbrocken sind frei gestaltet.
 Die NASA unterstützt oder empfiehlt dieses Spiel nicht.

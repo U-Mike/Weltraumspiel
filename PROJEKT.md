@@ -11,8 +11,9 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 |---|---|---|
 | 1 | Diagnose-App | fertig, Bericht vom Gerät liegt vor (28.12.2026) |
 | 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | fertig. Nutzer am 28.12.2026: läuft flüssig, Fliegen macht Spaß, Lenkung gut, 3D-Tiefe angenehm, Neige-Anzeige stimmt |
-| 3 | Eine fertige Saturn-Mission | läuft beim Nutzer, nach dessen Rückmeldung überarbeitet, wartet auf den zweiten Test |
-| 4 | Alle Planeten, Schiffe, Karriere, Upgrades | offen |
+| 3 | Eine fertige Saturn-Mission | fertig, vom Nutzer abgenommen (29.12.2026: „Mission passt“) |
+| 4.1 | Karriere-Karte, Hangar mit fünf Schiffen, Ausbau und Lack, Missionen Mond, Mars, Asteroidengürtel, Jupiter | gebaut, wartet auf den Test des Nutzers |
+| 4.2 | Missionen Merkur, Venus, Enceladus, Uranus, Neptun, Pluto (auf der Karte schon angekündigt) | offen |
 | 5 | Rennen, freier Flug, Erfolge, tägliche Herausforderung | offen |
 | 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
 | 7 | Feinschliff, Leistung, Fehler | offen |
@@ -75,14 +76,16 @@ Weitere Idee: Multiview (beide Augen in einem Durchgang, über `XRInterfaceExten
 
 Grafik neu erzeugen: NASA-Karten laden (Adressen in CREDITS.md), `himmel_erzeugen.py QUELLE ROH`, `erde_backen.py ROH grafik/erde_orbit.jpg`, `netze_erzeugen.py ROH`,
 dann `godot --headless -s res://werkzeuge/netze_bauen.gd -- ROH`. Klänge: `toene_erzeugen.py toene`,
-Musik für Saturn und den Eisriesen: `musik_erzeugen.py toene`. Saturn: `saturn_backen.py QUELLE ZIEL` (braucht scipy).
+Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backen.py QUELLE ZIEL` (braucht scipy).
 
 ## Prüfen und bauen
 
 - Am PC: `godot --headless --import`, dann `godot res://werkzeuge/pruefung.tscn -- ZIELORDNER`
   (prüft Kameras, Tastenlogik, Sternenhimmel und drei ganze Flugrunden, macht Fotos aller Seiten).
-  Ein weiteres Wort hinter ZIELORDNER wählt anderes: `flug` Fotos aus dem Erdorbit, `mission` spielt die Saturn-Mission in allen drei
-  Schwierigkeiten samt Fortsetzen, Scheitern und Spielstand, `saturn1`, `saturn2`, `saturn3cockpit` Fotos aus der Mission.
+  Ein weiteres Wort hinter ZIELORDNER wählt anderes (NAME = mond, mars, guertel, jupiter, saturn): `mission:NAME` Autopilot in allen drei
+  Schwierigkeiten samt Fortsetzen und Scheitern, `laie:NAME[:ABSCHNITT[:KEIM]]` ungeübter Spieler, `funde:NAME` Verstecke und Spielstand,
+  `fotos:NAME[:cockpit][:ABSCHNITT]` Bilder, `flug` Fotos aus dem Erdorbit. Mehrere Läufe dürfen gleichzeitig laufen, höchstens vier.
+- Einzelbilder ohne Spielablauf: `godot res://werkzeuge/schau.tscn -- ZIELORDNER BEFEHL` (Aufruf steht in der Datei).
 - GitHub Actions (`.github/workflows/apk.yml`) baut bei jedem Push, prüft die APK, bedient sie im Android-TV-Emulator
   (Android 11) und legt sie als Release ab. Version ist `0.1.<Baunummer>`, der Versionscode ist die Baunummer.
 - Emulatorfotos ansehen: Im Protokoll des Emulator-Jobs steht zwischen `BILD-ANFANG` und `BILD-ENDE` eine Übersicht als
@@ -104,7 +107,7 @@ Musik für Saturn und den Eisriesen: `musik_erzeugen.py toene`. Saturn: `saturn_
 
 - Nutzer: „Es war nicht immer klar, was zu tun ist.“ Er flog 356 s und kam nicht über die Eisproben (Abschnitt 2) hinaus.
 - Ursachen: Fliehende Proben trieben mit 25 m/s davon (Schiff: 40), keine Entfernungsangabe, und man konnte steil aus der Ringebene
-  hinausfliegen. Ein simulierter ungeübter Spieler (`pruefung.tscn -- ORDNER laie`) hing in 0.1.21 immer an Probe 3 fest.
+  hinausfliegen. Ein simulierter ungeübter Spieler (`pruefung.tscn -- ORDNER laie:saturn`) hing in 0.1.21 immer an Probe 3 fest.
 - Jetzt: ständiger Auftrag oben in der Mitte (`auftrag()`), grüne Raute am Ziel (`zielmarke()`), verpasste Proben tauchen wieder vor dem
   Schiff auf, Höhengrenze (`hoehe_max()`), und wer 2 s nichts drückt, wird sanft zum Ziel gedreht. Ringe weit hinter dem Schiff gelten als verfehlt.
 - Leistung am Gerät mit 0.1.21: Saturn in 3D 2x640x360 60, 2x960x540 42, 2x1280x720 29 Bilder/s. Himmel und Saturn kosten bei 720p über 17 ms.
@@ -125,7 +128,21 @@ Musik für Saturn und den Eisriesen: `musik_erzeugen.py toene`. Saturn: `saturn_
 - **Am Gerät bestätigt (0.1.32, 29.12.2026):** Der Nutzer meldet: Controller wird erkannt, beide Sticks stimmen, Belegung ist Mode 4
   wie erwartet, die Sticks reagieren angenehm.
 - Der Nutzer hat zurzeit kein WLAN am Gerät, der Diagnosebericht lässt sich dort nicht verschicken. Werte nur als kurzen Text erfragen.
-- Weiter offen: Rückmeldung zur Saturn-Mission (flüssig, verständlich, Schwierigkeit, Dauer) und zum Gefühl der Loopings. Danach Phase 4.
+
+## Phase 4: Aufbau
+
+- `skripte/karriere.gd`: Liste aller Orte mit Titel, Text, Musik und Freischaltung („nach“). Neue Mission: dort eintragen, Klasse anlegen, `neu()` ergänzen.
+- `skripte/flug/mission.gd` (`Missionsflug`) ist die Basis aller Missionen: Abschnitte, Sichern, Scheitern, Wertung, Verstecke, Ringkurse über
+  Gelände, Heimflug zur Station, Steigflug. Darauf `saturn.gd`, `mond.gd`, `mars.gd`, `guertel.gd`, `jupiter.gd`.
+- `skripte/flug/gelaende.gd`: Landschaft aus Höhenfeld (`netze/gelaende_*.res`), Kollision mit sanftem Wegdrehen. Licht und Schatten sind
+  fest eingebacken (`werkzeuge/gelaende_backen.py ZIEL`, dann `gelaende_bauen.gd`). `sonne` in `himmel.gd` muss dazu passen.
+- `himmel.gd`, Tabelle `ORTE`: Planet, Sonne, Dunst und Monde je Ort. Karten macht `werkzeuge/planeten_backen.py`, Vorschaubilder `karten_backen.py`.
+- `skripte/schiffe.gd`: Werte, Preise, Ausbau und Lacke der fünf Schiffe. Käufe stehen im `Spielstand`.
+- `seiten/karte.gd` und `seiten/hangar.gd`. Das Hauptmenü hat weiter acht Einträge, der Emulatortest zählt die Tastendrücke.
+- Der Leistungstest misst zusätzlich im Mars-Canyon und in den Jupiter-Wolken. So übersetzt der Emulator auch deren Shader.
+- Geprüft am PC: jede Mission in drei Schwierigkeiten mit Autopilot, jeder Abschnitt mit sechs ungeübten Testspielern, alle Verstecke,
+  Kauf und Freischaltung, Fotos in 2D, 3D und Cockpit.
+- **Nicht geprüft:** Bildrate, Schwierigkeit und Klang der neuen Missionen am echten Gerät.
 
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
 

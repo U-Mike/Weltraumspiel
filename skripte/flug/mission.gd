@@ -286,7 +286,7 @@ func _bodenkurs(von: Vector3, gier: float, anzahl: int, schritt_: float, ueber: 
 # ---------------------------------------------------------------- Heimflug
 
 func _station_bauen() -> void:
-	_station = _spaet("station", {"streulicht": 0.05})
+	_station = _spaet("station", {"streulicht": 0.16})
 
 
 ## Ringkurs zur Station, die weit voraus wartet.

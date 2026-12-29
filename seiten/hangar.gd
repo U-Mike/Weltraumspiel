@@ -69,7 +69,7 @@ func start() -> void:
 		p.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_preise.append(p)
 	_hinweis = text("", Vector2(RAND, 920), 36, BLASS, 1000)
-	text("Hoch, Runter: wählen     Links, Rechts: Schiff oder Lack wechseln     OK: bestätigen     Zurück: Hauptmenü", Vector2(RAND, 995), 32, BLASS)
+	text("Hoch, Runter: wählen     Links, Rechts: Schiff oder Lack wechseln     OK: bestätigen     Zurück: Hauptmenü", Vector2(RAND, 995), 32, TEXT)
 	_nr = Schiffe.LISTE.find(Spielstand.daten()["schiff"])
 	_zeigen()
 	_drehen(0.0)
@@ -174,7 +174,7 @@ func _zeichnen() -> void:
 		var f := Color.WHITE if z + 1 == _wahl else BLASS
 		_zeilen[z].add_theme_color_override("font_color", f)
 		if da:
-			_preise[z].add_theme_color_override("font_color", GUT if e[z][2] == "✓" else (WARNUNG if e[z][3] else Color(0.55, 0.45, 0.42)))
+			_preise[z].add_theme_color_override("font_color", GUT if e[z][2] == "✓" else (WARNUNG if e[z][3] else Color(0.80, 0.68, 0.58)))
 	haupt.stereo.ui_neu()
 
 

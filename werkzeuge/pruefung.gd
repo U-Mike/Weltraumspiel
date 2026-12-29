@@ -25,7 +25,7 @@ func _ready() -> void:
 		"mission": await _mission(was[1])
 		"laie": await _laie(was[1], int(was[2]) if was.size() > 2 else 0, int(was[3]) if was.size() > 3 else 0)
 		"funde": await _entdeckungen(was[1])
-		"fotos": await _missionsfotos(was[1], was.size() > 2)
+		"fotos": await _missionsfotos(was[1], was.size() > 2 and was[2] == "cockpit", int(was[-1]))
 		"saturn1", "saturn2", "saturn3cockpit": await _saturnfotos(was[0])
 		"flug": await _flugfotos()
 		_:
@@ -586,6 +586,10 @@ func _mission(id: String) -> void:
 				print("          %4d s  Abschnitt %d  Punkte %d  Stoesse %d  Schild %.2f" % [t / 60, ab + 1, w.punkte, w.zusammenstoesse, w.schild])
 			if f._sprecher.text != "":
 				gesehen[f._nachricht.text] = true
+			if t % 30 == 0:
+				var breit: float = f._auftrag.get_theme_font("font").get_string_size(w.auftrag(), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+				if breit > 960.0:
+					_soll(false, "Auftrag zu breit (%d): %s" % [breit, w.auftrag()])
 			if w.zusammenstoesse > stoesse:
 				stoesse = w.zusammenstoesse
 				if stoesse in [4, 8]:
@@ -697,6 +701,10 @@ func _versteck(w: Missionsflug) -> Variant:
 		var m: Marsflug = w
 		if m._rover.visible and not "Verschollener Rover" in m.entdeckungen and m.ort.distance_to(m._rover.position) < 260.0:
 			return m._rover.position + Vector3.UP * 14.0
+		if m._bogen_da:
+			var r := m._bogen.basis.orthonormalized().inverse() * (m.ort - m._bogen.position)
+			if r.z > 0.0 and r.length() < 170.0: # Erst davor ausrichten, dann hindurch.
+				return m._bogen.position + m._bogen.basis.orthonormalized() * Vector3(0, 24, 45.0 if r.z > 75.0 else -40.0)
 	elif w is Guertelflug:
 		var g: Guertelflug = w
 		if g._sonde.visible and not "Vergessene Raumsonde" in g.entdeckungen and g.ort.distance_to(g._sonde.position) < 330.0 and g._sonde.position.z < g.ort.z:
@@ -743,12 +751,15 @@ func _entdeckungen(id: String) -> void:
 
 
 ## Bilder aus jedem Abschnitt einer Mission.
-func _missionsfotos(id: String, cockpit: bool) -> void:
+## nur_nr = 0 heisst alle Abschnitte. Einzeln laesst sich das gut auf mehrere Aufrufe verteilen.
+func _missionsfotos(id: String, cockpit: bool, nur_nr := 0) -> void:
 	Einstellungen.cockpit = cockpit
 	Spielstand.profile = [Spielstand._LEER.duplicate(true)]
 	if cockpit:
 		Spielstand.daten()["schiff"] = {"mond": "albatros", "mars": "falke", "guertel": "bueffel", "jupiter": "libelle"}.get(id, "pionier")
 	for nr in Karriere.abschnitte(id).size():
+		if nur_nr > 0 and nr != nur_nr - 1:
+			continue
 		var f := _flug(7, id, _ab(id, nr))
 		var t := 0.0
 		for ziel: float in ([1.5, 4.5, 7.0, 13.0, 24.0, 34.0] if nr == 0 else [3.0, 8.0, 14.0, 22.0, 32.0]):

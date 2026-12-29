@@ -43,7 +43,7 @@ const ORTE := {
 	"mars_boden": {"sonne": Vector3(0.55, 0.62, 0.45), "dom": [Color(0.86, 0.62, 0.43), Color(0.50, 0.36, 0.30), Color(0.84, 0.60, 0.41), Color(1.0, 0.92, 0.85)],
 		"schein": Vector3(0.36, 0.24, 0.16), "stein_a": Vector3(0.52, 0.27, 0.16), "stein_b": Vector3(0.42, 0.24, 0.16)},
 	"jupiter_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "dom": [Color(0.86, 0.66, 0.50), Color(0.26, 0.24, 0.34), Color(0.80, 0.60, 0.45), Color(1.0, 0.80, 0.55)],
-		"schein": Vector3(0.40, 0.29, 0.21), "stein_a": Vector3(0.50, 0.44, 0.38), "stein_b": Vector3(0.42, 0.38, 0.36), "monde": [["io", 170.0, Vector3(0.40, 0.34, -0.85), 5200.0]]},
+		"schein": Vector3(0.40, 0.29, 0.21), "stein_a": Vector3(0.50, 0.44, 0.38), "stein_b": Vector3(0.42, 0.38, 0.36)},
 }
 
 var art := "erde"

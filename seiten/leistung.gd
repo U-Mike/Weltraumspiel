@@ -4,15 +4,15 @@ extends Seite
 const EINSCHWINGEN := 1.5
 const MESSEN := 5.0
 ## Name, Augen, Schaerfestufe, direkte Ausgabe (spart einen Kopiervorgang, nur Android), weggelassener Teil.
-## Gemessen wird mitten in den Saturnringen, die letzte Stufe zum Vergleich im Erdorbit.
+## Gemessen wird mitten in den Saturnringen, die letzten drei Stufen zum Vergleich an anderen Orten.
 const STUFEN := [
 	["2D  1280 x 720", 1, 4, true, ""],
 	["3D  2 mal 640 x 360", 2, 0, true, ""],
 	["3D  2 mal 960 x 540", 2, 2, true, ""],
 	["3D  2 mal 1280 x 720", 2, 4, true, ""],
 	["  ohne Saturn und Himmel", 2, 4, true, "himmel"],
-	["  ohne Eisbrocken", 2, 4, true, "felder"],
-	["  ohne Schiff", 2, 4, true, "schiff"],
+	["  Mars-Canyon", 2, 4, true, "mars"],
+	["  Jupiter-Wolken", 2, 4, true, "jupiter"],
 	["  Erdorbit", 2, 4, true, "erde"],
 ]
 
@@ -70,8 +70,10 @@ func _weiter() -> void:
 	haupt.stereo.stufe = s[2]
 	haupt.stereo.augen_erzwingen = s[1]
 	haupt.stereo.direkt = s[3]
-	if s[4] == "erde":
-		_welt_bauen(Orbitflug.new(7))
+	match s[4]:
+		"mars": _welt_bauen(Marsflug.new(7, {"abschnitt": Marsflug.STEINE}))
+		"jupiter": _welt_bauen(Jupiterflug.new(7, {"abschnitt": Jupiterflug.SUCHE}))
+		"erde": _welt_bauen(Orbitflug.new(7))
 	_welt.weglassen(s[4])
 	_oben.text = "Leistungstest %d von %d:   %s\nBitte nichts drücken …" % [_nr + 1, STUFEN.size(), s[0].strip_edges()]
 	haupt.stereo.ui_neu()

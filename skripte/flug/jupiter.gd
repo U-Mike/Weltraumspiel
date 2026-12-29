@@ -5,7 +5,7 @@ extends Missionsflug
 
 enum { ANFLUG, SUCHE, SONDE, AUFSTIEG }
 const ABSCHNITTE: Array[String] = ["Anflug auf Jupiter", "Signale im Wolkenmeer", "Die verlorene Sonde", "Zurück ans Licht"]
-const KAPSELN := 3
+const KAPSELN := 5
 const SICHT := 340.0
 
 var _himmel_oben: Himmel
@@ -105,7 +105,7 @@ func _abschnitt_beginnen(nr: int) -> void:
 			_mond_fest.ort = _mond.position
 			_mond_fest.da = true
 		SUCHE:
-			funk.emit("DR. OKORO", "Unsere Sonde ist zerbrochen. Drei Datenkapseln treiben an Ballons durch die Wolken.")
+			funk.emit("DR. OKORO", "Unsere Sonde ist zerbrochen. Fünf Datenkapseln treiben an Ballons durch die Wolken.")
 			funk.emit("DR. OKORO", "Der Balken oben zeigt ihr Funksignal. Dreh das Schiff dorthin, wo er wächst!")
 			_pause = 2.0
 			_blitz_pause = 14.0
@@ -169,7 +169,7 @@ func _eintauchen(delta: float) -> void:
 
 func _kapsel_stellen(nochmal := false) -> void:
 	var seite := 1.0 if (zaehler + _keim) % 2 else -1.0
-	var r := _kurs_jetzt() * Basis(Vector3.UP, seite * (0.2 if nochmal else 0.55 + 0.18 * zaehler)) * Vector3(0, 0, -330.0 if nochmal else -560.0)
+	var r := _kurs_jetzt() * Basis(Vector3.UP, seite * (0.2 if nochmal else 0.55 + 0.18 * (zaehler % 3))) * Vector3(0, 0, -330.0 if nochmal else -560.0)
 	var q := ort + r
 	_kapsel.position = Vector3(q.x, maxf(_boden.gipfel(q.x, q.z, 40.0) + 24.0, 0.0), q.z)
 	_kapsel.visible = false
