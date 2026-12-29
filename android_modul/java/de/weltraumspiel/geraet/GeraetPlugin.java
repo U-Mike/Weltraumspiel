@@ -373,7 +373,8 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 			for (String art : new String[] { Intent.ACTION_INSTALL_PACKAGE, Intent.ACTION_VIEW }) {
 				Intent i = new Intent(art);
 				i.setDataAndType(uri, "application/vnd.android.package-archive");
-				i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+				// CLEAR_TASK: Sonst holt Android einen alten, halb fertigen Dialog wieder nach vorn.
+				i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
 				try {
 					activity.startActivity(i);
 					return "";

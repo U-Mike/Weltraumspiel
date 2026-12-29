@@ -159,19 +159,23 @@ print(json.dumps({"tag_name": "v" + sys.argv[2], "assets": [{"name": "Weltraumsp
 PY
 taste 4; seite optionen 2; taste 23; warte_auf UPDATE-GEFUNDEN 2 60; taste 23; warte_auf UPDATE-BEREIT 2 240
 # Ohne Erlaubnis fragt Android nach und fuehrt in seine Einstellungen.
-taste 23; foto 23_erlaubnis 6; knopf || echo "Hinweis: Erlaubnis-Dialog sieht anders aus"; foto 24_einstellung 5
-# Die Erlaubnis beendet die App. Danach muss die geladene Datei noch da sein.
-adb shell appops set "$paket" REQUEST_INSTALL_PACKAGES allow
+sterben() { adb logcat -d -b main,system,crash,events | grep -E "Fatal signal|FATAL|am_kill|am_proc_died|am_crash|Killing|lowmemorykiller|lmkd" | grep -E "$paket|signal|FATAL" | cut -c1-220 | tail -"${1:-8}" || true; }
+taste 23; foto 23_erlaubnis 6; echo "App nach dem Dialog: $(adb shell pidof "$paket" || echo beendet)"; sterben
+if knopf; then
+	sleep 4; taste 23; foto 24_einstellung 3; taste 4; foto 25_nach_erlaubnis 5
+	echo "Recht: $(adb shell appops get "$paket" REQUEST_INSTALL_PACKAGES)"; sterben 3
+fi
+# Hier abbrechen, wie jemand, bei dem sich das Spiel dabei geschlossen hat. Die geladene Datei muss noch da sein.
 adb shell input keyevent 3; adb shell am force-stop "$paket"; sleep 2
 starten; warte_auf APP-BEREIT 2 90
 taste 20 20 20 23; seite optionen 3; taste 19 23; warte_auf UPDATE-BEREIT 3 60
 echo "Vorher: Version $(code)"
-taste 23; foto 25_dialog 6; knopf || { foto 98_dialog_fehlt 0; echo "FEHLER: Androids Dialog kam nicht"; exit 1; }
-foto 26_installiert 12
+taste 23; foto 26_dialog 6; knopf || { foto 98_dialog_fehlt 0; echo "FEHLER: Androids Dialog kam nicht"; exit 1; }
+foto 28_installiert 12
 for _ in $(seq 30); do [ "$(code)" != 1 ] && break; sleep 2; done
 echo "Nachher: Version $(code)"
 [ "$(code)" != 1 ] || { echo "FEHLER: Update wurde nicht installiert"; exit 1; }
 starten; warte_auf APP-BEREIT 3 90; laeuft "Start nach dem Update"
-taste 20 20 20 23; seite optionen 4; foto 27_neu 1
+taste 20 20 20 23; seite optionen 4; foto 29_neu 1
 protokoll_pruefen logcat.txt
 echo "EMULATORTEST BESTANDEN"
