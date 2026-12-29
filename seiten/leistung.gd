@@ -45,7 +45,9 @@ func _welt_bauen(neu: Flugwelt) -> void:
 	_welt.automatik = true
 	_welt.kopf = haupt.stereo
 	haupt.stereo.add_sibling(_welt)
-	_welt.vorspann_ueberspringen()
+	# Wer mitten in einer Mission einsteigt, hat keinen Vorspann und steht schon am richtigen Platz.
+	if _welt.im_vorspann:
+		_welt.vorspann_ueberspringen()
 
 
 func ende() -> void:
