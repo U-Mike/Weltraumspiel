@@ -1,0 +1,109 @@
+class_name Gelaende
+extends Node3D
+## Landschaft, die sich in alle Richtungen wiederholt. Die Felder ruecken mit dem Schiff mit und
+## werden in der Ferne groeber. Netze und Hoehen baut werkzeuge/gelaende_bauen.gd.
+
+const FELD := 320.0
+const RASTER := 10.0
+## Aussehen je Landschaft
+const WERTE := {
+	"mond": {"kornkraft": 0.75, "kornmass": 53.0},
+	"mars": {"kruemmung": 0.00001, "rand": Vector2(1400, 1600), "dunst": Vector2(150, 1500), "dunstfarbe": Color(0.86, 0.62, 0.43), "kornkraft": 0.45, "kornmass": 47.0},
+	"jupiter": {"kruemmung": 0.00003, "dunst": Vector2(100, 1150), "dunstfarbe": Color(0.86, 0.66, 0.50), "kornkraft": 0.0},
+}
+
+var name_ := ""
+var material: ShaderMaterial
+var _nx := 0
+var _nz := 0
+var _hoehen := PackedFloat32Array()
+var _netze: MeshLibrary
+var _felder: Array[MeshInstance3D] = []
+var _fein := PackedInt32Array()
+var _fx := 0
+var _fz := 0
+
+
+func _init(name__: String, werte := {}) -> void:
+	name_ = name__
+	_netze = load("res://netze/gelaende_%s.res" % name_)
+	_nx = _netze.get_meta("breite")
+	_nz = _netze.get_meta("laenge")
+	_hoehen = _netze.get_meta("hoehen")
+	_fx = roundi(_nx * RASTER / FELD)
+	_fz = roundi(_nz * RASTER / FELD)
+	var w := {"karte": load("res://grafik/gelaende_%s.jpg" % name_), "korn": load("res://grafik/oberflaeche.png"), "groesse": Vector2(_nx, _nz) * RASTER}
+	w.merge(werte, true)
+	material = Himmel.material("boden", w)
+	for i in _fx * _fz:
+		var k := MeshInstance3D.new()
+		k.material_override = material
+		k.custom_aabb = AABB(Vector3(0, -420, 0), Vector3(FELD, 640, FELD))
+		k.visible = false
+		add_child(k)
+		_felder.append(k)
+		_fein.append(-1)
+
+
+## Hoehe des Bodens an dieser Stelle.
+func hoehe(x: float, z: float) -> float:
+	var u := x / RASTER
+	var v := z / RASTER
+	var i := floori(u)
+	var j := floori(v)
+	var fu := u - i
+	var fv := v - j
+	var i0 := posmod(i, _nx)
+	var i1 := posmod(i + 1, _nx)
+	var j0 := posmod(j, _nz) * _nx
+	var j1 := posmod(j + 1, _nz) * _nx
+	return lerpf(lerpf(_hoehen[j0 + i0], _hoehen[j0 + i1], fu), lerpf(_hoehen[j1 + i0], _hoehen[j1 + i1], fu), fv)
+
+
+func normale(x: float, z: float) -> Vector3:
+	return Vector3(hoehe(x - 6.0, z) - hoehe(x + 6.0, z), 12.0, hoehe(x, z - 6.0) - hoehe(x, z + 6.0)).normalized()
+
+
+## Hoechster Punkt im Umkreis, damit Ringe und Ziele nicht im Hang stecken.
+func gipfel(x: float, z: float, weit: float) -> float:
+	var h := hoehe(x, z)
+	for i in 8:
+		var r := Vector2.from_angle(TAU * i / 8.0) * weit
+		h = maxf(h, maxf(hoehe(x + r.x, z + r.y), hoehe(x + r.x * 0.5, z + r.y * 0.5)))
+	return h
+
+
+## Sucht im Umkreis die Stelle mit dem niedrigsten Boden.
+func senke(x: float, z: float, weit: float) -> Vector2:
+	var best := Vector2(x, z)
+	var tief := gipfel(x, z, 20.0)
+	for r: float in [0.35, 0.7, 1.0]:
+		for i in 10:
+			var p := Vector2(x, z) + Vector2.from_angle(TAU * i / 10.0) * weit * r
+			var h := gipfel(p.x, p.y, 20.0)
+			if h < tief:
+				tief = h
+				best = p
+	return best
+
+
+func folgen(ort: Vector3) -> void:
+	material.set_shader_parameter("mitte", ort)
+	var bx := _nx * RASTER
+	var bz := _nz * RASTER
+	for j in _fz:
+		for i in _fx:
+			var nr := j * _fx + i
+			# Das Abbild dieses Felds, dessen Mitte dem Schiff am naechsten liegt.
+			var x := i * FELD + bx * roundf((ort.x - (i + 0.5) * FELD) / bx)
+			var z := j * FELD + bz * roundf((ort.z - (j + 0.5) * FELD) / bz)
+			var d := Vector2(maxf(absf(x + FELD * 0.5 - ort.x) - FELD * 0.5, 0.0), maxf(absf(z + FELD * 0.5 - ort.z) - FELD * 0.5, 0.0)).length()
+			var k := _felder[nr]
+			k.visible = d < 1250.0
+			if not k.visible:
+				continue
+			k.position = Vector3(x, 0, z)
+			var fein := 0 if d < 240.0 else (1 if d < 620.0 else 2)
+			if fein != _fein[nr]:
+				_fein[nr] = fein
+				k.mesh = _netze.get_item_mesh(nr * 3 + fein)

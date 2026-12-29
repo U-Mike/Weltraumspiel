@@ -5,6 +5,7 @@ extends Node
 const MENUE := preload("res://seiten/hauptmenue.gd")
 const UPDATE := preload("res://seiten/update.gd")
 const DIAGNOSE := preload("res://seiten/diagnose.gd")
+const KARTE := preload("res://seiten/karte.gd")
 
 var stereo: Stereo
 var seite: Seite
@@ -16,6 +17,8 @@ var menue_wahl := 0
 ## Welcher Planet im Hauptmenue zu sehen ist: der zuletzt besuchte.
 var menue_ort := "erde"
 var diagnose_wahl := 0
+## Zuletzt gewaehlter Ort auf der Karrierekarte.
+var karte_wahl := ""
 
 const ERGEBNIS_DATEI := "user://ergebnisse.txt"
 var _war_doppelbreit := false
@@ -38,6 +41,10 @@ func _ready() -> void:
 
 func menue() -> void:
 	oeffnen(MENUE.new())
+
+
+func karte() -> void:
+	oeffnen(KARTE.new())
 
 
 func diagnose() -> void:

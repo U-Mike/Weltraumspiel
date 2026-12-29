@@ -34,6 +34,7 @@ var _brocken: Array[MeshInstance3D] = []
 var _mat: Array[ShaderMaterial] = []
 var _menge_von := PackedInt32Array()
 var _seite := PackedVector3Array()
+var _leer := false
 ## Kleine Brocken, Bruchstuecke, Meteore, Kristalle
 var _knoten: Array[MultiMeshInstance3D] = []
 var _stueck_menge: MultiMesh
@@ -42,14 +43,15 @@ var _kristall_menge: MultiMesh
 var _zufall := RandomNumberGenerator.new()
 
 
-func _init(keim := 1, dicke := 0.0) -> void:
+## leer: keine schwebenden Brocken, nur Bruchstuecke, Meteore und Kristalle (ueber festem Boden).
+func _init(keim := 1, dicke := 0.0, leer := false) -> void:
 	flach = dicke
 	if flach > 0.0:
 		frei_radius = 0.0
 	_zufall.seed = keim
 	var stein := Himmel.material("brocken", {"oberflaeche": load("res://grafik/oberflaeche.png"), "feld": FELD})
 	_mat.append(stein)
-	for sorte in _sorten().size():
+	for sorte in 0 if leer else _sorten().size():
 		var s: Array = _sorten()[sorte]
 		for i: int in s[1]:
 			var k := MeshInstance3D.new()
@@ -67,7 +69,7 @@ func _init(keim := 1, dicke := 0.0) -> void:
 			leben.append(0.0)
 			_seite.append(Vector3.ONE * 1e6) # Damit der erste Schritt jeden Brocken aufstellt.
 	# Kleine Brocken nur fuers Auge, ohne Treffer.
-	var viele := 170 if flach > 0.0 else 60
+	var viele := 1 if leer else (170 if flach > 0.0 else 60)
 	var klein := _menge(load("res://netze/eis_klein.res" if flach > 0.0 else "res://netze/fels_klein.res"), viele, "fels", 190.0 if flach > 0.0 else 150.0)
 	_mat[-1].set_shader_parameter("flach", 1.0 if flach > 0.0 else 0.0)
 	for i in viele:
@@ -76,6 +78,8 @@ func _init(keim := 1, dicke := 0.0) -> void:
 			wo.y = _zufall.randfn() * flach * 0.40
 		klein.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _zufall.randf_range(0.12, 0.45) * (1.5 if flach > 0.0 else 1.0)), wo))
 		klein.set_instance_custom_data(i, Color(_zufall.randf(), _zufall.randf(), _zufall.randf(), _zufall.randf()))
+	_knoten[0].visible = not leer
+	_leer = leer
 	_stueck_menge = _menge(load("res://netze/fels_mittel.res"), STUECKE, "fels", 0.0)
 	_meteor_menge = _menge(load("res://netze/fels_klein.res"), STUECKE, "fels", 0.0)
 	_mat[-1].set_shader_parameter("gluehen", Vector3(1.5, 0.45, 0.08))
@@ -142,6 +146,16 @@ func neu_aufstellen(schiff: Vector3) -> void:
 		var r := lage(i, schiff)
 		if r.length() > 110.0:
 			_erneuern(i, schiff + r)
+
+
+## Raeumt alle schwebenden Brocken weg, zum Beispiel beim Eintauchen in Wolken.
+func leeren() -> void:
+	hoechstens = 0
+	_leer = true
+	_knoten[0].visible = false
+	for i in orte.size():
+		leben[i] = 0.0
+		_brocken[i].visible = false
 
 
 ## Lage des Brockens relativ zum Schiff.
@@ -213,6 +227,7 @@ func schritt(delta: float, zeit: float, schiff: Vector3, vorn: Vector3, ziel: Ar
 func alles_zeigen() -> void:
 	for k in _knoten:
 		k.visible = true
+	_knoten[0].visible = not _leer
 
 
 func _stueck_zeigen(i: int, weg: bool) -> void:

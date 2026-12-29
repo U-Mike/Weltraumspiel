@@ -14,16 +14,70 @@ const SATURN := Vector3(-0.62, 0.0, -0.785)
 const SATURN_WEIT := 3260.0
 const SATURN_RADIUS := 1455.0
 
+## Blick aus der Umlaufbahn. karte, radius, hin (Richtung), sonne, dreh (Laengengrad vorn), dunst, dazu Monde als
+## [Karte, Radius, Richtung, Entfernung]. schein, stein_a und stein_b faerben Schiff und Brocken.
+const ORTE := {
+	"mond": {"karte": "mond", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.75, 0.35, 0.10), "dreh": 170.0, "hell": 0.80, "weich": 0.02,
+		"schein": Vector3(0.10, 0.10, 0.11), "stein_a": Vector3(0.44, 0.43, 0.42), "stein_b": Vector3(0.36, 0.36, 0.37)},
+	"mars": {"karte": "mars", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.55, 0.62, 0.30), "dunst": Color(0.75, 0.45, 0.30), "hell": 1.02,
+		"schein": Vector3(0.26, 0.15, 0.09), "stein_a": Vector3(0.52, 0.32, 0.22), "stein_b": Vector3(0.42, 0.29, 0.22), "monde": [["oberflaeche", 34.0, Vector3(-0.25, 0.22, -0.94), 2600.0]]},
+	"guertel": {"sonne": Vector3(-0.62, 0.34, -0.52), "kern": 0.032, "schein": Vector3(0.07, 0.07, 0.08), "stein_a": Vector3(0.52, 0.44, 0.36), "stein_b": Vector3(0.36, 0.36, 0.39),
+		"monde": [["merkur", 230.0, Vector3(0.50, -0.20, -0.84), 3000.0]]},
+	"jupiter": {"karte": "jupiter", "radius": 1650.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.72, 0.30, 0.42), "dreh": 25.0, "dunst": Color(0.55, 0.42, 0.32), "hell": 0.92, "flach": 0.935, "kern": 0.022,
+		"schein": Vector3(0.30, 0.23, 0.17), "stein_a": Vector3(0.50, 0.44, 0.38), "stein_b": Vector3(0.42, 0.40, 0.40),
+		"monde": [["io", 120.0, Vector3(-0.34, 0.20, -0.92), 2300.0], ["europa", 62.0, Vector3(-0.62, 0.05, -0.78), 2500.0], ["ganymed", 46.0, Vector3(-0.10, 0.42, -0.90), 2900.0]]},
+	"merkur": {"karte": "merkur", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.78, 0.30, -0.35), "dreh": 60.0, "hell": 1.35, "weich": 0.02, "kern": 0.17,
+		"schein": Vector3(0.12, 0.10, 0.08), "stein_a": Vector3(0.46, 0.42, 0.37), "stein_b": Vector3(0.36, 0.34, 0.32)},
+	"venus": {"karte": "venus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.82, 0.30, 0.20), "dunst": Color(1.0, 0.85, 0.55), "hell": 0.80, "kern": 0.12,
+		"schein": Vector3(0.36, 0.30, 0.20), "stein_a": Vector3(0.50, 0.42, 0.30), "stein_b": Vector3(0.40, 0.36, 0.30)},
+	"uranus": {"karte": "uranus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.66, 0.30, 0.52), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0,
+		"schein": Vector3(0.14, 0.24, 0.27), "stein_a": Vector3(0.42, 0.46, 0.50), "stein_b": Vector3(0.36, 0.38, 0.42)},
+	"neptun": {"karte": "neptun", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.70, 0.45, 0.40), "dunst": Color(0.35, 0.55, 1.0), "hell": 0.80, "kern": 0.010,
+		"schein": Vector3(0.08, 0.13, 0.32), "stein_a": Vector3(0.42, 0.46, 0.56), "stein_b": Vector3(0.36, 0.38, 0.46)},
+	"pluto": {"karte": "pluto", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.62, 0.45, 0.45), "dreh": -8.0, "dunst": Color(0.25, 0.42, 0.75), "hell": 0.95, "weich": 0.04, "kern": 0.008,
+		"schein": Vector3(0.10, 0.09, 0.09), "stein_a": Vector3(0.56, 0.50, 0.46), "stein_b": Vector3(0.42, 0.40, 0.42), "monde": [["merkur", 210.0, Vector3(-0.42, 0.24, -0.87), 3000.0]]},
+	# Karrierekarte: nur Sterne, die Planeten stellt die Seite selbst auf.
+	"karte": {"sonne": Vector3(-0.72, 0.38, 0.58), "schein": Vector3(0.08, 0.09, 0.12), "stein_a": Vector3(0.52, 0.44, 0.36), "stein_b": Vector3(0.36, 0.36, 0.39)},
+	# --- Unten auf der Oberflaeche. sonne muss zu werkzeuge/gelaende_backen.py passen.
+	"mond_boden": {"sonne": Vector3(-0.62, 0.36, -0.45), "erde": Vector3(0.36, 0.30, -0.88), "schein": Vector3(0.10, 0.10, 0.11), "stein_a": Vector3(0.46, 0.45, 0.43), "stein_b": Vector3(0.38, 0.38, 0.39)},
+	"mars_boden": {"sonne": Vector3(0.55, 0.62, 0.45), "dom": [Color(0.86, 0.62, 0.43), Color(0.50, 0.36, 0.30), Color(0.84, 0.60, 0.41), Color(1.0, 0.92, 0.85)],
+		"schein": Vector3(0.36, 0.24, 0.16), "stein_a": Vector3(0.52, 0.27, 0.16), "stein_b": Vector3(0.42, 0.24, 0.16)},
+	"jupiter_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "dom": [Color(0.86, 0.66, 0.50), Color(0.26, 0.24, 0.34), Color(0.80, 0.60, 0.45), Color(1.0, 0.80, 0.55)],
+		"schein": Vector3(0.40, 0.29, 0.21), "stein_a": Vector3(0.50, 0.44, 0.38), "stein_b": Vector3(0.42, 0.38, 0.36), "monde": [["io", 170.0, Vector3(0.40, 0.34, -0.85), 5200.0]]},
+}
+
 var art := "erde"
 var sonne := Vector3.UP
 var _ebene: Node3D
+var _planet: Node3D
+## Richtung zum Planeten, sein Licht, zwei Steinfarben
+var _schein := []
 var _fern := Node3D.new()
 var _ringe: ShaderMaterial
 
 
 func _init(wo := "erde") -> void:
 	art = wo
-	sonne = (SONNE_SATURN if wo == "saturn" else SONNE_ERDE).normalized()
+	var o: Dictionary = ORTE.get(wo, {})
+	sonne = (o.get("sonne", SONNE_SATURN if wo == "saturn" else SONNE_ERDE) as Vector3).normalized()
+	if o.has("dom"):
+		var f: Array = o["dom"]
+		_koerper(_kugel(8200.0, 48, 32), "dom", {"horizont": f[0], "zenit": f[1], "unten": f[2], "schein": f[3]}, Vector3.ZERO, self).material_override.render_priority = 20
+	else:
+		_sterne()
+	var schein := _koerper(QuadMesh.new(), "schein", {"farbe": Color(1.0, 0.84, 0.62), "kern": o.get("kern", 0.075 if wo in ["erde", "mond", "mond_boden"] else 0.03)}, sonne * 6500.0, self)
+	schein.scale = Vector3.ONE * 2600.0
+	schein.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
+	if wo == "saturn":
+		_saturn()
+	elif o.is_empty():
+		_erde()
+	else:
+		_ort(o)
+	leuchten()
+
+
+func _sterne() -> void:
 	_fern.rotation_degrees = Vector3(35, 60, 20)
 	_fern.scale = Vector3.ONE * 1.2 # Knapp vor der Sichtgrenze (9000), sonst verdeckt die Milchstrasse ferne Ringe.
 	add_child(_fern)
@@ -31,13 +85,37 @@ func _init(wo := "erde") -> void:
 	k.material_override.render_priority = 20
 	k = _koerper(load("res://netze/sterne.res"), "sterne", {}, Vector3.ZERO, _fern)
 	k.material_override.render_priority = -20
-	var schein := _koerper(QuadMesh.new(), "schein", {"farbe": Color(1.0, 0.84, 0.62), "kern": 0.075 if wo == "erde" else 0.03}, sonne * 6500.0, self)
-	schein.scale = Vector3.ONE * 2600.0
-	schein.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
-	if wo == "saturn":
-		_saturn()
-	else:
-		_erde()
+
+
+## Planet nach der Tabelle ORTE. Das Netz zeigt mit -Z zum Betrachter, dort ist die Mitte der Karte.
+func _ort(o: Dictionary) -> void:
+	var hin: Vector3 = (o.get("hin", Vector3.DOWN) as Vector3).normalized()
+	if o.has("karte"):
+		_planet = _kugelbild(o["karte"], o["radius"], hin * ERDE_WEIT, o.get("dreh", 0.0), o)
+		_planet.basis = _planet.basis * Basis(Vector3.BACK, deg_to_rad(o.get("kippen", 8.0)))
+		_planet.scale = Vector3(1, o.get("flach", 1.0), 1)
+		if o.has("dunst"):
+			var luft := _koerper(_kugel(o["radius"] * 1.035, 80, 40), "luft", {"schaerfe": 3.6, "farbe": o["dunst"]}, _planet.position, self)
+			luft.scale = Vector3(1, o.get("flach", 1.0), 1)
+			luft.material_override.render_priority = -5
+	if o.has("erde"):
+		_planet = _koerper(_kugel(300.0, 48, 24), "erde", {"karte": load("res://grafik/erde_orbit.jpg")}, (o["erde"] as Vector3).normalized() * ERDE_WEIT, self)
+		_planet.basis = Basis(Vector3(0.35, 0.1, 1.0).normalized(), 0.55) * Basis(Vector3.UP, deg_to_rad(107.0))
+		_planet.material_override.render_priority = 5
+		_koerper(_kugel(318.0, 48, 24), "luft", {"schaerfe": 3.0}, _planet.position, self).material_override.render_priority = -5
+	for m: Array in o.get("monde", []):
+		_kugelbild(m[0], m[1], (m[2] as Vector3).normalized() * m[3], 0.0, {"hell": 0.95, "weich": 0.05})
+	_schein = [hin, o["schein"], o["stein_a"], o["stein_b"]]
+
+
+func _kugelbild(karte: String, r: float, wo: Vector3, dreh: float, o: Dictionary) -> MeshInstance3D:
+	var fein := 80 if r > 600.0 else 36
+	var bild: Texture2D = load("res://grafik/%s.%s" % [karte, "png" if karte == "oberflaeche" else "jpg"])
+	var k := _koerper(_kugel(r, fein, fein / 2), "planet", {"karte": bild, "dunst": o.get("dunst", Color.BLACK), "hell": o.get("hell", 1.5), "weich": o.get("weich", 0.10),
+		"stauchung": Vector3(1, o.get("flach", 1.0), 1)}, wo, self)
+	k.basis = Basis.looking_at(-wo) * Basis(Vector3.UP, deg_to_rad(dreh))
+	k.material_override.render_priority = 5
+	return k
 
 
 func _erde() -> void:
@@ -51,7 +129,7 @@ func _erde() -> void:
 	var mond := _koerper(_kugel(115.0, 32, 16), "mond", {"bild": load("res://grafik/mond.jpg")}, MOND.normalized() * 3000.0, self)
 	mond.basis = Basis(Vector3.UP, deg_to_rad(200.0))
 	mond.material_override.render_priority = 5
-	_licht(ERDE, Vector3(0.11, 0.17, 0.27), Vector3(0.50, 0.43, 0.37), Vector3(0.40, 0.42, 0.46))
+	_schein = [ERDE, Vector3(0.11, 0.17, 0.27), Vector3(0.50, 0.43, 0.37), Vector3(0.40, 0.42, 0.46)]
 
 
 func _saturn() -> void:
@@ -84,19 +162,23 @@ func _saturn() -> void:
 	k.material_override.render_priority = 5
 	var luft := _koerper(_kugel(68.0, 24, 12), "luft", {"schaerfe": 2.4, "farbe": Color(1.0, 0.62, 0.25)}, k.position, self)
 	luft.material_override.render_priority = -5
-	_licht(SATURN, Vector3(0.36, 0.31, 0.24), Vector3(0.78, 0.88, 1.0), Vector3(1.0, 0.95, 0.88))
+	_schein = [SATURN, Vector3(0.36, 0.31, 0.24), Vector3(0.78, 0.88, 1.0), Vector3(1.0, 0.95, 0.88)]
 
 
-func _licht(planet: Vector3, schein: Vector3, a: Vector3, b: Vector3) -> void:
+## Stellt das Licht fuer Schiff und Brocken auf diesen Ort ein. Noetig nach dem Wechsel zwischen zwei Himmeln.
+func leuchten() -> void:
 	RenderingServer.global_shader_parameter_set("sonne", sonne)
-	RenderingServer.global_shader_parameter_set("erdschein", planet.normalized())
-	RenderingServer.global_shader_parameter_set("scheinfarbe", schein)
-	RenderingServer.global_shader_parameter_set("stein_a", a)
-	RenderingServer.global_shader_parameter_set("stein_b", b)
+	RenderingServer.global_shader_parameter_set("erdschein", (_schein[0] as Vector3).normalized())
+	RenderingServer.global_shader_parameter_set("scheinfarbe", _schein[1])
+	RenderingServer.global_shader_parameter_set("stein_a", _schein[2])
+	RenderingServer.global_shader_parameter_set("stein_b", _schein[3])
 
 
 ## Die Ferne folgt fast ganz, darum kommt der Planet beim Fliegen langsam naeher.
 func folgen(ort: Vector3) -> void:
+	if art.contains("_"):
+		position = ort # Vom Boden aus rueckt nichts am Himmel naeher.
+		return
 	if _ebene == null:
 		position = ort - (ort / 9.0).limit_length(700.0)
 		return
@@ -107,11 +189,15 @@ func folgen(ort: Vector3) -> void:
 
 ## Die Sterne haengen an der Kamera, auch wenn sie weit weg vom Schiff steht.
 func sterne_folgen(kamera: Vector3) -> void:
+	if not _fern.is_inside_tree():
+		return # Unter dem Tageshimmel gibt es keine Sterne.
 	_fern.global_position = kamera
 
 
 ## Mitte des Planeten im Raum.
 func planet() -> Vector3:
+	if _planet != null:
+		return _planet.global_position
 	return _ebene.global_position if _ebene != null else global_position + ERDE.normalized() * ERDE_WEIT
 
 

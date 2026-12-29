@@ -22,6 +22,12 @@ class Sonderziel:
 
 
 ## Fester grosser Koerper, an dem das Schiff abprallt.
+	## Zielhilfe: So viel weiter (im Bogenmass) darf das Fadenkreuz danebenliegen.
+	var breit := 0.0
+	## Reichweite des Lasers fuer dieses Ziel.
+	var fern := 175.0
+
+
 class Hindernis:
 	var ort := Vector3.ZERO
 	var radius := 1.0
@@ -48,6 +54,13 @@ var rollen := 0.0
 var schub := 0.0
 ## Steuert sich selbst (Leistungstest und Pruefung).
 var automatik := false
+## Werte des Schiffs samt Ausbau, siehe skripte/schiffe.gd.
+var schiff := {}
+## Reisetempo und Boosttempo dieses Schiffs
+var reise := TEMPO
+var renn := TEMPO_BOOST
+## Wendigkeit: Hangar mal das, was die Mission gerade verlangt (Schlepplast).
+var last := 1.0
 ## Pruefung: Der Autopilot fliegt statt zum Ziel hierhin.
 var umweg: Variant = null
 
@@ -129,6 +142,13 @@ var _spaeter := {}
 
 func _init(keim := 0) -> void:
 	_keim = keim if keim != 0 else randi() % 100000 + 1
+	schiff_setzen(Spielstand.daten()["schiff"])
+
+
+func schiff_setzen(id: String) -> void:
+	schiff = Schiffe.werte(id)
+	reise = TEMPO * schiff["tempo"]
+	renn = TEMPO_BOOST * schiff["tempo"]
 
 
 func _ready() -> void:
@@ -140,17 +160,20 @@ func _ready() -> void:
 	add_child(_effekte)
 	var platten: Texture2D = load("res://grafik/oberflaeche.png")
 	add_child(_schiff)
-	_rumpf = _netz("schiff", {"oberflaeche": platten, "streulicht": 0.05}, _schiff)
-	for s: float in [-1.0, 1.0]:
-		var f := MeshInstance3D.new()
-		f.mesh = QuadMesh.new()
-		f.material_override = Himmel.material("schein", {"farbe": Color(0.30, 0.62, 1.0), "kern": 0.045})
-		f.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
-		f.position = Vector3(s * 1.18, -0.02, 2.95)
-		_schiff.add_child(f)
-		_flammen.append(f)
+	var lack := {"oberflaeche": platten, "streulicht": 0.05}
+	lack.merge(Schiffe.lackwerte(schiff["lack"]))
+	_rumpf = _netz(schiff["netz"], lack, _schiff)
+	for o: Vector3 in schiff["flammen"]:
+		for s: float in ([-1.0, 1.0] if o.x != 0.0 else [1.0]):
+			var f := MeshInstance3D.new()
+			f.mesh = QuadMesh.new()
+			f.material_override = Himmel.material("schein", {"farbe": schiff["glut"], "kern": 0.045})
+			f.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
+			f.position = Vector3(s * o.x, o.y, o.z)
+			_schiff.add_child(f)
+			_flammen.append(f)
 	add_child(_cockpit)
-	_netz("cockpit", {"oberflaeche": platten, "streulicht": 0.22}, _cockpit)
+	_netz(schiff["cockpit"], {"oberflaeche": platten, "streulicht": 0.22}, _cockpit)
 	var sch := _netz("cockpit_schirme", {}, _cockpit, "schirme")
 	_schirme = sch.material_override
 	_staub_bauen()
@@ -223,6 +246,16 @@ func _abspann(ende: Transform3D) -> Transform3D:
 ## Funksprueche und Hinweise am Anfang: [Sprecher oder leer, Text]
 func begruessung() -> Array:
 	return []
+
+
+## Boden, Sturm und Aehnliches. Liefert die Staerke eines Stosses oder 0.
+func _umgebung(_delta: float) -> float:
+	return 0.0
+
+
+## Letzte Korrektur der Kamera, zum Beispiel ueber den Boden heben.
+func _kamera_frei(blick: Transform3D) -> Transform3D:
+	return blick
 
 
 ## Was gerade zu tun ist, in wenigen Worten. Steht den ganzen Flug ueber oben in der Mitte.
@@ -333,7 +366,7 @@ func _staub_bauen() -> void:
 func vorspann_ueberspringen() -> void:
 	im_vorspann = false
 	zeit = maxf(zeit, vorspann_dauer)
-	tempo = TEMPO
+	tempo = reise
 
 
 ## Fuer den Leistungstest: laesst einen Teil weg, um zu messen, was er kostet.
@@ -361,7 +394,7 @@ func schritt(delta: float) -> void:
 	var vorn := -lage.z
 	ort += vorn * tempo * delta
 	var stoss := felder.schritt(delta, zeit, ort, vorn, ziel)
-	stoss = maxf(stoss, _abprallen(delta))
+	stoss = maxf(stoss, maxf(_abprallen(delta), _umgebung(delta)))
 	if stoss > 0.0 and not im_abspann:
 		_zusammenstoss(stoss)
 	_sonderziele_suchen(vorn)
@@ -390,9 +423,9 @@ func _sonderziele_suchen(vorn: Vector3) -> void:
 			continue
 		var r := s.ort - ort
 		var d := r.length()
-		if d > 175.0 or d < 1.0:
+		if d > s.fern or d < 1.0:
 			continue
-		var w := vorn.angle_to(r) - s.radius / d
+		var w := vorn.angle_to(r) - s.radius / d - s.breit
 		if w < best:
 			best = w
 			ziel.assign(["sonder", i, s.ort, s.radius])
@@ -446,7 +479,7 @@ func _lenken(delta: float) -> void:
 	for a in 2:
 		_gehalten[a] = _gehalten[a] + delta if e[a] != 0.0 else 0.0
 	var kraft := Vector2(smoothstep(0.0, 0.42, _gehalten.x), smoothstep(0.0, 0.42, _gehalten.y)) * 0.62 + Vector2(0.38, 0.38)
-	var stark := 0.55 + 0.09 * Einstellungen.empfindlichkeit
+	var stark: float = (0.55 + 0.09 * Einstellungen.empfindlichkeit) * float(schiff["wendig"]) * last
 	var soll := e * kraft * Vector2(0.98, 0.78) * stark
 	if stick:
 		soll = e * Vector2(1.15, 1.45) * stark
@@ -554,8 +587,8 @@ func _werte_nachfuehren(delta: float) -> void:
 	if will != _boost_an:
 		Klang.triebwerk(2.0 if will else 1.0)
 	_boost_an = will
-	boost = clampf(boost + (-0.24 if will else 0.085) * delta, 0.0, 1.0)
-	var soll := TEMPO_BOOST if will else TEMPO * (1.0 + (schub * (0.5 if schub > 0.0 else 0.6) if stick else 0.0))
+	boost = clampf(boost + (-0.24 / float(schiff["boost"]) if will else 0.085) * delta, 0.0, 1.0)
+	var soll := renn if will else reise * (1.0 + (schub * (0.5 if schub > 0.0 else 0.6) if stick else 0.0))
 	if im_vorspann or im_abspann:
 		soll = 30.0
 	tempo = lerpf(tempo, soll, 1.0 - exp(-(2.6 if will else 1.7) * delta))
@@ -591,7 +624,7 @@ func _schuss() -> void:
 	_feuer = FEUERPAUSE
 	_rohr = -_rohr
 	var gekippt := lage * Basis(Vector3.BACK, _roll)
-	var von := ort + gekippt * Vector3(2.15 * _rohr, -0.33, -1.2)
+	var von := ort + gekippt * (schiff["rohr"] as Vector3) * Vector3(_rohr, 1, 1)
 	if Einstellungen.cockpit:
 		von = ort + lage * Vector3(3.2 * _rohr, -2.4, -4.0)
 	var nach := ort - lage.z * 150.0
@@ -611,7 +644,7 @@ func _schuesse_ankommen() -> void:
 				var p := sonderziele[i].ort + (ort - sonderziele[i].ort).normalized() * sonderziele[i].radius
 				_effekte.blitz(p, 1.6 + sonderziele[i].radius * 0.3, zeit, 0.18, Color(0.35, 1.0, 0.8))
 				_effekte.splittern(p, 1.2, 2, zeit)
-				sonderziele[i].leben -= 1.0
+				sonderziele[i].leben -= schiff["laser"]
 				_sonder_treffer(i)
 			continue
 		var wo: Vector3 = ort + felder.lage(i, ort) if s[1] == "fels" else felder.stuecke[i][0]
@@ -622,7 +655,7 @@ func _schuesse_ankommen() -> void:
 		var rand := wo + (ort - wo).normalized() * r * 0.9
 		_effekte.blitz(rand, 1.0 + r * 0.25, zeit, 0.18, Color(0.35, 1.0, 0.6))
 		_effekte.splittern(rand, r * 0.35, 2, zeit)
-		felder.treffen(s[1], i, 1.0, zeit, ort)
+		felder.treffen(s[1], i, schiff["laser"], zeit, ort)
 
 
 ## Spezialfaehigkeit. Liefert false, wenn sie noch laedt.
@@ -665,7 +698,7 @@ func _zusammenstoss(r: float) -> void:
 	_treffer_licht = 1.0
 	_ruetteln = 1.0
 	combo = 0
-	schild -= clampf(0.10 + r * 0.035, 0.12, 0.40) * [0.6, 1.0, 1.45][Einstellungen.schwierigkeit]
+	schild -= clampf(0.10 + r * 0.035, 0.12, 0.40) * [0.6, 1.0, 1.45][Einstellungen.schwierigkeit] / float(schiff["schild"])
 	Klang.effekt("treffer")
 	if schild <= 0.0:
 		_schild_leer()
@@ -677,7 +710,7 @@ func _zusammenstoss(r: float) -> void:
 func _meteore(anzahl := 9) -> void:
 	meldung.emit("Achtung, Meteorschauer!", "warnung")
 	Klang.effekt("warnung")
-	felder.meteorschauer(ort, lage, TEMPO, zeit, anzahl + [-3, 0, 3][Einstellungen.schwierigkeit])
+	felder.meteorschauer(ort, lage, reise, zeit, anzahl + [-3, 0, 3][Einstellungen.schwierigkeit])
 
 
 # ---------------------------------------------------------------- Bild
@@ -693,10 +726,10 @@ func _darstellen(delta: float) -> void:
 	_schiff.visible = not innen and not _ohne_schiff
 	_cockpit.visible = innen and not _ohne_schiff
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("treffer", _treffer_licht)
-	var glut := 0.75 + 0.75 * (tempo - TEMPO) / (TEMPO_BOOST - TEMPO) + 0.06 * sin(zeit * 47.0)
+	var glut := 0.75 + 0.75 * (tempo - reise) / (renn - reise) + 0.06 * sin(zeit * 47.0)
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("glut", 1.0 + maxf(glut, 0.0))
 	for f in _flammen:
-		f.scale = Vector3.ONE * (2.4 + 2.2 * maxf(glut - 0.5, 0.0))
+		f.scale = Vector3.ONE * (2.4 + 2.2 * maxf(glut - 0.5, 0.0)) * float(schiff["flamme"])
 
 	# Die Kamera dreht verzoegert nach, dadurch schwingt das Schiff sichtbar in die Kurve.
 	var folge := 1.0 - exp(-(7.0 if innen else 4.2 + 3.5 * maxf(absf(_rate.y) - 0.7, 0.0)) * delta)
@@ -707,13 +740,14 @@ func _darstellen(delta: float) -> void:
 	if innen:
 		blick = Transform3D(lage * Basis(Vector3.BACK, kipp), ort + lage * zittern)
 		_cockpit.transform = Transform3D(blick.basis * Basis.from_euler(Vector3(-_rate.y, _rate.x, 0) * 0.022), blick.origin)
-		_schirme.set_shader_parameter("werte", Vector4(schild, boost, impuls, tempo / TEMPO_BOOST))
+		_schirme.set_shader_parameter("werte", Vector4(schild, boost, impuls, tempo / renn))
 		var wohin: Variant = zielort()
 		if wohin != null:
 			var r: Vector3 = (lage.inverse() * (wohin - ort)).normalized()
 			_schirme.set_shader_parameter("kurs", Vector2(r.x, -r.y).limit_length(1.0) if r.z < 0.0 else Vector2(r.x, -r.y).normalized())
 	else:
 		blick = Transform3D(_kamera_lage * Basis(Vector3.BACK, kipp), ort + _kamera_lage * (Vector3(0, 2.15, _kamera_weit) + zittern))
+	blick = _kamera_frei(blick)
 	if im_vorspann:
 		blick = _vorspann(blick)
 	elif im_abspann:

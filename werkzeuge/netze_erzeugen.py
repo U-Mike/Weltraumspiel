@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Erzeugt alle 3D-Koerper des Spiels aus Formeln: Schiff, Cockpit, Station, Felsen, Ring, Kristall.
 Ergebnis sind Rohdaten, die werkzeuge/netze_bauen.gd in Godot-Netze umwandelt.
-Aufruf: netze_erzeugen.py ZIELORDNER   (braucht numpy). Vorn ist -Z, oben +Y."""
+Aufruf: netze_erzeugen.py ZIELORDNER [NAME ...]   (braucht numpy). Vorn ist -Z, oben +Y."""
 import sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
@@ -11,10 +11,12 @@ ORANGE, CYAN, GLAS = (.90, .30, .04), (.15, .75, 1.), (.02, .045, .08)
 
 
 class Netz:
-    """Dreiecke mit Farbe. Alpha der Farbe: 0 = matt, 0.5 = glaenzend, 1 = leuchtet selbst."""
-    def __init__(s): s.p, s.f = [], []
+    """Dreiecke mit Farbe. Alpha der Farbe: 0 = matt, 0.5 = glaenzend, 1 = leuchtet selbst.
+    Bei Schiffen wird glaenzendes WEISS zum Hauptlack (0.6) und ORANGE zum Zierlack (0.7), beide lassen sich im Spiel umfaerben."""
+    def __init__(s, lack=False): s.p, s.f, s.lack = [], [], lack
 
     def dreieck(s, a, b, c, farbe, art=0.):
+        if s.lack and art == .5 and farbe in (WEISS, ORANGE): farbe, art = (1., 1., 1.), .6 if farbe == WEISS else .7
         s.p.append((a, b, c)); s.f.append((*farbe, art))
 
     def gitter(s, punkte, farbe, art=0., ring=True):
@@ -87,7 +89,7 @@ def fluegel(n, ecken, dicke, farbe, art=0., spalten=5, reihen=6):
 
 
 def schiff():
-    n = Netz()
+    n = Netz(True)
     q = [(-3.7, .04, .03, -.10), (-3.3, .15, .08, -.09), (-2.6, .30, .17, -.05), (-1.8, .44, .27, 0), (-1., .57, .37, .04), (-.2, .68, .43, .07),
          (.6, .76, .45, .08), (1.4, .78, .42, .08), (2.1, .66, .36, .07), (2.6, .50, .28, .06)]
     def rumpf(i, j):
@@ -122,20 +124,129 @@ def schiff():
     return n
 
 
-def cockpit():
+def duese(n, x, y, z, r, tiefe=.35, licht=(.35, .75, 1.)):
+    """Runde Schubduese mit gluehendem Inneren, Oeffnung nach hinten."""
+    k = lambda q, zz: oval(q, q, y, zz, 14, 2., x)
+    n.gitter([k(r * .82, z - tiefe * 1.6), k(r, z), k(r * .86, z + .02), k(r * .6, z - tiefe)], lambda i, j: DUNKEL if i else GRAU, .5)
+    n.deckel(k(r * .6, z - tiefe), licht, 1.)
+
+
+def albatros():
+    """Realistischer Langstreckenkreuzer: Kapsel, Gittertraeger, Kugeltanks, Sonnensegel, eine grosse Duese."""
+    n = Netz(True)
+    q = [(-3.5, .16, .16, .05), (-3.35, .34, .34, .05), (-2.5, .78, .74, .05), (-1.7, .92, .88, .05), (-1.0, .92, .88, .05), (-.75, .70, .66, .05)]
+    k = [oval(w, h, y, z, 16, 2.1) for z, w, h, y in q]
+    n.gitter(k, lambda i, j: DUNKEL if i == 0 else ORANGE if i == 3 and j % 2 else WEISS, .5); n.deckel(k[0], DUNKEL, 0, um=True); n.deckel(k[-1], GRAU)
+    ab = len(n.p)
+    n.kasten((.34, .62, -2.35), (.42, .30, .50), GLAS, .5, (28, 14, -22), .05); n.kasten((.80, .36, -1.75), (.10, .34, .46), GLAS, .5, (0, 12, -14), .03)
+    for y in (-.32, .42):                                                                                   # Gittertraeger
+        n.rohr((.34, y, -.8), (.34, y, 2.3), .05, .05, GRAU, 6, .5)
+        for i in range(5): n.rohr((.34, y, -.7 + i * .6), (.34, .42 if y < 0 else -.32, -.4 + i * .6), .025, .025, GRAU, 5)
+    for z, r, fa in ((.05, .50, WEISS), (1.15, .56, WEISS)):                                                 # Kugeltanks
+        kr = [[(.93 + r * np.sin(a) * np.cos(w), -.02 + r * np.cos(a), z + r * np.sin(a) * np.sin(w)) for w in np.arange(12) * np.pi / 6] for a in np.linspace(.02, np.pi - .02, 9)]
+        n.gitter([l[::-1] for l in kr], lambda i, j: ORANGE if i == 3 or i == 4 else fa, .5)
+    n.rohr((.3, .05, 1.7), (3.95, .05, 1.7), .06, .04, GRAU, 6, .5)                                          # Sonnensegel
+    for i in range(3):
+        x = 1.95 + i * .88
+        n.kasten((x, .05, 1.7), (.80, .03, 1.9), (.02, .05, .16), .5)
+        for g in (-.62, 0, .62): n.kasten((x, .075, 1.7 + g), (.80, .012, .03), GRAU)
+    n.kasten((3.93, .05, 1.7), (.05, .06, 1.95), ORANGE, .5)
+    n.kasten((.62, .60, 1.9), (.03, .75, 1.1), WEISS, .5, (0, 0, -40)); n.kasten((.62, -.55, 1.9), (.03, .75, 1.1), WEISS, .5, (0, 0, 40))
+    n.rohr((1.05, -.62, -.9), (1.05, -.62, -2.6), .07, .05, DUNKEL, 8, .5); n.kasten((.92, -.5, -1.1), (.2, .16, .5), GRAU)
+    n.spiegeln(ab)
+    duese(n, 0, .05, 2.95, .62, .32)
+    n.rohr((0, .05, 1.75), (0, .05, 2.4), .62, .50, WEISS, 14, .5, False)
+    n.kasten((0, 1.02, -1.35), (.08, .10, .5), GRAU); n.rohr((0, 1.05, -1.2), (0, 1.55, -1.0), .02, .02, GRAU, 5); n.kasten((0, 1.6, -1.0), (.07, .07, .07), (1., .12, .06), 1.)
+    return n
+
+
+def libelle():
+    """Wendiger Forscher: Glaskanzel vorn, schlanker Leib, vier schmale Fluegel, Sensorring."""
+    n = Netz(True)
+    k = [oval(w, h, y, z, 18, 2.) for z, w, h, y in [(-3.0, .03, .03, .02), (-2.85, .32, .30, .03), (-2.4, .60, .56, .06), (-1.8, .74, .70, .09), (-1.2, .70, .66, .10)]]
+    n.gitter(k, lambda i, j: GLAS if j < 10 or i > 1 and j != 13 else WEISS, .5)
+    l = [oval(w, h, y, z, 18, 2.2) for z, w, h, y in [(-1.2, .74, .70, .10), (-.95, .78, .74, .10), (-.3, .62, .58, .10), (.8, .38, .36, .10), (2.0, .26, .26, .12), (2.9, .22, .22, .14), (3.15, .14, .14, .14)]]
+    n.gitter(l, lambda i, j: ORANGE if i == 0 or i == 4 else DUNKEL if j in (4, 13) else WEISS, .5); n.deckel(l[-1], DUNKEL)
+    w = np.arange(33) * 2 * np.pi / 32                                                                      # Sensorring
+    n.gitter([[(r * np.cos(t), r * np.sin(t) + .1, z) for t in w[:-1]] for r, z in ((1.16, -.55), (1.24, -.42), (1.16, -.29), (1.08, -.42), (1.16, -.55))][::-1], lambda i, j: CYAN if j % 8 == 0 else WEISS, .5)
+    for t in (0.3, 2.84, 3.44, 5.98): n.rohr((.5 * np.cos(t), .5 * np.sin(t) + .1, -.42), (1.1 * np.cos(t), 1.1 * np.sin(t) + .1, -.42), .05, .04, GRAU, 6)
+    ab = len(n.p)
+    fa = lambda i, j: ORANGE if i == 4 else GRAU if j in (0, 5) else WEISS
+    fluegel(n, [(.45, .32, -.2), (.40, .32, .75), (3.7, 1.35, .55), (3.7, 1.35, 1.0)], .06, fa, .5)
+    fluegel(n, [(.35, -.05, .5), (.30, -.05, 1.5), (3.2, -.85, 1.6), (3.2, -.85, 2.0)], .06, fa, .5)
+    n.rohr((3.7, 1.35, .3), (3.7, 1.35, 1.25), .07, .05, DUNKEL, 8, .5); n.kasten((3.7, 1.35, .22), (.07, .07, .16), CYAN, 1.)
+    n.rohr((.62, -.42, .1), (.62, -.42, 1.6), .24, .20, WEISS, 12, .5); duese(n, .62, -.42, 1.95, .24, .12)
+    n.rohr((.55, -.52, -1.4), (.55, -.52, -2.3), .06, .045, DUNKEL, 8, .5)
+    n.kasten((.36, .42, 1.2), (.03, .03, 1.4), CYAN, 1.)
+    n.spiegeln(ab)
+    fluegel(n, [(0, .40, 1.9), (0, .34, 2.9), (0, 1.25, 2.7), (0, 1.25, 3.15)], .05, WEISS, .5, 3, 4)
+    return n
+
+
+def bueffel():
+    """Robuster Frachter: Fuehrerhaus, Rahmen, Container, vier Duesen."""
+    n = Netz(True)
+    q = [(-3.1, .75, .42, -.18), (-2.8, 1.02, .66, -.05), (-2.1, 1.16, .92, .10), (-1.2, 1.20, .98, .12), (-1.0, 1.05, .82, .10)]
+    k = [oval(w, h, y, z, 16, 4.5) for z, w, h, y in q]
+    n.gitter(k, lambda i, j: DUNKEL if i == 0 else ORANGE if i == 3 else WEISS, .5); n.deckel(k[0], DUNKEL, 0, um=True); n.deckel(k[-1], GRAU)
+    n.kasten((0, .58, -2.62), (1.55, .42, .10), GLAS, .5, (52, 0, 0)); n.kasten((0, -.42, -3.12), (1.5, .16, .10), GRAU)
+    n.kasten((0, .05, .9), (1.0, .9, 3.9), GRAU, 0, fase=.12, teile=3); n.kasten((0, .55, .8), (.6, .16, 3.4), DUNKEL)
+    ab = len(n.p)
+    n.kasten((.62, -.44, -3.16), (.24, .14, .06), (1., .92, .7), 1.); n.kasten((1.12, .52, -2.0), (.06, .36, .70), GLAS, .5)
+    for i, z in enumerate((-.25, 1.35)):                                                                    # Container
+        n.kasten((1.62, .02, z), (1.5, 1.25, 1.48), WEISS if i else ORANGE, .5, fase=.07)
+        for g in range(5): n.kasten((2.39, .02, z - .56 + g * .28), (.05, 1.05, .07), GRAU)
+        for g in range(5): n.kasten((1.62, .66, z - .56 + g * .28), (1.3, .05, .07), GRAU)
+        n.kasten((.86, .02, z), (.12, .5, .5), DUNKEL)
+    n.kasten((1.05, .05, 2.55), (1.25, 1.5, .75), DUNKEL, 0, fase=.15); n.kasten((1.05, .05, 2.2), (1.35, 1.6, .16), WEISS, .5, fase=.15)
+    for y in (-.40, .50): duese(n, 1.05, y, 3.15, .38, .16, (1., .62, .25))
+    n.rohr((1.35, -.72, -1.2), (1.35, -.72, -2.7), .12, .10, DUNKEL, 8, .5); n.rohr((1.35, -.72, -2.7), (1.35, -.72, -2.95), .14, .14, GRAU, 8, .5)
+    n.kasten((2.42, .70, -.95), (.05, .10, .10), (1., .55, .1), 1.)
+    n.spiegeln(ab)
+    n.rohr((0, 1.05, -1.4), (0, 1.35, -1.4), .05, .05, GRAU, 6); n.kasten((0, 1.42, -1.4), (.9, .12, .12), (1., .60, .15), 1.)
+    return n
+
+
+def falke():
+    """Schneller Jaeger: flacher Keil, nach vorn gepfeilte Fluegel, zwei lange Triebwerke."""
+    n = Netz(True)
+    q = [(-4.1, .03, .02, -.12), (-3.4, .17, .08, -.10), (-2.4, .36, .15, -.05), (-1.2, .56, .23, .0), (0, .74, .28, .03), (1.2, .82, .28, .03), (2.3, .66, .22, .02)]
+    k = [oval(w, h, y, z, 20, 1.6) for z, w, h, y in q]
+    n.gitter(k, lambda i, j: DUNKEL if j in (4, 5) and i > 2 else ORANGE if i == 1 or j in (2, 7) and i > 1 else GRAU if j > 10 else WEISS, .5); n.deckel(k[-1], DUNKEL)
+    ka = [oval(w, h, y, z, 12, 1.9) for z, w, h, y in [(-2.2, .02, .02, .08), (-1.8, .14, .11, .13), (-1.1, .22, .20, .20), (-.4, .20, .18, .26), (.4, .10, .08, .30), (.9, .02, .02, .30)]]
+    n.gitter(ka, GLAS, .5)
+    ab = len(n.p)
+    fluegel(n, [(.55, 0, .3), (.55, 0, 2.2), (3.6, -.10, -1.1), (3.6, -.10, -.55)], .11, lambda i, j: ORANGE if i == 4 or j == 0 else WEISS, .5)
+    fluegel(n, [(.3, -.04, -2.6), (.4, -.04, -2.0), (1.25, .10, -2.15), (1.25, .10, -1.85)], .035, ORANGE, .5, 2, 3)
+    fluegel(n, [(.80, .22, 1.3), (.80, .22, 2.6), (1.75, 1.25, 2.6), (1.75, 1.25, 3.15)], .05, lambda i, j: ORANGE if i == 2 else WEISS, .5, 3, 4)
+    t = [oval(w, w * .9, -.02, z, 14, 2.4, .98) for z, w in ((-.5, .20), (-.2, .32), (1.0, .37), (2.6, .33))]
+    n.gitter(t, lambda i, j: DUNKEL if i in (0, 2) and j % 7 == 0 else WEISS, .5); n.deckel(t[0], (.02, .02, .03), 0, um=True)
+    duese(n, .98, -.02, 3.0, .32, .16, (.65, .45, 1.))
+    n.rohr((3.6, -.10, -.4), (3.6, -.10, -1.9), .09, .05, DUNKEL, 8, .5); n.kasten((3.6, -.10, -1.95), (.05, .05, .12), (1., .25, .15), 1.)
+    n.kasten((.50, .20, .5), (.03, .03, 1.7), (1., .25, .12), 1.)
+    n.spiegeln(ab)
+    return n
+
+
+COCKPITS = {'cockpit': (ORANGE, DUNKEL, GRAU, CYAN), 'cockpit_albatros': ((.62, .62, .58), (.20, .21, .22), (.46, .47, .47), (.4, 1., .5)), 'cockpit_libelle': ((.04, .55, .50), (.09, .12, .14), (.52, .56, .58), (.3, 1., .85)),
+            'cockpit_bueffel': ((.75, .50, .05), (.13, .12, .10), (.30, .28, .24), (1., .6, .15)), 'cockpit_falke': ((.62, .05, .04), (.07, .07, .09), (.27, .27, .33), (1., .25, .2))}
+
+
+def cockpit(art='cockpit'):
     """Sitzposition im Ursprung, Blick nach -Z. Nichts naeher als etwa 2.3, damit die Augen es bequem sehen."""
-    n = Netz()
+    n = Netz(); ZIER, PULT, RAHMEN, LAMPE = COCKPITS[art]
     kante = [(-3.9, -1.55, -3.1), (-2.9, -1.32, -3.9), (-1.5, -1.16, -4.4), (0, -1.10, -4.55), (1.5, -1.16, -4.4), (2.9, -1.32, -3.9), (3.9, -1.55, -3.1)]
+    if art == 'cockpit_falke': kante = [(-3.9, -1.75, -2.9), (-2.9, -1.50, -3.8), (-1.5, -1.20, -4.4), (0, -1.0, -4.9), (1.5, -1.20, -4.4), (2.9, -1.50, -3.8), (3.9, -1.75, -2.9)]
+    if art == 'cockpit_bueffel': kante = [(-3.9, -1.18, -3.3), (-2.9, -1.14, -4.2), (-1.5, -1.12, -4.4), (0, -1.12, -4.45), (1.5, -1.12, -4.4), (2.9, -1.14, -4.2), (3.9, -1.18, -3.3)]
     def fein(l):
         l = np.array(l, float); a = []
         for i in range(len(l) - 1): a += [l[i], (l[i] + l[i + 1]) / 2]
         return np.array(a + [l[-1]])
     v = fein(kante)
     lagen = [v + (0, -.95, -.55), v + (0, -.12, -.10), v, v + (0, .012, .05), v + (0, -.06, .16), v * (.93, 1, .9) + (0, -.42, .02), v * (.9, 1, .84) + (0, -1.35, .10), v * (.85, 1, .7) + (0, -1.6, .3)]
-    fl = [DUNKEL, DUNKEL, ORANGE, GRAU, (.06, .065, .08), DUNKEL, DUNKEL]
+    fl = [PULT, PULT, ZIER, RAHMEN, tuple(c * .55 for c in PULT), PULT, PULT]
     n.gitter([l[::-1] for l in lagen], lambda i, j: fl[i], 0., ring=False)
     ab = len(n.p)
-    # Kanzelstreben: vom Pult schraeg nach oben, oben ein Buegel.
     def strebe(pts, b, d, fa):
         pts = [np.array(p, float) for p in pts]; k = []
         for i, p in enumerate(pts):
@@ -143,12 +254,34 @@ def cockpit():
             a = np.array((0, 0, 1.)); s_ = np.cross(r, a); s_ /= np.linalg.norm(s_); t_ = np.cross(s_, r)
             k.append([p + s_ * x * b + t_ * y * d for x, y in ((1, .5), (.5, 1), (-.5, 1), (-1, .5), (-1, -.5), (-.5, -1), (.5, -1), (1, -.5))])
         n.gitter(k, fa)
-    strebe([(3.05, -1.6, -3.95), (3.0, -.7, -4.1), (2.82, .3, -4.2), (2.45, 1.25, -4.15), (1.85, 2.0, -3.95), (1.0, 2.45, -3.75), (0, 2.6, -3.65)], .085, .14, GRAU)
-    strebe([(1.85, 2.0, -3.95), (2.7, 2.2, -2.9), (3.2, 2.3, -1.6)], .08, .12, GRAU)
-    strebe([(4.4, -1.5, -2.6), (4.35, -.2, -2.7), (3.9, 1.2, -2.5), (3.2, 2.3, -1.6)], .10, .16, GRAU)
-    n.kasten((3.35, -1.34, -3.15), (1.0, .10, .9), GRAU, 0., (0, 38, 4), .04)
-    for i in range(3): n.kasten((3.02 + i * .22, -1.26, -3.35 + i * .14), (.09, .05, .09), [ORANGE, CYAN, (.2, .9, .4)][i], 1., (0, 38, 4))
+    if art == 'cockpit':                    # Pionier: Kanzelstreben schraeg nach oben, oben ein Buegel
+        strebe([(3.05, -1.6, -3.95), (3.0, -.7, -4.1), (2.82, .3, -4.2), (2.45, 1.25, -4.15), (1.85, 2.0, -3.95), (1.0, 2.45, -3.75), (0, 2.6, -3.65)], .085, .14, RAHMEN)
+        strebe([(1.85, 2.0, -3.95), (2.7, 2.2, -2.9), (3.2, 2.3, -1.6)], .08, .12, RAHMEN)
+        strebe([(4.4, -1.5, -2.6), (4.35, -.2, -2.7), (3.9, 1.2, -2.5), (3.2, 2.3, -1.6)], .10, .16, RAHMEN)
+    elif art == 'cockpit_albatros':         # Raumkapsel: dicker heller Rahmen mit grossem Fenster und Handgriffen
+        strebe([(2.95, -1.5, -4.0), (3.05, -.6, -4.05), (3.05, .75, -4.0), (2.75, 1.45, -3.95), (2.1, 1.85, -3.95), (0, 1.95, -3.95)], .20, .14, RAHMEN)
+        strebe([(3.05, .1, -4.0), (4.6, .15, -2.9)], .14, .12, RAHMEN); strebe([(2.1, 1.85, -3.95), (2.8, 2.5, -2.6)], .12, .12, RAHMEN)
+        for y in (-.35, .55): n.kasten((3.3, y, -3.55), (.10, .10, .10), PULT)
+        n.rohr((3.28, -.38, -3.5), (3.28, .58, -3.5), .035, .035, (.75, .55, .05), 6)
+        for i in range(4): n.kasten((.55 + i * .42, 2.02, -3.72), (.22, .10, .10), [ZIER, LAMPE, (1., .7, .2), PULT][i], 1. if i in (1, 2) else 0.)
+    elif art == 'cockpit_libelle':          # Glaskugel: nur zwei hauchduenne Boegen
+        strebe([(4.3, -1.6, -2.7), (4.35, -.4, -2.9), (3.9, .9, -3.0), (2.9, 1.95, -3.0), (1.5, 2.6, -2.95), (0, 2.8, -2.9)], .045, .06, RAHMEN)
+        strebe([(2.05, -1.25, -4.2), (2.35, -.3, -4.5), (2.2, .9, -4.45), (1.6, 1.8, -4.1), (.9, 2.4, -3.6), (.6, 2.68, -3.0)], .028, .04, ZIER)
+    elif art == 'cockpit_bueffel':          # Fuehrerhaus: steile Pfosten, Dachkonsole mit Lampen
+        strebe([(2.75, -1.35, -4.3), (2.75, 1.7, -4.05)], .17, .20, RAHMEN); strebe([(4.4, -1.4, -2.9), (4.2, 1.8, -2.7)], .16, .2, RAHMEN)
+        n.kasten((1.9, 1.98, -3.85), (4.0, .62, .55), PULT, 0, (12, 0, 0), .08); n.kasten((1.9, 1.63, -3.72), (4.0, .06, .10), ZIER, 0, (12, 0, 0))
+        for i in range(5): n.kasten((.38 + i * .46, 1.86, -3.53), (.26, .12, .06), [LAMPE, (.9, .15, .05), (.2, .9, .4), LAMPE, CYAN][i] if i % 2 == 0 else GRAU, 1. if i % 2 == 0 else 0., (12, 0, 0))
+        n.kasten((2.52, .35, -3.95), (.05, .9, .05), (.8, .75, .1))
+    else:                                   # Falke: scharfe Rippen, die vorn zusammenlaufen
+        strebe([(3.7, -1.75, -3.1), (3.15, -.5, -4.0), (2.2, .8, -4.5), (1.05, 1.8, -4.4), (0, 2.35, -4.1)], .06, .16, RAHMEN)
+        strebe([(2.2, .8, -4.5), (3.4, 1.4, -3.2), (3.9, 1.9, -1.8)], .05, .12, RAHMEN)
+        n.kasten((2.72, .02, -4.12), (.03, .9, .03), LAMPE, 1., (-28, 0, 39))
+        n.kasten((.78, -1.07, -4.62), (1.3, .025, .04), LAMPE, 1., (0, -18, -7.6))
+    y0 = {'cockpit_falke': -1.50, 'cockpit_bueffel': -1.05}.get(art, -1.34)
+    n.kasten((3.35, y0, -3.15), (1.0, .10, .9), RAHMEN, 0., (0, 38, 4), .04)
+    for i in range(3): n.kasten((3.02 + i * .22, y0 + .08, -3.35 + i * .14), (.09, .05, .09), [ZIER, LAMPE, (.2, .9, .4)][i], 1., (0, 38, 4))
     n.spiegeln(ab)
+    if art == 'cockpit_falke': strebe([(0, 2.35, -4.1), (0, 2.75, -2.6)], .05, .10, RAHMEN)
     return n
 
 
@@ -270,6 +403,106 @@ def kristall():
     return n
 
 
+def messstation():
+    """Seismometer auf dem Mond: Dreibein, Kasten, Sonnenflaechen, Mast mit Lampe. Steht auf y = 0."""
+    n = Netz()
+    for t in (0.5, 2.6, 4.7): n.rohr((.5 * np.cos(t), .9, .5 * np.sin(t)), (1.9 * np.cos(t), 0, 1.9 * np.sin(t)), .07, .05, GRAU, 6); n.rohr((1.9 * np.cos(t), -.4, 1.9 * np.sin(t)), (1.9 * np.cos(t), .06, 1.9 * np.sin(t)), .3, .3, WEISS, 8)
+    n.kasten((0, 1.3, 0), (1.5, .9, 1.5), (.62, .44, .12), .5, fase=.12); n.kasten((0, 1.8, 0), (1.2, .12, 1.2), WEISS)
+    for s_ in (-1, 1): n.kasten((s_ * 2.1, 1.75, 0), (2.4, .06, 1.6), (.03, .06, .20), .5, (0, 0, s_ * 18)); n.kasten((s_ * 2.1, 1.71, 0), (2.5, .05, 1.7), GRAU, 0, (0, 0, s_ * 18))
+    n.rohr((0, 1.8, 0), (0, 5.2, 0), .07, .04, GRAU, 6); n.kasten((0, 5.3, 0), (.3, .3, .3), (.2, 1., .5), 1.)
+    n.rohr((.35, 1.8, .3), (.6, 2.6, .5), .04, .04, GRAU, 5); n.rohr((.6, 2.6, .5), (.8, 2.9, .75), .05, .5, WEISS, 12, enden=False)
+    return n
+
+
+def landestufe():
+    """Altes Mondlandegeraet, eigener Entwurf: achteckiger Rumpf in Goldfolie, vier Beine."""
+    n = Netz(); GOLD = (.70, .48, .12)
+    n.rohr((0, 1.5, 0), (0, 3.0, 0), 2.1, 2.1, GOLD, 8, .5); n.rohr((0, 3.0, 0), (0, 3.15, 0), 1.9, 1.9, GRAU, 8); n.rohr((0, 1.5, 0), (0, .7, 0), .35, .75, DUNKEL, 12)
+    for i in range(4):
+        t = i * np.pi / 2 + np.pi / 4; c, s_ = np.cos(t), np.sin(t)
+        n.rohr((1.9 * c, 2.7, 1.9 * s_), (3.6 * c, .15, 3.6 * s_), .10, .08, GOLD, 6, .5); n.rohr((1.7 * c, 1.6, 1.7 * s_), (3.0 * c, 1.0, 3.0 * s_), .06, .06, GRAU, 6)
+        n.rohr((3.6 * c, 0, 3.6 * s_), (3.6 * c, .15, 3.6 * s_), .55, .45, GOLD, 10, .5)
+    n.kasten((2.3, 1.6, 2.3), (.5, .05, 2.2), GRAU, 0, (0, 45, 0)); n.kasten((0, 3.5, .2), (1.4, .6, 1.1), WEISS, .5, (4, 20, 6), .1)
+    n.rohr((3.9, 0, -1.2), (3.9, 2.6, -1.2), .035, .035, WEISS, 5); n.kasten((4.5, 2.2, -1.2), (1.2, .75, .03), (.70, .72, .78)); n.kasten((4.5, 2.2, -1.2), (1.22, .16, .04), ORANGE)
+    return n
+
+
+def rover():
+    """Sechsraedriger Marsrover, eigener Entwurf."""
+    n = Netz()
+    n.kasten((0, 1.25, 0), (1.7, .5, 2.5), WEISS, .5, fase=.1); n.kasten((0, 1.55, .5), (2.3, .06, 1.8), (.03, .06, .20), .5); n.kasten((0, 1.25, 1.5), (.7, .6, .8), DUNKEL, 0, (25, 0, 0))
+    for s_ in (-1, 1):
+        n.rohr((s_ * 1.0, 1.1, .9), (s_ * 1.35, .5, -1.6), .06, .06, GRAU, 6); n.rohr((s_ * 1.0, 1.1, .3), (s_ * 1.35, .5, 1.5), .06, .06, GRAU, 6)
+        for z in (-1.6, 0, 1.5): n.rohr((s_ * 1.15, .42, z), (s_ * 1.62, .42, z), .42, .42, DUNKEL, 12); n.rohr((s_ * 1.60, .42, z), (s_ * 1.66, .42, z), .2, .2, GRAU, 8)
+    n.rohr((.5, 1.5, -.9), (.5, 2.9, -.9), .07, .06, GRAU, 6); n.kasten((.5, 3.0, -.95), (.75, .3, .3), WEISS, .5); n.rohr((.32, 3.0, -1.1), (.32, 3.0, -1.18), .1, .1, GLAS, 8, .5); n.rohr((.68, 3.0, -1.1), (.68, 3.0, -1.18), .1, .1, GLAS, 8, .5)
+    n.rohr((-.5, 1.5, .9), (-.5, 2.2, 1.1), .03, .55, WEISS, 12, enden=False); n.kasten((0, 1.7, -.4), (.16, .16, .16), (.2, 1., .5), 1.)
+    return n
+
+
+def drohne():
+    """Ausgerissene Frachtdrohne: Kugelleib mit vier Triebwerksgondeln."""
+    n = Netz()
+    k = [oval(w, h, 0, z, 14, 2.3) for z, w, h in [(-1.5, .1, .1), (-1.3, .6, .5), (-.4, 1.0, .8), (.6, 1.0, .8), (1.3, .6, .5), (1.4, .4, .35)]]
+    n.gitter(k, lambda i, j: ORANGE if i == 2 else WEISS, .5); n.deckel(k[-1], DUNKEL)
+    n.kasten((0, .15, -1.42), (.9, .18, .2), (1., .2, .1), 1.)
+    ab = len(n.p)
+    for y in (.75, -.75):
+        n.rohr((.8, y * .4, 0), (1.9, y, .2), .10, .08, GRAU, 6); n.rohr((1.9, y, -.5), (1.9, y, .9), .34, .30, WEISS, 10, .5); n.rohr((1.9, y, .9), (1.9, y, .95), .24, .24, (.4, .8, 1.), 10, 1.)
+    n.spiegeln(ab); n.kasten((0, -1.05, .1), (1.2, .7, 1.4), (.62, .44, .12), .5, fase=.08)
+    return n
+
+
+def kapsel():
+    """Tauchkapsel an einem Ballon, der Ursprung liegt in der Kapsel."""
+    n = Netz()
+    kr = lambda r, y: [(r * np.cos(t), y, r * np.sin(t)) for t in np.arange(18) * np.pi / 9]
+    pr = [(.05, 13.6), (1.6, 13.2), (2.9, 12.0), (3.5, 10.4), (3.2, 8.7), (2.1, 7.0), (1.0, 5.9), (.5, 5.5)]
+    n.gitter([kr(r, y) for r, y in pr], lambda i, j: ORANGE if j % 6 < 2 else WEISS, .5)
+    for t in (0, np.pi / 2, np.pi, 3 * np.pi / 2): n.rohr((.5 * np.cos(t), 5.5, .5 * np.sin(t)), (.8 * np.cos(t), 1.0, .8 * np.sin(t)), .03, .03, GRAU, 4)
+    pr = [(.9, 1.0), (1.05, .5), (1.35, -.3), (1.2, -.7), (.5, -1.05), (.05, -1.1)]
+    n.gitter([kr(r, y) for r, y in pr], lambda i, j: DUNKEL if i > 1 else WEISS, .5); n.deckel(kr(.9, 1.0)[::-1], GRAU)
+    for t in (0, 2.1, 4.2): n.kasten((1.1 * np.cos(t), .45, 1.1 * np.sin(t)), (.25, .25, .25), (.2, 1., .6), 1.)
+    return n
+
+
+def bogen():
+    """Natuerlicher Felsbogen, Oeffnung laengs z, Fuss auf y = 0, lichte Weite rund 52."""
+    n = Netz(); r = np.random.default_rng(6); ph = r.uniform(0, 6.3, (6, 3)); k = []
+    for i, t in enumerate(np.linspace(-.25, np.pi + .25, 26)):
+        dick = 9 + 9 * abs(np.cos(t)) ** 2; ring_ = []
+        for j in range(12):
+            w = j * np.pi / 6; d = dick * (1 + sum(.10 * np.sin((i * .5 + w * m) * (1 + m * .4) + ph[m, 0]) for m in range(1, 5)))
+            q = 35 + np.cos(w) * d * .8; ring_.append((q * np.cos(t), q * np.sin(t) * .92, np.sin(w) * d * 1.1))
+        k.append(ring_)
+    n.gitter(k, lambda i, j: (.62 + .16 * np.sin(i * 2.1 + j), ) * 3); n.weich = 60
+    return n
+
+
+def brocken():
+    """Der lange Brocken im Guertel, Achse z. Dieselbe Formel steht in skripte/flug/guertel.gd, dicke()."""
+    n = Netz(); lang, dick = 420, 52; k = []; r = np.random.default_rng(3); fl = r.uniform(.72, 1.12, (57, 20))
+    for i, t in enumerate(np.linspace(-1, 1, 57)):
+        z = np.sin(t * np.pi / 2) * lang; q = dick * np.sqrt(max(1 - (z / lang) ** 2, 0)) * (1 + .12 * np.sin(z * .021 + 1) + .07 * np.sin(z * .047)); ring_ = []
+        for j in range(20):
+            w = j * np.pi / 10; d = max(q * (1 + .10 * np.sin(2 * w + z * .012) + .05 * np.sin(3 * w - z * .02 + 1)), .05)
+            ring_.append((d * np.cos(w), d * np.sin(w), z))
+        k.append(ring_)
+    n.gitter(k, lambda i, j: (fl[i % 57, j % 20],) * 3); n.weich = 60
+    return n
+
+
+def saeule():
+    """Offener Zylinder fuer Lichtsaeulen und Wirbel: Radius 1, Hoehe 1, UV laeuft ringsum und nach oben."""
+    n = Netz(); n.uv = []; m, h = 16, 8
+    for i in range(h):
+        for j in range(m):
+            e = [(np.cos(a), y, np.sin(a)) for a, y in ((j / m * 2 * np.pi, i / h), ((j + 1) / m * 2 * np.pi, i / h), ((j + 1) / m * 2 * np.pi, (i + 1) / h), (j / m * 2 * np.pi, (i + 1) / h))]
+            uv = [(j / m, i / h), ((j + 1) / m, i / h), ((j + 1) / m, (i + 1) / h), (j / m, (i + 1) / h)]
+            for t in ((0, 2, 1), (0, 3, 2)): n.dreieck(*[e[x] for x in t], (1, 1, 1)); n.uv += [uv[x] for x in t]
+    n.weich = 60
+    return n
+
+
 def verdeckung(p, nr, t, strahlen, weit):
     """Wie viel Himmel sieht jeder Punkt? Ergibt weiche Schatten in Ecken, einmal vorab gerechnet."""
     rng = np.random.default_rng(1); a, e1, e2 = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
@@ -315,8 +548,10 @@ def fertig(name, n, weit, uvmass):
 
 ziel = sys.argv[1]
 if __name__ == '__main__':
-    auftraege = [('schiff', schiff(), 1.6, .5), ('cockpit', cockpit(), 1.8, .5), ('cockpit_schirme', cockpit_schirme(), 0, 1), ('station', station(), 14, .11),
+    auftraege = [('schiff', schiff(), 1.6, .5), *[(c, cockpit(c), 1.8, .5) for c in COCKPITS], ('albatros', albatros(), 1.6, .5), ('libelle', libelle(), 1.6, .5), ('bueffel', bueffel(), 1.6, .5), ('falke', falke(), 1.6, .5), ('cockpit_schirme', cockpit_schirme(), 0, 1), ('station', station(), 14, .11),
                  ('fels_a', fels(5, 3, 7), .6, .55), ('fels_b', fels(8, 3, 9), .6, .55), ('fels_mittel', fels(21, 2, 5), .6, .55), ('fels_klein', fels(33, 1, 2), 0, .55), ('ring', ring(), 0, 1), ('eis_klein', fels(14, 0, 0, 4), 0, .55),
-                 ('eisriese', fels(77, 3, 4, 13, (1.1, .9, 1.)), .5, .55), ('daphnis', fels(58, 3, 12, 3, (1.25, .82, .95)), .4, .55), ('sonde', sonde(), 1.2, .5), ('kristall', kristall(), 0, 1)]
+                 ('eisriese', fels(77, 3, 4, 13, (1.1, .9, 1.)), .5, .55), ('daphnis', fels(58, 3, 12, 3, (1.25, .82, .95)), .4, .55), ('sonde', sonde(), 1.2, .5), ('kristall', kristall(), 0, 1),
+                 ('messstation', messstation(), 1.2, .5), ('landestufe', landestufe(), 1.6, .4), ('rover', rover(), 1., .5), ('drohne', drohne(), 1.2, .5), ('kapsel', kapsel(), 1.5, .3), ('bogen', bogen(), 22, .035), ('saeule', saeule(), 0, 1), ('brocken', brocken(), 0, .02)]
+    auftraege = [a for a in auftraege if len(sys.argv) < 3 or a[0] in sys.argv[2:]]
     with ProcessPoolExecutor(4) as pool:
         for r in pool.map(fertig, *zip(*auftraege)): print(r)

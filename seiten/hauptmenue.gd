@@ -1,8 +1,7 @@
 extends Seite
 ## Startbildschirm des Spiels mit dem zuletzt besuchten Planeten im Hintergrund.
 
-const EINWEISUNG := preload("res://seiten/einweisung.gd")
-const FLUG := preload("res://seiten/flug.gd")
+const HANGAR := preload("res://seiten/hangar.gd")
 const OPTIONEN := preload("res://seiten/optionen.gd")
 const TEILEN := preload("res://seiten/teilen.gd")
 const QUELLEN := preload("res://seiten/quellen.gd")
@@ -36,7 +35,10 @@ func start() -> void:
 	grund.size = Vector2(1250, 1080)
 	add_child(grund)
 	text("WELTRAUMSPIEL", Vector2(RAND, 110), 104, Color.WHITE)
-	text("Kapitel 1:  Saturn", Vector2(RAND + 6, 240), 42, AKZENT)
+	var n := 0
+	for id in Karriere.FOLGE:
+		n += 1 if id != "orbit" and Karriere.geschafft(id) else 0
+	text("%d von %d Missionen geschafft" % [n, Karriere.FOLGE.size() - 1], Vector2(RAND + 6, 240), 42, AKZENT)
 	for i in EINTRAEGE:
 		_zeilen.append(text("", Vector2(RAND, 340 + i * 75), 50, BLASS, 1000))
 	_hinweis = text("", Vector2(RAND, 965), 36, BLASS)
@@ -66,7 +68,7 @@ func _drehen() -> void:
 
 
 func _zeichnen() -> void:
-	var e := ["Mission:  Saturn, Eis der Ringe", "Übungsrunde im Erdorbit", "Bild:  %s" % ("3D (zwei Bildhälften)" if Einstellungen.stereo else "2D"), "Einstellungen",
+	var e := ["Karriere", "Hangar:  %s" % Schiffe.DATEN[Spielstand.daten()["schiff"]]["name"], "Bild:  %s" % ("3D (zwei Bildhälften)" if Einstellungen.stereo else "2D"), "Einstellungen",
 		"Diagnose und Leistungstest", "Ergebnisse verschicken", "Quellen und Lizenzen", "Beenden"]
 	for i in EINTRAEGE:
 		_zeilen[i].text = ("›  " if i == haupt.menue_wahl else "    ") + e[i]
@@ -98,10 +100,8 @@ func aktion(n: String) -> void:
 func _oeffnen() -> void:
 	Klang.effekt("klick", 1.3)
 	match haupt.menue_wahl:
-		0: haupt.oeffnen(EINWEISUNG.new())
-		1:
-			haupt.menue_ort = "erde"
-			haupt.oeffnen(FLUG.new())
+		0: haupt.karte()
+		1: haupt.oeffnen(HANGAR.new())
 		2:
 			Einstellungen.verstellen("stereo", 1)
 			_zeichnen()

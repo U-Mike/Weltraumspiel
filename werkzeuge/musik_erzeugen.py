@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Erzeugt die Musikstuecke der Saturn-Mission rechnerisch (keine fremden Aufnahmen).
-Aufruf: musik_erzeugen.py ZIELORDNER   (braucht numpy und ffmpeg)"""
+"""Erzeugt die Musikstuecke der Missionen rechnerisch (keine fremden Aufnahmen).
+Aufruf: musik_erzeugen.py ZIELORDNER [NAME …]   (braucht numpy und ffmpeg)"""
 import sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
@@ -71,6 +71,78 @@ def spannung():
     schreib(sys.argv[1], 'musik_spannung', abmischen(tr, rundfilter(st, 2200) + bl + sch * .25, .42, 2.0), .82, 4)
 
 
+def mond():
+    """Stille ueber den Kratern: einzelne Klaviertoene mit langem Hall, a-Moll und F-Dur, 88 s."""
+    D = 88; N = D * SR; T = 8.0
+    akk = [[33, 52, 57, 60, 64, 71], [29, 53, 57, 60, 64, 67], [36, 52, 55, 59, 64, 67], [31, 50, 55, 59, 62, 69], [33, 52, 57, 60, 64, 72], [29, 48, 53, 57, 60, 67],
+           [38, 53, 57, 60, 65, 69], [40, 52, 56, 59, 64, 71], [29, 53, 57, 60, 65, 72], [31, 50, 55, 59, 62, 71], [33, 52, 57, 60, 64, 69]]
+    st, tf, kl = (np.zeros((N, 2)) for _ in range(3))
+    def anschlag(no, wann, laut, seite):
+        b = t(4.5); f = hz(no)
+        x = sum(np.sin(2 * np.pi * f * n * (1 + .0004 * n * n) * b) * np.exp(-b * (.7 + .55 * n)) / n ** 1.5 for n in range(1, 7)) * np.minimum(b / .004, 1)
+        for e in range(5): dazu(kl, x * laut * .55 ** e, wann + e * .55, seite if e % 2 == 0 else -seite)
+    for i, k in enumerate(akk):
+        kraft = [.5, .55, .6, .65, .75, .8, .9, .95, 1., .85, .6][i]; a, h = huelle(T, 3., 1.2)
+        for j, no in enumerate(k[1:5]):
+            for v, p in ((-.05, -.7), (.06, .7)): dazu(st, saege(hz(no + v), a) * h * (1 + .08 * np.sin(2 * np.pi * (.21 + .04 * j) * a + j)) * .085 * kraft, i * T, p)
+        dazu(tf, (np.sin(2 * np.pi * hz(k[0]) * a) + .25 * np.sin(4 * np.pi * hz(k[0]) * a)) * h * .5 * kraft, i * T)
+        for q, (j, o) in enumerate([(5, 12), (3, 12), (4, 12), (2, 12), (5, 0), (4, 12), (3, 24)]):
+            if (q + i) % 5 == 4 and i % 3: continue
+            anschlag(k[j] + o, i * T + [0, 1.5, 2.5, 4., 5., 6., 7.][q], .16 * (.8 + .4 * kraft), .5 if q % 2 else -.5)
+    tr = rundfilter(st, 1300) + tf + kl
+    schreib(sys.argv[1], 'musik_mond', abmischen(tr, tr - tf * .8, .80, 1.2), .82, 3)
+
+
+def mars():
+    """Canyonflug: ruhiger Trommelpuls, gezupfte Saiten, orientalisch gefaerbtes e, 80 s."""
+    D = 80; N = D * SR; S = .3125                                       # 32 Takte zu 8 Achteln, 96 Schlaege je Minute
+    folge = [28, 28, 29, 28, 28, 28, 33, 31, 28, 29, 26, 28, 33, 31, 29, 28, 28, 29, 33, 35, 28, 29, 26, 28, 33, 31, 29, 29, 28, 28, 28, 28]
+    dur = {28: (52, 59, 64, 68), 29: (53, 57, 60, 65), 33: (57, 60, 64, 69), 31: (55, 59, 62, 67), 26: (50, 57, 62, 65), 35: (54, 59, 63, 66)}
+    tf, st, zu, tr_, fl = (np.zeros((N, 2)) for _ in range(5))
+    muster = [0, 2, 1, 3, 2, 1, 3, 2]
+    for t0, g in enumerate(folge):
+        s0 = t0 * 8 * S; voll = [.55, .8, 1., .8][t0 // 8]; a, h = huelle(8 * S, .5, 2.)
+        dazu(tf, (np.sin(2 * np.pi * hz(g + 12) * a) + .22 * saege(hz(g), a, 8)) * h * .42, s0)
+        for j, no in enumerate(dur[g]): dazu(st, saege(hz(no) * (1 + .002 * (-1) ** j), a) * h * .075 * voll, s0, (j - 1.5) * .5)
+        for q in range(8):
+            if t0 < 2 or (t0 >= 28 and q % 2): continue
+            b = t(1.1); f = hz(dur[g][muster[q]] + 12)
+            x = sum(np.sin(2 * np.pi * f * n * b) * np.exp(-b * (3.2 + 1.6 * n)) / n for n in range(1, 8)) * np.minimum(b / .003, 1)
+            for e in range(3): dazu(zu, x * .15 * voll * .42 ** e, s0 + q * S + e * S * 1.5, .6 if (q + e) % 2 else -.6)
+        for q, w in ((0, 1.), (3, .5), (4, .7), (6, .45), (7, .35)):
+            if t0 < 4: continue
+            b = t(.8); dazu(tr_, (gleit(58 + 60 * np.exp(-b * 24)) * np.exp(-b * 6.5) + filt(rausch(.8), 700) * np.exp(-b * 22) * .8) * .5 * w * voll, s0 + q * S, -.2 if q % 2 else .15)
+        if t0 >= 8:
+            for q in range(8): b = t(.09); dazu(tr_, filt(rausch(.09), 8000, 3500) * np.exp(-b * 50) * (.09 if q % 2 else .045), s0 + q * S, .45)
+    lied = [(8, 76, 5), (10, 77, 2), (11, 76, 2), (12, 72, 3), (13, 74, 2.5), (14, 72, 2), (15, 71, 3), (18, 76, 3), (19, 78, 2.5), (20, 80, 5), (22, 81, 2), (23, 80, 3), (24, 76, 3), (25, 74, 2.5), (26, 72, 2.5), (27, 77, 2.5), (28, 76, 6)]
+    for takt, no, l in lied:                                            # Floetenstimme mit Luft
+        a, h = huelle(l, .18, 3.); f = hz(no)
+        x = np.sin(2 * np.pi * f * a + .10 * np.sin(2 * np.pi * 5.2 * a) * np.minimum(a / 1.2, 1) * 3) + .28 * np.sin(4 * np.pi * f * a) + .08 * np.sin(6 * np.pi * f * a)
+        dazu(fl, (x * .20 + filt(rausch(l + 1.5), 3000, 1200)[:len(a)] * .05) * h, takt * 8 * S, .1)
+    tr = tf + rundfilter(st, 1500) + zu + tr_ + fl
+    schreib(sys.argv[1], 'musik_mars', abmischen(tr, rundfilter(st, 1500) + zu + fl * 1.3, .55, 1.4), .82, 3)
+
+
+def jupiter():
+    """Im Riesen: tiefer Chor aus verstimmten Stimmen, langsames Atmen, 90 s."""
+    D = 90; N = D * SR; T = 10.0
+    akk = [[24, 48, 55, 60, 63, 67], [20, 48, 56, 60, 63, 72], [27, 46, 55, 58, 63, 70], [22, 46, 53, 58, 62, 65], [24, 48, 55, 60, 65, 72], [20, 48, 56, 60, 63, 68], [29, 53, 56, 60, 65, 72], [31, 50, 55, 59, 62, 67], [24, 48, 55, 60, 63, 67]]
+    ch, tf, wi, gl = (np.zeros((N, 2)) for _ in range(4))
+    for i, k in enumerate(akk):
+        kraft = [.6, .7, .8, .85, .95, 1., 1.1, 1., .7][i]; a, h = huelle(T, 3.4, 1.)
+        for j, no in enumerate(k[1:]):
+            for v, p in ((-.09, -.8), (.08, .8), (-.02, .2)):              # Vokal "o": Obertoene um 450 und 900 Hz betont
+                f = hz(no + v); w = 2 * np.pi * f * a + .16 * np.sin(2 * np.pi * (4.6 + .2 * j) * a + j)
+                dazu(ch, sum(np.sin(n * w) * (np.exp(-((n * f - 450) / 260) ** 2) + .45 * np.exp(-((n * f - 900) / 200) ** 2) + .05) / (1 + .15 * n) for n in range(1, 9)) * h * .075 * kraft, i * T, p)
+        dazu(tf, (np.sin(2 * np.pi * hz(k[0] + 12) * a) + .35 * np.sin(2 * np.pi * hz(k[0]) * a)) * h * (1 + .25 * np.sin(2 * np.pi * .4 * a)) * .50 * kraft, i * T)
+        b = t(T); dazu(wi, filt(rausch(T), 900, 180) * np.sin(np.pi * b / T) ** 2 * .22, i * T, -.5 if i % 2 else .5)
+        for q in (0, 5): c = t(5.); no = k[2 + (i + q) % 3] + 24; dazu(gl, (np.sin(2 * np.pi * hz(no) * c) + .4 * np.sin(2 * np.pi * hz(no) * 2.41 * c) * np.exp(-c * 2)) * np.exp(-c * 1.1) * np.minimum(c / .01, 1) * .09, i * T + q, .6 if q else -.6)
+        c = t(3.8); dazu(tf, (gleit(34 + 40 * np.exp(-c * 10)) * np.exp(-c * 1.5)) * .5 * kraft, i * T)
+    tr = rundfilter(ch, 1900) + tf + wi + gl
+    schreib(sys.argv[1], 'musik_jupiter', abmischen(tr, rundfilter(ch, 1900) + gl * 1.5 + wi * .3, .75, 1.1), .82, 3)
+
+
 if __name__ == '__main__':
+    alle = {'saturn': saturn, 'spannung': spannung, 'mond': mond, 'mars': mars, 'jupiter': jupiter}
     with ProcessPoolExecutor(2) as p:
-        for f in [p.submit(saturn), p.submit(spannung)]: f.result()
+        for f in [p.submit(alle[n]) for n in (sys.argv[2:] or alle)]: f.result()

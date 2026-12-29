@@ -4,7 +4,7 @@ extends Node
 
 const DATEI := "user://spielstand.txt"
 const MEDAILLEN: Array[String] = ["geschafft", "BRONZE", "SILBER", "GOLD"]
-const _LEER := {"guthaben": 0, "missionen": {}, "entdeckungen": [], "sicherung": {}}
+const _LEER := {"guthaben": 0, "missionen": {}, "entdeckungen": [], "sicherung": {}, "schiff": "pionier", "schiffe": {"pionier": {"ausbau": {}, "lack": 0, "lacke": [0]}}}
 
 var profil := 0
 var profile: Array = [_LEER.duplicate(true)]
@@ -70,3 +70,59 @@ func zwischenstand_setzen(name_: String, stand: Dictionary) -> void:
 	else:
 		daten()["sicherung"][name_] = stand.duplicate(true)
 	sichern()
+
+
+# ---------------------------------------------------------------- Schiffe
+
+func besitzt(id: String) -> bool:
+	return daten()["schiffe"].has(id)
+
+
+## Ausbau und Lack eines Schiffs. Fuer ein fremdes Schiff kommen die Grundwerte.
+func schiff(id: String) -> Dictionary:
+	return daten()["schiffe"].get(id, {"ausbau": {}, "lack": 0, "lacke": [0]})
+
+
+## Wie viele Missionen schon geschafft sind. Danach richtet sich, was zu kaufen ist.
+func geschafft() -> int:
+	return daten()["missionen"].size()
+
+
+func bezahlen(preis: int) -> bool:
+	if daten()["guthaben"] < preis:
+		return false
+	daten()["guthaben"] -= preis
+	return true
+
+
+func schiff_kaufen(id: String) -> bool:
+	if besitzt(id) or geschafft() < Schiffe.DATEN[id]["ab"] or not bezahlen(Schiffe.DATEN[id]["preis"]):
+		return false
+	daten()["schiffe"][id] = {"ausbau": {}, "lack": 0, "lacke": [0]}
+	daten()["schiff"] = id
+	sichern()
+	return true
+
+
+func schiff_waehlen(id: String) -> void:
+	daten()["schiff"] = id
+	sichern()
+
+
+func ausbauen(id: String, was: String) -> bool:
+	var stufe: int = schiff(id)["ausbau"].get(was, 0)
+	if not besitzt(id) or stufe >= Schiffe.PREISE.size() or geschafft() < Schiffe.AUSBAU_AB[stufe] or not bezahlen(Schiffe.PREISE[stufe]):
+		return false
+	daten()["schiffe"][id]["ausbau"][was] = stufe + 1
+	sichern()
+	return true
+
+
+func lackieren(id: String, nr: int) -> bool:
+	if not besitzt(id) or (not nr in schiff(id)["lacke"] and not bezahlen(Schiffe.LACKE[nr][3])):
+		return false
+	if not nr in schiff(id)["lacke"]:
+		daten()["schiffe"][id]["lacke"].append(nr)
+	daten()["schiffe"][id]["lack"] = nr
+	sichern()
+	return true

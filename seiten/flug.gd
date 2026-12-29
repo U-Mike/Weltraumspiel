@@ -1,5 +1,5 @@
 extends Seite
-## Ein Flug: Anzeige, Pause, Ergebnis. Was dabei passiert, steht in skripte/flug/orbit.gd und saturn.gd.
+## Ein Flug: Anzeige, Pause, Ergebnis. Was dabei passiert, steht in skripte/flug, eine Datei je Mission.
 
 ## Hoechstens so lange bleibt das Bild am Anfang schwarz.
 const LADEN_MAX := 2.5
@@ -9,7 +9,7 @@ const EINWEISUNG := preload("res://seiten/einweisung.gd")
 const MEDAILLENFARBEN: Array[Color] = [AKZENT, Color(0.86, 0.55, 0.32), Color(0.80, 0.86, 0.92), Color(1.0, 0.82, 0.25)]
 
 var welt: Flugwelt
-## "orbit" oder "saturn"
+## Kennung aus skripte/karriere.gd. "orbit" ist die Uebungsrunde ohne Abschnitte.
 var mission := "orbit"
 ## Zwischenstand, ab dem die Mission weitergeht. Leer = von vorn.
 var fortsetzen := {}
@@ -88,13 +88,13 @@ func _starten() -> void:
 	if welt != null:
 		_protokoll()
 		welt.queue_free()
-	welt = Saturnflug.new(fester_kurs, fortsetzen) if mission == "saturn" else Orbitflug.new(fester_kurs)
+	welt = Karriere.neu(mission, fester_kurs, fortsetzen)
 	welt.automatik = automatik
 	welt.kopf = haupt.stereo
 	welt.meldung.connect(_melden)
 	welt.funk.connect(_funken)
-	if welt is Saturnflug:
-		(welt as Saturnflug).zwischenstand.connect(_zwischenstand)
+	if welt is Missionsflug:
+		(welt as Missionsflug).zwischenstand.connect(_zwischenstand)
 	_schlange.clear()
 	haupt.stereo.add_sibling(welt)
 	haupt.stereo.szene_an = true
@@ -114,7 +114,7 @@ func _starten() -> void:
 	_sprecher.text = ""
 	_funk_grund.visible = false
 	_hud_stand = ""
-	Klang.musik(mission)
+	Klang.musik(Karriere.DATEN[mission]["musik"])
 
 
 func _stufe_name() -> String:
@@ -261,7 +261,7 @@ func _process(delta: float) -> void:
 		_schaerfe.bild(delta)
 	_streifen_melden()
 	haupt.stereo.stimmung(
-		clampf((welt.tempo - Flugwelt.TEMPO * 1.2) / Flugwelt.TEMPO_BOOST, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
+		clampf((welt.tempo - welt.reise * 1.2) / welt.renn, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
 		pow(clampf(-haupt.stereo.global_basis.z.dot(welt.himmel.sonne), 0.0, 1.0), 14.0) * 0.30)
 	_nachrichten(delta)
 	if not _frei and _ergebnis == null and (welt.fertig or welt.gescheitert):
@@ -435,10 +435,15 @@ func aktion(n: String) -> void:
 
 
 func _verlassen() -> void:
-	if mission == "orbit":
-		haupt.menue()
-	else:
-		haupt.oeffnen(EINWEISUNG.new())
+	# Nach einem Erfolg zurueck zur Karte, dort ist vielleicht etwas Neues offen.
+	if _ergebnis != null and not _gescheitert:
+		if mission != "orbit":
+			haupt.karte_wahl = Karriere.naechste()
+		haupt.karte()
+		return
+	var e: Seite = EINWEISUNG.new()
+	e.mission = mission
+	haupt.oeffnen(e)
 
 
 # ---------------------------------------------------------------- Pause
@@ -480,7 +485,7 @@ func _pause_an() -> void:
 
 
 func _pause_zeichnen() -> void:
-	var e := ["Weiter", "Ansicht:  %s" % ("Cockpit" if Einstellungen.cockpit else "hinter dem Schiff"), "Einstellungen", "Ab hier neu versuchen" if not fortsetzen.is_empty() else "Neu starten", "Zum Hauptmenü" if mission == "orbit" else "Mission verlassen"]
+	var e := ["Weiter", "Ansicht:  %s" % ("Cockpit" if Einstellungen.cockpit else "hinter dem Schiff"), "Einstellungen", "Ab hier neu versuchen" if not fortsetzen.is_empty() else "Neu starten", "Flug verlassen" if mission == "orbit" else "Mission verlassen"]
 	for i in e.size():
 		_pause_zeilen[i].text = ("›  " if i == _pause_wahl else "    ") + e[i]
 		_pause_zeilen[i].add_theme_color_override("font_color", Color.WHITE if i == _pause_wahl else BLASS)
@@ -564,7 +569,7 @@ func _ergebnis_zeigen() -> void:
 		_auf_tafel(_ergebnis, e["titel"], Vector2(460, 165), 64, SCHLECHT)
 		_auf_tafel(_ergebnis, e["grund"], Vector2(460, 320), 50, TEXT)
 		_auf_tafel(_ergebnis, "Du kannst es ab hier sofort noch einmal versuchen:", Vector2(460, 460), 44, BLASS)
-		_auf_tafel(_ergebnis, Saturnflug.ABSCHNITTE[(welt as Saturnflug).abschnitt], Vector2(460, 530), 54, WARNUNG)
+		_auf_tafel(_ergebnis, Karriere.abschnitte(mission)[(welt as Missionsflug).abschnitt], Vector2(460, 530), 54, WARNUNG)
 		_auf_tafel(_ergebnis, "Tipp: Die Schwierigkeit lässt sich vor dem Start der Mission ändern.", Vector2(460, 660), 38, BLASS)
 		_auf_tafel(_ergebnis, "OK: noch einmal ab hier     Zurück: Mission verlassen", Vector2(460, 850), 34, BLASS)
 		Klang.effekt("warnung", 0.7)
@@ -578,14 +583,17 @@ func _ergebnis_zeigen() -> void:
 		var alt := int(haupt.ergebnisse.get("rekord", 0))
 		var lohn := ""
 		if e.has("lohn"):
-			var s := {"alt": 0, "lohn": e["lohn"]} if automatik else Spielstand.abschliessen(mission, welt.punkte, e["medaille"], e["lohn"], (welt as Saturnflug).entdeckungen)
+			var s := {"alt": 0, "lohn": e["lohn"]} if automatik else Spielstand.abschliessen(mission, welt.punkte, e["medaille"], e["lohn"], (welt as Missionsflug).entdeckungen)
 			alt = s["alt"]
+			var frei := Karriere.nachfolger(mission) if s.get("erstes_mal", false) else ""
 			lohn = "+%d Credits%s        Guthaben:  %s" % [s["lohn"], "  (Erstbonus 500)" if s.get("erstes_mal", false) else "", _tausend(Spielstand.daten()["guthaben"])]
+			if frei != "":
+				lohn += "\nNeue Mission frei:  %s" % Karriere.DATEN[frei]["ort"]
 		else:
 			haupt.ergebnisse["rekord"] = maxi(alt, welt.punkte)
 		_auf_tafel(_ergebnis, "Neuer Rekord!" if welt.punkte > alt else "Rekord:  %s" % _tausend(alt), Vector2(460, 712), 44, GUT if welt.punkte > alt else BLASS)
 		_auf_tafel(_ergebnis, lohn, Vector2(460, 776), 40, WARNUNG)
-		_auf_tafel(_ergebnis, "OK: noch einmal     Runter: frei weiterfliegen     Zurück: Menü" if mission == "orbit" else "OK: noch einmal von vorn     Zurück: weiter", Vector2(460, 850), 34, BLASS)
+		_auf_tafel(_ergebnis, "OK: noch einmal     Runter: frei weiterfliegen     Zurück: Karte" if mission == "orbit" else "OK: noch einmal von vorn     Zurück: Karte", Vector2(460, 850), 34, BLASS)
 		Klang.effekt("bergung", 0.8)
 	Eingabe.verwerfen()
 	haupt.stereo.ui_neu()

@@ -1,9 +1,6 @@
 class_name Saturnflug
-extends Flugwelt
+extends Missionsflug
 ## Mission "Eis der Ringe": Abstieg, Eisproben, Daphnis, Eisriese, Heimflug.
-
-## Nach jedem Abschnitt, damit die Mission dort fortgesetzt werden kann.
-signal zwischenstand(stand: Dictionary)
 
 enum { ABSTIEG, PROBEN, DAPHNIS, RIESE, HEIMFLUG }
 const ABSCHNITTE: Array[String] = ["Abstieg in die Ringe", "Eisproben", "Der Mond Daphnis", "Der Eisriese", "Heimflug"]
@@ -13,15 +10,6 @@ const ARTEN := ["ruhig", "haufen", "flieht", "ruhig", "haufen", "flieht", "haufe
 const RINGDICKE := 34.0
 const DAPHNIS_RADIUS := 46.0
 
-var abschnitt := ABSTIEG
-var reparaturen: int = [99, 3, 1][Einstellungen.schwierigkeit]
-var proben := 0
-var entdeckungen: Array[String] = []
-var restzeit := 0.0
-var grund := ""
-
-var _start := {}
-var _dauer := 0.0
 var _probe := Sonderziel.new()
 var _probe_netz: MeshInstance3D
 var _probe_leben := 0.0
@@ -44,16 +32,7 @@ var _wurf := 4.0
 ## Sekunden, seit die Probe hinter dem Schiff liegt, und Alter des freigelegten Kerns.
 var _verloren := 0.0
 var _gut_alter := 0.0
-var _zeiten: Array[String] = []
 var _ende_riese := 0.0
-var _station: MeshInstance3D
-var _station_hin := Vector3.FORWARD
-var _abspann_zeit := 0.0
-
-
-func _init(keim := 0, stand := {}) -> void:
-	super(keim)
-	_start = stand
 
 
 func _himmel_bauen() -> Himmel:
@@ -64,8 +43,14 @@ func _felder_bauen() -> Felder:
 	return Felder.new(_keim, RINGDICKE)
 
 
-func _schauplatz() -> void:
+func abschnitte() -> Array[String]:
+	return ABSCHNITTE
+
+
+func _aufbauen() -> void:
 	vorspann_dauer = 12.0
+	if _start.has("proben"): # Spielstand aus Version 0.1.32 und aelter
+		_start["zaehler"] = _start["proben"]
 	var z := RandomNumberGenerator.new()
 	z.seed = _keim
 	if z.randf() < 0.5:
@@ -100,31 +85,12 @@ func _schauplatz() -> void:
 		k.visible = false
 		_spaeter_dabei(k)
 	ort = Vector3(0, 300, 345)
-	abschnitt = _start.get("abschnitt", ABSTIEG)
-	if abschnitt != ABSTIEG:
-		for n: String in ["punkte", "asteroiden", "kristalle", "proben", "zusammenstoesse", "flugzeit", "ringe_getroffen", "ringe_gesamt", "bester_combo", "entdeckungen", "restzeit"]:
-			set(n, _start.get(n, get(n)))
-		if _start.get("schwierigkeit", -1) == Einstellungen.schwierigkeit:
-			reparaturen = _start.get("reparaturen", reparaturen)
-		ort = Vector3(0, 24, 0)
-		im_vorspann = false
-		zeit = vorspann_dauer
-		tempo = TEMPO
-	_beginnen(abschnitt)
 
 
 func vorspann_ueberspringen() -> void:
 	super()
 	if abschnitt == ABSTIEG:
 		ort = Vector3(0, 300, -20)
-
-
-## Alles, was fuer die Fortsetzung noetig ist.
-func stand() -> Dictionary:
-	var s := {"schwierigkeit": Einstellungen.schwierigkeit, "keim": _keim}
-	for n: String in ["abschnitt", "punkte", "asteroiden", "kristalle", "proben", "zusammenstoesse", "flugzeit", "ringe_getroffen", "ringe_gesamt", "bester_combo", "entdeckungen", "restzeit", "reparaturen"]:
-		s[n] = get(n)
-	return s
 
 
 ## Streifen von der Kante der Luecke nach aussen (x) und am Rand entlang (z).
@@ -148,36 +114,26 @@ static func _wellennetz() -> ArrayMesh:
 
 # ---------------------------------------------------------------- Ablauf
 
-func _beginnen(nr: int) -> void:
-	abschnitt = nr
-	_dauer = 0.0
+func _abschnitt_beginnen(nr: int) -> void:
 	match nr:
 		ABSTIEG: _abstieg_beginnen()
 		PROBEN: _proben_beginnen()
 		DAPHNIS: _daphnis_beginnen()
 		RIESE: _riese_beginnen()
 		HEIMFLUG: _heimflug_beginnen()
-	print("ABSCHNITT %d" % nr)
 
 
-func _geschafft() -> void:
-	_zeiten.append("%d" % roundi(_dauer))
-	abschnitt += 1
-	zwischenstand.emit(stand())
-	Klang.effekt("impuls", 1.6, -8.0)
-	_beginnen(abschnitt)
-
-
-func _ablauf(delta: float) -> void:
-	_dauer += delta
-	match abschnitt:
+func _abschnitt_schritt(nr: int, delta: float) -> void:
+	match nr:
 		ABSTIEG:
 			if strecke.fertig():
 				_geschafft()
 		PROBEN: _proben_schritt(delta)
 		DAPHNIS: _daphnis_schritt()
 		RIESE: _riese_schritt(delta)
-		HEIMFLUG: _heimflug_schritt(delta)
+		HEIMFLUG:
+			_daphnis_weg()
+			_heimflug_schritt(delta)
 
 
 func zielort() -> Variant:
@@ -185,26 +141,6 @@ func zielort() -> Variant:
 		PROBEN: return _gut_netz.position if _gut_da else _probe.ort
 		RIESE: return _riese.zielpunkt(ort, -lage.z) if _riese.visible else null
 	return super()
-
-
-func _schild_leer() -> void:
-	reparaturen -= 1
-	if reparaturen < 0:
-		grund = "Der Schild ist zusammengebrochen."
-		gescheitert = true
-		return
-	schild = 0.6
-	_druckwelle()
-	meldung.emit("Notreparatur!" + ("  Noch %d möglich" % reparaturen if reparaturen < 50 else ""), "schlecht")
-
-
-func _entdeckt(name_: String, punkte_: int) -> void:
-	if name_ in entdeckungen:
-		return
-	entdeckungen.append(name_)
-	punkte += punkte_
-	meldung.emit("Entdeckung:  %s   +%d" % [name_, punkte_], "gut")
-	Klang.effekt("ring", 1.5)
 
 
 # ---------------------------------------------------------------- 1 Abstieg
@@ -240,17 +176,12 @@ func _probe_nachholen(delta: float) -> void:
 	meldung.emit("Neue Eisprobe direkt voraus!", "gut")
 
 
-## Flugrichtung ohne Hoehe.
-func _kurs_jetzt() -> Basis:
-	return Basis(Vector3.UP, _gier)
-
-
 func _naechste_probe() -> void:
 	_verloren = 0.0
-	var art: String = ARTEN[proben]
-	var seite := 1.0 if (proben + _keim) % 2 else -1.0
-	var wo := ort + _kurs_jetzt() * Vector3(seite * (60.0 + 8.0 * proben), 0, -320.0)
-	wo.y = sin(proben * 2.4 + _keim) * 20.0
+	var art: String = ARTEN[zaehler]
+	var seite := 1.0 if (zaehler + _keim) % 2 else -1.0
+	var wo := ort + _kurs_jetzt() * Vector3(seite * (60.0 + 8.0 * zaehler), 0, -320.0)
+	wo.y = sin(zaehler * 2.4 + _keim) * 20.0
 	_probe.ort = wo
 	_probe.radius = 6.0
 	_probe_leben = [7.0, 10.0, 14.0][Einstellungen.schwierigkeit]
@@ -263,11 +194,11 @@ func _naechste_probe() -> void:
 			for i in 9:
 				var r := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 9.0) + Vector3.UP * (0.8 * sin(i * 2.1))
 				felder.stueck(wo + r * 17.0, r * 0.25, 2.0 + 0.5 * (i % 3), zeit + 60.0, false)
-			if proben == 1 and Einstellungen.autofeuer:
+			if zaehler == 1 and Einstellungen.autofeuer:
 				funk.emit("DR. RENN", "Diese Probe steckt mitten in losem Eis. OK kurz drücken: Impulswelle!")
 		"flieht":
 			_probe_drift = _kurs_jetzt() * Vector3(-seite * 6.0, 0, -18.0)
-			if proben == 2:
+			if zaehler == 2:
 				funk.emit("DR. RENN", "Diese Probe treibt langsam davon. OK halten: Boost!")
 
 
@@ -312,23 +243,23 @@ func _proben_schritt(delta: float) -> void:
 func _probe_geborgen() -> void:
 	_gut_da = false
 	_gut_netz.visible = false
-	proben += 1
+	zaehler += 1
 	_gutschreiben(300)
 	boost = minf(1.0, boost + 0.4)
 	Klang.effekt("bergung")
-	meldung.emit("Eisprobe %d von %d geborgen" % [proben, PROBENZAHL], "gut")
-	if proben >= PROBENZAHL:
+	meldung.emit("Eisprobe %d von %d geborgen" % [zaehler, PROBENZAHL], "gut")
+	if zaehler >= PROBENZAHL:
 		_sonde.visible = false
 		_geschafft()
 		return
-	if proben == 1:
+	if zaehler == 1:
 		funk.emit("DR. RENN", "Wunderbar! Wie alt die Ringe sind, weiß bis heute niemand genau. Diese Probe hilft uns.")
-	elif proben % 2 == 0:
+	elif zaehler % 2 == 0:
 		if _ereignisse.pop_front() == "meteore":
 			_meteore()
 		else:
 			_kristallader()
-	elif proben == 3:
+	elif zaehler == 3:
 		var seite := 1.0 if _keim % 2 else -1.0
 		_sonde.position = ort + _kurs_jetzt() * Vector3(seite * 170.0, 0, -300.0)
 		_sonde.position.y = 78.0
@@ -445,8 +376,7 @@ func _riese_schritt(delta: float) -> void:
 	_station.rotate_object_local(Vector3.BACK, delta * 0.03)
 	_daphnis_weg()
 	if restzeit <= 0.0:
-		grund = "Der Eisriese hat die Station erreicht."
-		gescheitert = true
+		_scheitern("Der Eisriese hat die Station erreicht.")
 		return
 	if _zu > 0.0:
 		_zu -= delta
@@ -537,53 +467,10 @@ func _daphnis_weg() -> void:
 func _heimflug_beginnen() -> void:
 	Klang.musik("saturn")
 	funk.emit("DR. RENN", "Ihr habt uns gerettet! Folge den Ringen nach Hause, die Schleuse ist offen.")
-	_station_hin = _voraus() * Vector3.FORWARD
-	_station.visible = true
-	_station.basis = Basis.looking_at(_station_hin)
-	_station.position = Vector3(ort.x, 74.0, ort.z) + _station_hin * 2500.0
 	felder.hoechstens = 34
 	felder.gasse = Vector2.ZERO
 	felder.neu_aufstellen(ort)
-	var rechts := _station_hin.cross(Vector3.UP)
-	var tor := _station.position - _station_hin * 120.0
-	var p: Array[Vector3] = []
-	for i in 13:
-		var t := (i + 1) / 13.0
-		p.append(Vector3(ort.x, lerpf(ort.y, 74.0, t), ort.z).lerp(tor, t) + (rechts * sin(t * 8.5) * 85.0 + Vector3.UP * sin(t * 11.0) * 24.0) * (1.0 - t * t))
-		p[-1].y = lerpf(ort.y, 74.0, t) + sin(t * 11.0) * 24.0 * (1.0 - t * t)
-	_kurs(p, _station_hin)
-
-
-func _heimflug_schritt(delta: float) -> void:
-	_station.rotate_object_local(Vector3.BACK, delta * 0.03)
-	_daphnis_weg()
-	if not im_abspann:
-		if strecke.fertig():
-			im_abspann = true
-			ziel.clear()
-			felder.hoechstens = 12
-			Klang.triebwerk(1.0)
-		return
-	# Ab hier fliegt das Schiff von allein in die Station.
-	_abspann_zeit += delta
-	var k := 1.0 - exp(-1.8 * delta)
-	var achse := _station.position + _station_hin * (ort - _station.position).dot(_station_hin)
-	ort = ort.lerp(achse, k)
-	_gier = lerp_angle(_gier, atan2(-_station_hin.x, -_station_hin.z), k)
-	_nick = lerpf(_nick, 0.0, k)
-	if (ort - _station.position).dot(_station_hin) > 8.0:
-		_ohne_schiff = true
-	if kopf != null:
-		kopf.schleier(smoothstep(5.0, 6.0, _abspann_zeit))
-	fertig = _abspann_zeit > 6.1
-
-
-func _abspann(ende: Transform3D) -> Transform3D:
-	var rechts := _station_hin.cross(Vector3.UP)
-	var platz := _station.position - _station_hin * 104.0 + rechts * 27.0 + Vector3.UP * (13.0 + _abspann_zeit * 0.6)
-	var schau := Transform3D(Basis.looking_at((_station.position.lerp(ort, 0.25) - platz).normalized()), platz)
-	var a := smoothstep(0.0, 1.6, _abspann_zeit)
-	return Transform3D(Basis(ende.basis.get_rotation_quaternion().slerp(schau.basis.get_rotation_quaternion(), a)), ende.origin.lerp(schau.origin, a))
+	_heimkurs(13, 2500.0, 74.0)
 
 
 # ---------------------------------------------------------------- Kamera und Anzeige
@@ -635,17 +522,13 @@ func hoehe_max() -> float:
 	return 120.0 if abschnitt in [PROBEN, DAPHNIS, RIESE] and _dauer > 3.0 else 0.0
 
 
-func notiz() -> String:
-	return "Abschnitt %d, Proben %d, Abschnittszeiten %s s" % [abschnitt + 1, proben, "/".join(PackedStringArray(_zeiten + ["%d" % roundi(_dauer)]))]
-
-
 func zielmarke() -> Variant:
 	return zielort() if abschnitt == PROBEN else null
 
 
 func anzeige() -> Array[String]:
 	match abschnitt:
-		PROBEN: return ["Proben  %d / %d" % [proben, PROBENZAHL], ""]
+		PROBEN: return ["Proben  %d / %d" % [zaehler, PROBENZAHL], ""]
 		RIESE: return ["Station  %d s" % ceili(maxf(restzeit, 0.0)), ""]
 	return ["Ring  %d / %d" % [mini(strecke.naechster + 1, strecke.orte.size()), strecke.orte.size()], ""]
 
@@ -655,16 +538,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	if gescheitert:
-		return {"titel": "Mission gescheitert", "grund": grund}
-	var quote := float(ringe_getroffen) / maxf(ringe_gesamt, 1.0)
-	var m := 1
-	if quote >= 0.75 and zusammenstoesse <= 8:
-		m = 2
-	if quote >= 0.9 and zusammenstoesse <= 3 and restzeit >= 25.0:
-		m = 3
-	var lohn := roundi((400 + [0, 100, 250, 500][m] + kristalle * 5 + entdeckungen.size() * 150) * [0.8, 1.0, 1.4][Einstellungen.schwierigkeit])
-	return {"titel": "Eis der Ringe", "medaille": m, "rekord_name": "saturn", "lohn": lohn,
-		"zeilen": [["Eisproben", "%d von %d" % [proben, PROBENZAHL]], ["Ringe", "%d von %d" % [ringe_getroffen, ringe_gesamt]],
-			["Zusammenstöße", str(zusammenstoesse)], ["Station gerettet mit", "%d s Vorsprung" % roundi(restzeit)],
-			["Entdeckungen", "%d von 2" % entdeckungen.size()]]}
+	return _wertung("Eis der Ringe", [["Eisproben", "%d von %d" % [zaehler, PROBENZAHL]], ["Station gerettet mit", "%d s Vorsprung" % roundi(restzeit)]], restzeit >= 25.0, 2)

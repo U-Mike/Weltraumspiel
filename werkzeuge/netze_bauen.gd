@@ -39,7 +39,8 @@ func _init() -> void:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		var ziel := "res://netze/%s.res" % n.get_basename()
 		print(ziel, " ", error_string(ResourceSaver.save(m, ziel, ResourceSaver.FLAG_COMPRESS)), " ", m.get_aabb().size)
-	_sterne(quelle.path_join("sterne.bin"))
+	if FileAccess.file_exists(quelle.path_join("sterne.bin")):
+		_sterne(quelle.path_join("sterne.bin"))
 	quit()
 
 
