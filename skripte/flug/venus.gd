@@ -103,7 +103,8 @@ func _startplatz_mitte() -> void:
 	if abschnitt >= TAUCHGANG:
 		_hinunter()
 	else:
-		ort = _stadt.position + Vector3(0, 5.0, 480.0)
+		ort = _stadt.position + Vector3(0, 0, 480.0)
+		ort.y = maxf(ort.y, _wolken.gipfel(ort.x, ort.z, 60.0) + 40.0)
 
 
 func vorspann_ueberspringen() -> void:

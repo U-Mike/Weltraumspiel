@@ -186,7 +186,7 @@ func _fontaenen_schritt(delta: float) -> void:
 			q.y = gelaende.hoehe(q.x, q.z)
 			k = 0.55 + 0.35 * sin(zeit * 0.5 + i * 2.0)
 		_fontaenen[i].transform = Transform3D(Basis.from_scale(Vector3(40.0 + _hilfe, 60.0 + 260.0 * k, 40.0 + _hilfe)), q)
-		(_fontaenen[i].material_override as ShaderMaterial).set_shader_parameter("staerke", 0.4 + 1.7 * k)
+		(_fontaenen[i].material_override as ShaderMaterial).set_shader_parameter("staerke", 0.4 + 1.1 * k)
 	if not _da:
 		_pause -= delta
 		if _pause <= 0.0:
@@ -446,10 +446,11 @@ func _hinaus() -> void:
 	_quelle = Vector3(x, gelaende.hoehe(x, 700.0), 700.0)
 	_versetzen(_quelle + Vector3(0, 95.0, -34.0), -0.22, 0.42)
 	_fontaenen[0].visible = true
-	(_fontaenen[0].material_override as ShaderMaterial).set_shader_parameter("staerke", 1.6)
+	(_fontaenen[0].material_override as ShaderMaterial).set_shader_parameter("staerke", 1.3)
 	gelaende.folgen(ort)
 	_steigflug_beginnen()
-	_hinaus_kamera = Transform3D(Basis(), _quelle + Vector3(-70.0, 62.0, 120.0))
+	var k := _quelle + Vector3(-70.0, 0, 130.0)
+	_hinaus_kamera = Transform3D(Basis(), Vector3(k.x, gelaende.gipfel(k.x, k.z, 25.0) + 14.0, k.z))
 	funk.emit("DR. LINDQVIST", "Was für ein Ritt! Der Ozean hat dich einfach ausgespuckt. Willkommen zurück!")
 
 

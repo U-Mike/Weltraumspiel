@@ -265,9 +265,11 @@ func _process(delta: float) -> void:
 	if not welt.im_vorspann and not welt.im_abspann:
 		_schaerfe.bild(delta)
 	_streifen_melden()
+	var s := welt.himmel
+	var sonne := s.visible and s.sonnenfleck.visible
 	haupt.stereo.stimmung(
 		clampf((welt.tempo - welt.reise * 1.2) / welt.renn, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
-		pow(clampf(-haupt.stereo.global_basis.z.dot(welt.himmel.sonne), 0.0, 1.0), 14.0) * 0.30)
+		pow(clampf(-haupt.stereo.global_basis.z.dot(s.sonne), 0.0, 1.0), 14.0) * 0.30 if sonne else 0.0)
 	_nachrichten(delta)
 	if not _frei and _ergebnis == null and (welt.fertig or welt.gescheitert):
 		_ergebnis_zeigen()
@@ -319,9 +321,10 @@ static func _eintrag(wer: String, was: String, farbe: Color) -> Array:
 	return [wer, was, 1.7 + was.length() * (0.058 if wer != "" else 0.045), farbe]
 
 
-## Kurze Meldungen zu einem Ereignis kommen sofort. Ein unterbrochener Funkspruch laeuft danach noch einmal.
+## Kurze Meldungen zu einem Ereignis kommen sofort. Ein unterbrochener Funkspruch laeuft danach weiter.
 func _melden(t: String, art: String) -> void:
-	if not _laufend.is_empty() and _nachricht_rest > 0.8 and _laufend[0] != "":
+	if not _laufend.is_empty() and _nachricht_rest > 1.2 and _laufend[0] != "":
+		_laufend[2] = _nachricht_rest + 0.6
 		_schlange.push_front(_laufend)
 	_schlange.push_front(["", t, 1.8, {"gut": GUT, "warnung": WARNUNG, "schlecht": SCHLECHT}.get(art, TEXT)])
 	_laufend = []

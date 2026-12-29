@@ -61,7 +61,7 @@ func _stueck(reihen: Array[PackedVector3Array], von: int, bis: int) -> void:
 	for i in bis - von:
 		for j in SEITEN:
 			var a := i * w + j
-			idx.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
+			idx.append_array([a, a + w, a + 1, a + 1, a + w, a + w + 1])
 	var d := []
 	d.resize(Mesh.ARRAY_MAX)
 	d[Mesh.ARRAY_VERTEX] = p

@@ -4,7 +4,7 @@ extends Seite
 const EINSCHWINGEN := 1.5
 const MESSEN := 5.0
 ## Name, Augen, Schaerfestufe, direkte Ausgabe (spart einen Kopiervorgang, nur Android), weggelassener Teil.
-## Gemessen wird mitten in den Saturnringen, die letzten drei Stufen zum Vergleich an anderen Orten.
+## Gemessen wird mitten in den Saturnringen, die letzten fünf Stufen zum Vergleich an anderen Orten.
 const STUFEN := [
 	["2D  1280 x 720", 1, 4, true, ""],
 	["3D  2 mal 640 x 360", 2, 0, true, ""],
@@ -13,6 +13,8 @@ const STUFEN := [
 	["  ohne Saturn und Himmel", 2, 4, true, "himmel"],
 	["  Mars-Canyon", 2, 4, true, "mars"],
 	["  Jupiter-Wolken", 2, 4, true, "jupiter"],
+	["  Enceladus-Tunnel", 2, 4, true, "tunnel"],
+	["  Neptun-Sturm", 2, 4, true, "sturm"],
 	["  Erdorbit", 2, 4, true, "erde"],
 ]
 
@@ -80,6 +82,8 @@ func _weiter() -> void:
 	match s[4]:
 		"mars": _welt_bauen(Marsflug.new(7, {"abschnitt": Marsflug.STEINE}))
 		"jupiter": _welt_bauen(Jupiterflug.new(7, {"abschnitt": Jupiterflug.SUCHE}))
+		"tunnel": _welt_bauen(Enceladusflug.new(7, {"abschnitt": Enceladusflug.TUNNEL}))
+		"sturm": _welt_bauen(Neptunflug.new(7, {"abschnitt": Neptunflug.STURM}))
 		"erde": _welt_bauen(Orbitflug.new(7))
 	_welt.weglassen(s[4])
 	_oben.text = "Leistungstest %d von %d:   %s\nBitte nichts drücken …" % [_nr + 1, STUFEN.size(), s[0].strip_edges()]
@@ -122,7 +126,7 @@ func _fertig() -> void:
 	haupt.stereo.augen_erzwingen = 0
 	leeren()
 	kopf("Leistungstest – Ergebnis", "Wird gespeichert.     Zurück: Menü")
-	tabelle(self, _werte, 180.0, 78.0)
+	tabelle(self, _werte, 175.0, 69.0)
 	text("Schnitt über %d Sekunden. „Zäh“ = Bildrate im langsamsten Prozent.   Wärmestufe %d" % [int(MESSEN), Geraet.waermestufe()], Vector2(RAND, 880), 34, BLASS)
 	haupt.stereo.ui_neu()
 	print("LEISTUNGSTEST-FERTIG")

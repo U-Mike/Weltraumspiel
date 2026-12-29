@@ -6,7 +6,7 @@ extends Missionsflug
 enum { ABSTIEG, DIAMANTEN, STURM, AUGE }
 const ABSCHNITTE: Array[String] = ["Hinab in den Wind", "Diamantregen", "Ritt auf dem Sturm", "Im Auge des Sturms"]
 const BAHN := 430.0
-const WAND := 320.0
+const WAND := 350.0
 
 var _diamantziel: int = [35, 42, 50][Einstellungen.schwierigkeit]
 var _boe := 4.0
@@ -15,7 +15,11 @@ var _wind_soll := Vector3.ZERO
 var _wolke := 1.0
 var _wolkenort := Vector3.ZERO
 var _vorher_kristalle := 0
-var _wirbel: MeshInstance3D
+## Wand des Sturms: von aussen und von innen gesehen.
+var _wirbel: Array[MeshInstance3D] = []
+var _wirbel_hoch := 520.0
+var _sichtbar := 0.0
+var _soll_sichtbar := 1.0
 var _wirbel_ort := Vector3.ZERO
 var _wirbel_weit := WAND
 var _wandung := false
@@ -45,7 +49,19 @@ func _aufbauen() -> void:
 	vorspann_dauer = 9.0
 	_gelaende_bauen("neptun")
 	boden_weich = true
-	_wirbel = _spaet("saeule", {"korn": load("res://grafik/oberflaeche.png"), "farbe": Color(0.30, 0.46, 0.78)}, "wirbel")
+	var netz := CylinderMesh.new()
+	netz.top_radius = 1.0
+	netz.bottom_radius = 1.0
+	netz.height = 1.0
+	netz.radial_segments = 48
+	netz.rings = 8
+	netz.cap_top = false
+	netz.cap_bottom = false
+	for s: String in ["sturm", "sturm_innen"]:
+		var k := _spaet("saeule", {"korn": load("res://grafik/oberflaeche.png")}, s)
+		k.mesh = netz
+		k.custom_aabb = AABB(Vector3(-1.6, -0.5, -1.6), Vector3(3.2, 1.0, 3.2))
+		_wirbel.append(k)
 	_blitze_bauen(Color(0.55, 0.70, 1.0))
 	_boje = _spaet("boje", {"streulicht": 0.24})
 	_boje.scale = Vector3.ONE * 1.8
@@ -75,6 +91,10 @@ func _ueber(x: float, z: float, h: float) -> float:
 func _abschnitt_beginnen(nr: int) -> void:
 	match nr:
 		ABSTIEG:
+			# Der grosse Sturm ist von Anfang an in der Ferne zu sehen.
+			_wirbel_stellen(ort + Vector3(-1150.0, 0, -1900.0))
+			_wirbel_weit = 520.0
+			_wirbel_hoch = 1500.0
 			var p: Array[Vector3] = []
 			for i in 11:
 				var x := sin(i * 0.85 + _keim) * 70.0
@@ -83,6 +103,7 @@ func _abschnitt_beginnen(nr: int) -> void:
 			_kurs(p, Vector3.FORWARD)
 		DIAMANTEN:
 			_wind_soll = Vector3.ZERO
+			_soll_sichtbar = 0.0
 			funk.emit("DR. FALK", "Da ist er: der Diamantregen! Tief im Neptun wird Kohlenstoff so stark gepresst, dass Diamanten entstehen.")
 			funk.emit("DR. FALK", "Flieg mitten durch die glitzernden Schauer und sammle so viele, wie du kannst.")
 			felder.kristall_gross = 2.0
@@ -111,7 +132,7 @@ func _abschnitt_beginnen(nr: int) -> void:
 			_kugelblitz.visible = true
 			_kugelblitz.position = p[6] + (p[6] - _wirbel_ort).normalized() * 75.0
 		AUGE:
-			if not _wirbel.visible:
+			if _soll_sichtbar < 1.0 or _sichtbar <= 0.0:
 				_wirbel_stellen(ort + _kurs_jetzt() * Vector3(180.0, 0, -300.0))
 			funk.emit("DR. FALK", "Jetzt das Schwerste: Hinein in die Mitte! Im Auge des Sturms ist es ganz still.")
 			_boje.position = Vector3(_wirbel_ort.x, _ueber(_wirbel_ort.x, _wirbel_ort.z, 45.0), _wirbel_ort.z)
@@ -121,8 +142,7 @@ func _abschnitt_beginnen(nr: int) -> void:
 func _abschnitt_schritt(nr: int, delta: float) -> void:
 	_wind_schritt(delta)
 	_verstecke_schritt(delta)
-	if _wirbel.visible:
-		_wirbel_schritt()
+	_wirbel_schritt(delta)
 	match nr:
 		ABSTIEG:
 			if strecke.fertig():
@@ -136,7 +156,7 @@ func _abschnitt_schritt(nr: int, delta: float) -> void:
 
 func _wind_schritt(delta: float) -> void:
 	_wind = _wind.lerp(_wind_soll, 1.0 - exp(-1.6 * delta))
-	if im_abspann:
+	if im_abspann or im_vorspann:
 		return
 	ort += _wind * delta
 	if abschnitt != ABSTIEG:
@@ -219,12 +239,22 @@ func _blitze_aus() -> void:
 func _wirbel_stellen(wo: Vector3) -> void:
 	_wirbel_ort = Vector3(wo.x, -40.0, wo.z)
 	_wirbel_weit = WAND
-	_wirbel.visible = true
-	_wirbel_schritt()
+	_wirbel_hoch = 520.0
+	_sichtbar = 0.0
+	_soll_sichtbar = 1.0
 
 
-func _wirbel_schritt() -> void:
-	_wirbel.transform = Transform3D(Basis.from_scale(Vector3(_wirbel_weit * 1.6, 620.0, _wirbel_weit * 1.6)), _wirbel_ort)
+func _wirbel_schritt(delta: float) -> void:
+	_sichtbar = move_toward(_sichtbar, _soll_sichtbar, delta * 0.5)
+	for i in 2:
+		_wirbel[i].visible = _sichtbar > 0.0 and (_vom_auge() < _wirbel_weit * 1.05) == (i == 1)
+		_wirbel[i].transform = Transform3D(Basis.from_scale(Vector3(_wirbel_weit, _wirbel_hoch, _wirbel_weit)), _wirbel_ort + Vector3.UP * (480.0 - _wirbel_hoch * 0.5))
+		var m: ShaderMaterial = _wirbel[i].material_override
+		m.set_shader_parameter("staerke", _sichtbar)
+		# Wetterleuchten in der Wand
+		m.set_shader_parameter("blitz", maxf(0.0, sin(zeit * 1.7) * sin(zeit * 0.9 + 1.0) - 0.75) * (2.0 + sin(zeit * 40.0)))
+	if _sichtbar <= 0.0 or abschnitt < STURM:
+		return
 	var innen := _vom_auge() < _wirbel_weit
 	if innen != _wandung:
 		_wandung = innen
@@ -269,6 +299,7 @@ func _auge_schritt(delta: float) -> void:
 		_wind_soll = _drehwind() * (10.0 if _vom_auge() > WAND else 0.0)
 		if ort.distance_to(_boje.position) < 24.0:
 			_geholt = true
+			_boje.scale = Vector3.ONE
 			_gutschreiben(600)
 			Klang.effekt("bergung")
 			_effekte.blitz(_boje.position, 18.0, zeit, 0.6, Color(1.0, 0.7, 0.3))
@@ -287,7 +318,7 @@ func _auge_schritt(delta: float) -> void:
 			_kurs(p, (p[-1] - p[-2]).normalized())
 		return
 	_wind_soll = Vector3.ZERO
-	var platz := ort + lage * Vector3(_rate.x * 2.5, -8.0, -1.0)
+	var platz := ort + lage * Vector3(_rate.x * 2.5, -9.0, -1.0)
 	_boje.position = _boje.position.lerp(platz, 1.0 - exp(-9.0 * delta))
 	_auge -= delta / ([105.0, 82.0, 62.0][Einstellungen.schwierigkeit] as float)
 	_wirbel_weit = lerpf(80.0, WAND, clampf(_auge, 0.0, 1.0))
@@ -369,7 +400,7 @@ func _ring(nr: int, wo: Vector3) -> void:
 
 func _vorspann(ende: Transform3D) -> Transform3D:
 	var platz := Vector3(-20.0, 300.0 - zeit * 4.0, 40.0 - zeit * 12.0)
-	var schau := Transform3D(Basis.from_euler(Vector3(deg_to_rad(lerpf(5.0, -14.0, smoothstep(0.5, 5.5, zeit))), deg_to_rad(24.0), 0)), platz)
+	var schau := Transform3D(Basis.from_euler(Vector3(deg_to_rad(lerpf(2.0, -9.0, smoothstep(0.5, 5.5, zeit))), deg_to_rad(28.0), 0)), platz)
 	return ueberblenden(schau, ende, smoothstep(5.0, 8.8, zeit))
 
 

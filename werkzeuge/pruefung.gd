@@ -768,6 +768,12 @@ func _missionsfotos(id: String, cockpit: bool, nur_nr := 0) -> void:
 			_bis(f, ziel - t)
 			t = ziel
 			await _foto("%d_%04.1f" % [nr + 1, ziel], false)
+			if ziel == 14.0 and not cockpit:
+				Einstellungen.stereo = true
+				_haupt.stereo.anwenden()
+				await _foto("%d" % (nr + 1), true)
+				Einstellungen.stereo = false
+				_haupt.stereo.anwenden()
 		if cockpit:
 			continue
 		# Weiter bis zum Schluss des Abschnitts, die Filmszenen alle zwei Sekunden festhalten.
@@ -778,12 +784,6 @@ func _missionsfotos(id: String, cockpit: bool, nur_nr := 0) -> void:
 			if f.welt.im_abspann and t >= naechstes:
 				naechstes = t + 1.6
 				await _foto("%d_ende_%05.1f" % [nr + 1, t], false)
-		if nr == 1:
-			Einstellungen.stereo = true
-			_haupt.stereo.anwenden()
-			await _foto("%d" % (nr + 1), true)
-			Einstellungen.stereo = false
-			_haupt.stereo.anwenden()
 	Einstellungen.cockpit = false
 
 
@@ -968,7 +968,7 @@ func _fotos() -> void:
 	print("Bildschirmfotos nach %s" % _ordner)
 	_haupt.ergebnisse["leistung"] = [["2D  1280 x 720", 60.0, 59.0, 18.0, 3.0, 8.0], ["3D  2 mal 1280 x 720 direkt", 41.0, 33.0, 40.0, 5.0, 12.0], ["3D  2 mal 960 x 540", 22.0, 17.0, 71.0, 5.0, 9.0]]
 	# Der Test liefert acht Zeilen, die muessen alle auf die Ergebnisseite passen.
-	while _haupt.ergebnisse["leistung"].size() < 8:
+	while _haupt.ergebnisse["leistung"].size() < 10:
 		_haupt.ergebnisse["leistung"].append(["3D  2 mal 1280 x 720 direkt", 41.0, 33.0, 40.0, 5.0, 12.0])
 	for stereo: bool in [false, true]:
 		Einstellungen.stereo = stereo

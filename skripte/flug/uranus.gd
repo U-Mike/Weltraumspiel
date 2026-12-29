@@ -174,8 +174,8 @@ func _staffel_schritt(delta: float) -> void:
 	for r in _relais:
 		r.rotate_y(delta * 0.5)
 	_funke_netz.visible = true
-	_funke_netz.position = ort + lage * Vector3(0, 2.6, 1.0)
-	_funke_netz.scale = Vector3.ONE * (3.0 + 7.0 * _funke) * (0.85 + 0.15 * sin(zeit * 21.0))
+	_funke_netz.position = ort + lage * Vector3(0, 1.4, -4.0)
+	_funke_netz.scale = Vector3.ONE * (2.0 + 5.0 * _funke) * (0.85 + 0.15 * sin(zeit * 21.0))
 	var vorher := _funke
 	_funke -= delta / _zeit_je
 	if _funke < 0.3 and fmod(_dauer, 0.8) < delta:

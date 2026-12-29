@@ -13,7 +13,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 | 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | fertig. Nutzer am 28.12.2026: läuft flüssig, Fliegen macht Spaß, Lenkung gut, 3D-Tiefe angenehm, Neige-Anzeige stimmt |
 | 3 | Eine fertige Saturn-Mission | fertig, vom Nutzer abgenommen (29.12.2026: „Mission passt“) |
 | 4.1 | Karriere-Karte, Hangar mit fünf Schiffen, Ausbau und Lack, Missionen Mond, Mars, Asteroidengürtel, Jupiter | gebaut, wartet auf den Test des Nutzers |
-| 4.2 | Missionen Merkur, Venus, Enceladus, Uranus, Neptun, Pluto (auf der Karte schon angekündigt) | offen |
+| 4.2 | Missionen Merkur, Venus, Enceladus, Uranus, Neptun, Pluto | gebaut, wartet auf den Test des Nutzers |
 | 5 | Rennen, freier Flug, Erfolge, tägliche Herausforderung | offen |
 | 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
 | 7 | Feinschliff, Leistung, Fehler | offen |
@@ -82,7 +82,7 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 
 - Am PC: `godot --headless --import`, dann `godot res://werkzeuge/pruefung.tscn -- ZIELORDNER`
   (prüft Kameras, Tastenlogik, Sternenhimmel und drei ganze Flugrunden, macht Fotos aller Seiten).
-  Ein weiteres Wort hinter ZIELORDNER wählt anderes (NAME = mond, mars, guertel, jupiter, saturn): `mission:NAME` Autopilot in allen drei
+  Ein weiteres Wort hinter ZIELORDNER wählt anderes (NAME = ein Ort aus `Karriere.LISTE` außer orbit): `mission:NAME` Autopilot in allen drei
   Schwierigkeiten samt Fortsetzen und Scheitern, `laie:NAME[:ABSCHNITT[:KEIM]]` ungeübter Spieler, `funde:NAME` Verstecke und Spielstand,
   `fotos:NAME[:cockpit][:ABSCHNITT]` Bilder, `flug` Fotos aus dem Erdorbit. Mehrere Läufe dürfen gleichzeitig laufen, höchstens vier.
 - Einzelbilder ohne Spielablauf: `godot res://werkzeuge/schau.tscn -- ZIELORDNER BEFEHL` (Aufruf steht in der Datei).
@@ -133,7 +133,7 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 
 - `skripte/karriere.gd`: Liste aller Orte mit Titel, Text, Musik und Freischaltung („nach“). Neue Mission: dort eintragen, Klasse anlegen, `neu()` ergänzen.
 - `skripte/flug/mission.gd` (`Missionsflug`) ist die Basis aller Missionen: Abschnitte, Sichern, Scheitern, Wertung, Verstecke, Ringkurse über
-  Gelände, Heimflug zur Station, Steigflug. Darauf `saturn.gd`, `mond.gd`, `mars.gd`, `guertel.gd`, `jupiter.gd`.
+  Gelände, Heimflug zur Station, Steigflug. Darauf je Ort eine Datei, von `merkur.gd` bis `pluto.gd`.
 - `skripte/flug/gelaende.gd`: Landschaft aus Höhenfeld (`netze/gelaende_*.res`), Kollision mit sanftem Wegdrehen. Licht und Schatten sind
   fest eingebacken (`werkzeuge/gelaende_backen.py ZIEL`, dann `gelaende_bauen.gd`). `sonne` in `himmel.gd` muss dazu passen.
 - `himmel.gd`, Tabelle `ORTE`: Planet, Sonne, Dunst und Monde je Ort. Karten macht `werkzeuge/planeten_backen.py`, Vorschaubilder `karten_backen.py`.
@@ -146,6 +146,21 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   ersten Bilder schwarz ab (noch nicht gebaut).
 - Neue Bilder in `grafik/` immer mit `compress/mode=2` und `mipmaps/generate=true` importieren, sonst flimmern sie und kosten Bildrate.
 - **Nicht geprüft:** Bildrate, Schwierigkeit und Klang der neuen Missionen am echten Gerät.
+
+## Phase 4.2: die sechs neuen Missionen
+
+- Reihenfolge der Freischaltung: Mond → Venus → Merkur und Mond → Mars → Gürtel → Jupiter → Saturn → Enceladus → Uranus → Neptun. Pluto braucht
+  Neptun **und** Merkur. `nach` in `karriere.gd` ist darum eine Liste.
+- Merkur: vier Messsonden, bei Eruptionen in den Schatten. Venus: Ballonstadt, Heliumtanks, unter den Wolken Lava und Proben.
+  Enceladus: Fontänen, Eistunnel (`tunnel.gd`), Flucht vor dem Wasser. Uranus: Energiefunke zwischen Relais, Farbtore im Polarlicht.
+  Neptun: Böen, Diamantregen, Ritt um den Sturm (`shader/sturm.gdshaderinc`), Auge des Sturms. Pluto: Lichter in Herzform, Komet, Trümmer, Finale.
+- Gemeinsame Helfer stehen in `mission.gd`: Schauplatz im Dunkeln wechseln (`_wechseln`, `_zweites_gelaende`), Blitze, Hindrehen, Heimflug.
+- `wunschort()` in `flugwelt.gd` sagt Autopilot und Testspieler, wohin sie fliegen sollen, falls das vom Ziel abweicht.
+- Ein von einer Meldung unterbrochener Funkspruch läuft nur für die Restzeit weiter (vorher begann er immer wieder von vorn).
+- Geprüft am PC: alle zwölf Missionen mit Autopilot in drei Schwierigkeiten samt Fortsetzen und Scheitern, alle Verstecke, jeder neue Abschnitt mit
+  sechs ungeübten Testspielern, Fotos in 2D, 3D und Cockpit. Zeit je Bild am PC mit unkomprimierten Bildern: 66 bis 98 ms, Saturn 79, Mars 92.
+- Mit komprimierten Bildern täuscht die Messung am PC: Der Eistunnel schien doppelt so teuer wie Saturn, in Wahrheit ist er günstiger.
+- **Nicht geprüft:** Bildrate, Schwierigkeit und Klang am echten Gerät. Die Musik hat bisher niemand angehört.
 
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
 

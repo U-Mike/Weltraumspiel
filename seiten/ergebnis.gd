@@ -48,14 +48,14 @@ func _zeichnen() -> void:
 		zeile(11, "3D-Tiefe / Augen", "%d   %s" % [Einstellungen.tiefe, "getauscht" if Einstellungen.augen_tauschen else "normal"])
 	else:
 		if e.has("leistung"):
-			LEISTUNG.tabelle(self, e["leistung"], 160.0, 58.0)
+			LEISTUNG.tabelle(self, e["leistung"], 150.0, 52.0)
 		else:
 			text("Leistungstest: " + offen, Vector2(RAND, 170), 42, WARNUNG)
 		var teile := PackedStringArray()
 		var tasten: Dictionary = e.get("tasten", {})
 		for code: int in tasten:
 			teile.append("%s %d" % [tasten[code]["name"], code])
-		text("Tasten (gleichzeitig max. %d):  %s" % [int(e.get("tasten_gleichzeitig", 0)), ", ".join(teile) if teile.size() > 0 else offen], Vector2(RAND, 665), 34, TEXT)
+		text("Tasten (gleichzeitig max. %d):  %s" % [int(e.get("tasten_gleichzeitig", 0)), ", ".join(teile) if teile.size() > 0 else offen], Vector2(RAND, 690), 34, TEXT)
 		var sensoren: PackedStringArray = e.get("sensoren_namen", PackedStringArray([offen]))
 		text("Sensoren:  %s" % (", ".join(sensoren) if sensoren.size() > 0 else "keine"), Vector2(RAND, 850), 30, BLASS).max_lines_visible = 2
 	haupt.stereo.ui_neu()

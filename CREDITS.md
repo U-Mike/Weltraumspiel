@@ -23,8 +23,8 @@
 | Uranus | Raumsonde Voyager 2, NASA Scientific Visualization Studio: https://svs.gsfc.nasa.gov/30356/ | NASA, gemeinfrei |
 | Neptun | Raumsonde Voyager 2, NASA Scientific Visualization Studio: https://svs.gsfc.nasa.gov/30343/ | NASA, gemeinfrei |
 | Pluto | Raumsonde New Horizons, PIA11707: https://photojournal.jpl.nasa.gov/catalog/PIA11707 | NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute, frei verwendbar mit Nennung |
-| Landschaften von Mond und Mars, Wolkenmeer des Jupiter | selbst erzeugt mit `werkzeuge/gelaende_backen.py`, frei gestaltet | eigenes Werk |
-| Alle Schiffe und Cockpits, Station, Rover, Drohne, Kapseln, Asteroiden, Eisbrocken, Daphnis, Sonde, Ringe, Kristalle | selbst erzeugt mit `werkzeuge/netze_erzeugen.py` und `werkzeuge/oberflaeche_erzeugen.py` | eigenes Werk |
+| Landschaften von Mond, Mars, Merkur, Venus, Enceladus und Pluto, Wolkenmeere von Venus, Jupiter und Neptun, Eistunnel | selbst erzeugt mit `werkzeuge/gelaende_backen.py`, frei gestaltet | eigenes Werk |
+| Alle Schiffe und Cockpits, Stationen, Ballonstadt, Rover, Drohne, Messgeräte, Kapseln, Asteroiden, Eisbrocken, Daphnis, Komet, Sonde, Ringe, Kristalle, Diamanten | selbst erzeugt mit `werkzeuge/netze_erzeugen.py` und `werkzeuge/oberflaeche_erzeugen.py` | eigenes Werk |
 | Musik und alle Klänge | selbst erzeugt mit `werkzeuge/toene_erzeugen.py` und `werkzeuge/musik_erzeugen.py` | eigenes Werk |
 | App-Symbol, TV-Kachel | selbst erzeugt mit `werkzeuge/grafik_erzeugen.py` | eigenes Werk |
 

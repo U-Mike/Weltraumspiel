@@ -125,7 +125,7 @@ func _linie_bauen() -> void:
 	for i in n + 1:
 		var a := _herz(float(i % n) / n) * GROSS
 		var b := _herz(float((i + 1) % n) / n) * GROSS
-		var quer := (b - a).orthogonal().normalized() * 3.2
+		var quer := (b - a).orthogonal().normalized() * 5.0
 		for s: float in [-1.0, 1.0]:
 			p.append(_boden(HERZ.x + a.x + quer.x * s, HERZ.z + a.y + quer.y * s, 3.0))
 		if i < n:
@@ -163,7 +163,7 @@ func _abschnitt_beginnen(nr: int) -> void:
 			var p: Array[Vector3] = []
 			var ziel_ := HERZ + Vector3(-30.0, 0, 560.0)
 			for i in 11:
-				var t := (i + 0.7) / 10.7
+				var t := (i + 2.2) / 12.2
 				var q := ort.lerp(ziel_, t) + _kurs_jetzt() * Vector3(sin(i * 1.15 + _keim) * 70.0 * sin(t * PI), 0, 0)
 				q.y = maxf(lerpf(300.0, 0.0, smoothstep(0.0, 0.8, t)), gelaende.gipfel(q.x, q.z, 30.0) + 30.0)
 				p.append(q)
@@ -495,7 +495,7 @@ func _finale_schritt(delta: float) -> void:
 func _abspann(ende: Transform3D) -> Transform3D:
 	var a := smoothstep(0.0, 6.0, _abspann_zeit)
 	var platz := HERZ + Vector3(sin(_abspann_zeit * 0.05) * 90.0, lerpf(60.0, 560.0, a), lerpf(200.0, 660.0, a))
-	var schau := Transform3D(Basis.looking_at((HERZ + Vector3(0, -40.0, 10.0) - platz).normalized()), platz)
+	var schau := Transform3D(Basis.looking_at((HERZ + Vector3(0, 10.0, -25.0) - platz).normalized()), platz)
 	return ueberblenden(ende, schau, smoothstep(0.0, 3.5, _abspann_zeit))
 
 
