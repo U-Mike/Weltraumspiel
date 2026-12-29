@@ -18,6 +18,7 @@ var meine_version := ""
 var zustand := ""
 
 var _neu := {}
+var _versuch := 1
 var _abruf: HTTPRequest
 var _geladen := 0
 var _still := 0.0
@@ -140,7 +141,8 @@ func _anfrage(fertig: Callable) -> HTTPRequest:
 
 # ---------------------------------------------------------------- Suchen
 
-func _suchen() -> void:
+func _suchen(versuch := 1) -> void:
+	_versuch = versuch
 	_neueste.text = ""
 	_setzen("sucht", "Suche nach einer neuen Version …")
 	var h := _anfrage(_gefunden)
@@ -150,6 +152,14 @@ func _suchen() -> void:
 
 
 func _gefunden(ergebnis: int, code: int, _kopfzeilen: PackedStringArray, inhalt: PackedByteArray) -> void:
+	if ergebnis != HTTPRequest.RESULT_SUCCESS and _versuch < 3:
+		# Kurze Aussetzer im WLAN sind haeufig. Erst nach drei Versuchen gilt es als Fehler.
+		print("UPDATE-NOCHMAL Ergebnis %d" % ergebnis)
+		var meiner := _versuch
+		await get_tree().create_timer(1.5).timeout
+		if zustand == "sucht" and _versuch == meiner:
+			_suchen(meiner + 1)
+		return
 	_neu = {}
 	if ergebnis == HTTPRequest.RESULT_SUCCESS and code == 200:
 		var w: Variant = JSON.parse_string(inhalt.get_string_from_utf8())

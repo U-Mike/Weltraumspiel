@@ -116,20 +116,25 @@ adb push "$ziel/controller.json" /data/local/tmp/c.json > /dev/null
 taste 20 20 20 23; seite optionen; taste 19 19 19 19 19 19 23; warte_auf BLATT-CONTROLLER 1 20
 timeout 90 adb shell "hid /data/local/tmp/c.json" > "$ziel/hid.txt" 2>&1 &
 hid_nr=$!
-sleep 5; adb shell dumpsys input > "$ziel/eingabe.txt"
+sleep 8; adb shell dumpsys input > "$ziel/eingabe.txt"
 adb logcat -d -s godot:V | grep -c CONTROLLER || true
 foto 17a_controller 7
 wait "$hid_nr" || true
 echo "hid: $(head -c 600 "$ziel/hid.txt")"
 grep -m1 -A14 "Xbox Wireless" "$ziel/eingabe.txt" || true
+adb shell "id; getenforce; ls -lZ /dev/uhid; cat /system/bin/hid" 2>&1 | head -20 || true
+adb logcat -d | grep -iE "uhid|HidCommand|hid-|avc.*hid|com.android.commands.hid" | tail -15 | cut -c1-250 || true
+# Zweiter Weg: Android selbst schickt Stick-Bewegungen (nur linker Stick) und Knoepfe.
+adb shell input joystick swipe 0 0 1 0 1500; adb shell input joystick swipe 1 0 0 -1 1500
+adb shell input gamepad keyevent 103; adb shell input gamepad keyevent 96; sleep 1
 adb logcat -d -s godot:V | grep -oE "CONTROLLER.*" || echo "keine Controller-Meldung"
+kam_an() { for m in "$@"; do adb logcat -d -s godot:V | grep CONTROLLER | grep -F " $m" > /dev/null || { echo "FEHLER: Controller, $m kam nicht an"; exit 1; }; done; }
+kam_an linksx+ linksy+
 if grep -q "Xbox Wireless" "$ziel/eingabe.txt"; then
-	for m in linksx+ linksy+ linksy- rechtsx+ rechtsy+ LT RT RB LB A hoch; do
-		adb logcat -d -s godot:V | grep CONTROLLER | grep -F " $m" > /dev/null || { echo "FEHLER: Controller, $m kam nicht an"; exit 1; }
-	done
+	kam_an linksy- rechtsx+ rechtsy+ LT RT RB LB A hoch
 	echo "Controller vollstaendig angekommen"
 else
-	echo "Hinweis: Der Emulator kann keinen Controller nachbilden, nicht geprueft"
+	echo "Hinweis: Der Emulator kann keinen Controller nachbilden. Geprueft ist nur der linke Stick."
 fi
 adb shell am force-stop "$paket"
 
