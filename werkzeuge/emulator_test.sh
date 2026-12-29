@@ -108,6 +108,31 @@ taste 4; sleep 2
 taste 4 4; sleep 3
 if adb shell pidof "$paket" > /dev/null; then echo "Hinweis: Prozess nach Beenden noch vorhanden"; else echo "App sauber beendet"; fi
 
+# Ein nachgebildeter Xbox-Controller (Android-Werkzeug "hid"), Belegung wie beim echten ueber Bluetooth.
+echo "--- Controller"
+adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null; warte_auf APP-BEREIT 3 90
+python3 werkzeuge/controller_nachbilden.py > "$ziel/controller.json"
+adb push "$ziel/controller.json" /data/local/tmp/c.json > /dev/null
+taste 20 20 20 23; seite optionen; taste 19 19 19 19 19 19 23; warte_auf BLATT-CONTROLLER 1 20
+timeout 90 adb shell "hid /data/local/tmp/c.json" > "$ziel/hid.txt" 2>&1 &
+hid_nr=$!
+sleep 5; adb shell dumpsys input > "$ziel/eingabe.txt"
+adb logcat -d -s godot:V | grep -c CONTROLLER || true
+foto 17a_controller 7
+wait "$hid_nr" || true
+echo "hid: $(head -c 600 "$ziel/hid.txt")"
+grep -m1 -A14 "Xbox Wireless" "$ziel/eingabe.txt" || true
+adb logcat -d -s godot:V | grep -oE "CONTROLLER.*" || echo "keine Controller-Meldung"
+if grep -q "Xbox Wireless" "$ziel/eingabe.txt"; then
+	for m in linksx+ linksy+ linksy- rechtsx+ rechtsy+ LT RT RB LB A hoch; do
+		adb logcat -d -s godot:V | grep CONTROLLER | grep -F " $m" > /dev/null || { echo "FEHLER: Controller, $m kam nicht an"; exit 1; }
+	done
+	echo "Controller vollstaendig angekommen"
+else
+	echo "Hinweis: Der Emulator kann keinen Controller nachbilden, nicht geprueft"
+fi
+adb shell am force-stop "$paket"
+
 protokoll_pruefen() {
 	adb logcat -d > "$ziel/$1"
 	echo "--- Meldungen der App:"
@@ -121,8 +146,8 @@ protokoll_pruefen logcat1.txt
 echo "--- Update"
 code() { adb shell dumpsys package "$paket" | grep -oE "versionCode=[0-9]+" | head -1 | cut -d= -f2; }
 starten() { adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null; }
-starten; warte_auf APP-BEREIT 3 90
-taste 20 20 20 23; seite optionen; taste 19 23; warte_auf "UPDATE-AKTUELL\|UPDATE-FEHLER Zu viele" 1 60; foto 18_aktuell 1
+starten; warte_auf APP-BEREIT 4 90
+taste 20 20 20 23; seite optionen 2; taste 19 23; warte_auf "UPDATE-AKTUELL\|UPDATE-FEHLER Zu viele" 1 60; foto 18_aktuell 1
 
 # Dann eine absichtlich veraltete Fassung, die statt GitHub diesen Rechner fragt (10.0.2.2). Sie laedt zuerst das echte
 # Release von GitHub. Das enthaelt nur Bibliotheken fuer ARM, der Emulator braucht x86. Zum Installieren bietet der

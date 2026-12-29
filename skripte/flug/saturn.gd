@@ -227,7 +227,7 @@ func _proben_beginnen() -> void:
 ## Eine Probe, die jemand verpasst hat, taucht wieder vor dem Schiff auf. Niemand muss lange suchen.
 func _probe_nachholen(delta: float) -> void:
 	var wo: Vector3 = _gut_netz.position if _gut_da else _probe.ort
-	if kopfueber():
+	if im_looping():
 		return # Mitten im Looping liegt alles kurz hinter dem Schiff.
 	var r := wo - ort
 	_verloren = _verloren + delta if r.dot(-lage.z) < 0.0 and r.length() > 60.0 else 0.0

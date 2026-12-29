@@ -16,6 +16,7 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.hardware.display.DeviceProductInfo;
 import android.hardware.display.DisplayManager;
+import android.hardware.input.InputManager;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
@@ -87,6 +88,13 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 	private int zaehlerDrehrate = 0;
 	private int zaehlerSchwerkraft = 0;
 
+	/** Linker Stick x y, rechter Stick x y, linker und rechter Abzug, 1 = Controller da. */
+	private final float[] sticks = new float[7];
+	private int controllerId = -1;
+	private int hutX = 0;
+	private int hutY = 0;
+	private InputManager inputManager;
+
 	public GeraetPlugin(Godot godot) {
 		super(godot);
 	}
@@ -139,11 +147,34 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 			if (displayManager != null) {
 				displayManager.registerDisplayListener(anzeigeLauscher, new Handler(Looper.getMainLooper()));
 			}
+			inputManager = (InputManager) activity.getSystemService(Context.INPUT_SERVICE);
+			if (inputManager != null) {
+				inputManager.registerInputDeviceListener(controllerLauscher, new Handler(Looper.getMainLooper()));
+			}
 		});
 	}
 
+	private final InputManager.InputDeviceListener controllerLauscher = new InputManager.InputDeviceListener() {
+		@Override
+		public void onInputDeviceAdded(int id) {
+		}
+
+		@Override
+		public void onInputDeviceChanged(int id) {
+		}
+
+		@Override
+		public void onInputDeviceRemoved(int id) {
+			if (id == controllerId) {
+				controllerId = -1;
+				sticksLoslassen(true);
+			}
+		}
+	};
+
 	@Override
 	public void onMainPause() {
+		sticksLoslassen(false);
 		sensorenAbmelden();
 	}
 
@@ -160,6 +191,10 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 		if (displayManager != null) {
 			displayManager.unregisterDisplayListener(anzeigeLauscher);
 			displayManager = null;
+		}
+		if (inputManager != null) {
+			inputManager.unregisterInputDeviceListener(controllerLauscher);
+			inputManager = null;
 		}
 	}
 
@@ -180,6 +215,10 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 					if (istSpieltaste(e.getKeyCode())) {
 						return true; // Nur diese Tasten gehoeren dem Spiel, alles andere bleibt bei Android.
 					}
+				} else if (name.equals("dispatchGenericMotionEvent") && args[0] instanceof MotionEvent
+						&& ((MotionEvent) args[0]).isFromSource(InputDevice.SOURCE_JOYSTICK)) {
+					sticksLesen((MotionEvent) args[0]);
+					return true; // Sonst macht Android daraus zusaetzlich Tastendruecke.
 				} else if (args[0] instanceof MotionEvent
 						&& (name.equals("dispatchGenericMotionEvent") || name.equals("dispatchTouchEvent"))) {
 					zeigerMelden((MotionEvent) args[0]);
@@ -206,6 +245,14 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 			case KeyEvent.KEYCODE_NUMPAD_ENTER:
 			case KeyEvent.KEYCODE_BUTTON_A:
 			case KeyEvent.KEYCODE_BUTTON_B:
+			case KeyEvent.KEYCODE_BUTTON_X:
+			case KeyEvent.KEYCODE_BUTTON_Y:
+			case KeyEvent.KEYCODE_BUTTON_L1:
+			case KeyEvent.KEYCODE_BUTTON_R1:
+			case KeyEvent.KEYCODE_BUTTON_L2:
+			case KeyEvent.KEYCODE_BUTTON_R2:
+			case KeyEvent.KEYCODE_BUTTON_START:
+			case KeyEvent.KEYCODE_BUTTON_SELECT:
 			case KeyEvent.KEYCODE_BACK:
 			case KeyEvent.KEYCODE_ESCAPE:
 				return true;
@@ -231,6 +278,93 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 		String art = MotionEvent.actionToString(e.getActionMasked()).replace("ACTION_", "");
 		emitSignal(SIGNAL_ZEIGER, art, e.getX(), e.getY(), e.getToolType(0), e.getSource(),
 				geraetename(e.getDevice()));
+	}
+
+	// ---------------------------------------------------------------- Controller
+
+	private static boolean hatAchse(InputDevice d, int achse) {
+		return d != null && d.getMotionRange(achse, InputDevice.SOURCE_JOYSTICK) != null;
+	}
+
+	/** Manche Treiber melden Abzuege von -1 bis 1 statt von 0 bis 1. */
+	private static float abzug(MotionEvent e, InputDevice d, int achse) {
+		InputDevice.MotionRange r = d == null ? null : d.getMotionRange(achse, InputDevice.SOURCE_JOYSTICK);
+		float w = e.getAxisValue(achse);
+		return r != null && r.getMin() < -0.5f ? (w + 1f) / 2f : w;
+	}
+
+	private void sticksLesen(MotionEvent e) {
+		if (e.getActionMasked() != MotionEvent.ACTION_MOVE) {
+			return;
+		}
+		InputDevice d = e.getDevice();
+		// Kennt Android den Controller, liegt der rechte Stick auf Z und RZ. Unbekannte melden ihn oft auf RX und RY,
+		// dann sind Z und RZ die Abzuege.
+		boolean eigeneAbzuege = hatAchse(d, MotionEvent.AXIS_LTRIGGER) || hatAchse(d, MotionEvent.AXIS_RTRIGGER)
+				|| hatAchse(d, MotionEvent.AXIS_BRAKE) || hatAchse(d, MotionEvent.AXIS_GAS);
+		boolean rechtsAufR = !eigeneAbzuege && hatAchse(d, MotionEvent.AXIS_RX) && hatAchse(d, MotionEvent.AXIS_RY);
+		synchronized (sticks) {
+			sticks[0] = e.getAxisValue(MotionEvent.AXIS_X);
+			sticks[1] = e.getAxisValue(MotionEvent.AXIS_Y);
+			sticks[2] = e.getAxisValue(rechtsAufR ? MotionEvent.AXIS_RX : MotionEvent.AXIS_Z);
+			sticks[3] = e.getAxisValue(rechtsAufR ? MotionEvent.AXIS_RY : MotionEvent.AXIS_RZ);
+			if (rechtsAufR) {
+				sticks[4] = abzug(e, d, MotionEvent.AXIS_Z);
+				sticks[5] = abzug(e, d, MotionEvent.AXIS_RZ);
+			} else {
+				sticks[4] = Math.max(abzug(e, d, MotionEvent.AXIS_LTRIGGER), abzug(e, d, MotionEvent.AXIS_BRAKE));
+				sticks[5] = Math.max(abzug(e, d, MotionEvent.AXIS_RTRIGGER), abzug(e, d, MotionEvent.AXIS_GAS));
+			}
+			sticks[6] = 1f;
+		}
+		controllerId = e.getDeviceId();
+		steuerkreuz(Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X)),
+				Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y)), geraetename(d));
+	}
+
+	/** Das Steuerkreuz des Controllers kommt als Achse an und wird hier zu denselben Tasten wie auf der Fernbedienung. */
+	private void steuerkreuz(int x, int y, String name) {
+		if (x != hutX) {
+			kreuzMelden(hutX, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, false, name);
+			kreuzMelden(x, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, true, name);
+			hutX = x;
+		}
+		if (y != hutY) {
+			kreuzMelden(hutY, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, false, name);
+			kreuzMelden(y, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, true, name);
+			hutY = y;
+		}
+	}
+
+	private void kreuzMelden(int wert, int minus, int plus, boolean gedrueckt, String name) {
+		if (wert != 0) {
+			int code = wert < 0 ? minus : plus;
+			emitSignal(SIGNAL_TASTE, gedrueckt, code, KeyEvent.keyCodeToString(code).replace("KEYCODE_", ""), 0, 0,
+					name, InputDevice.SOURCE_JOYSTICK);
+		}
+	}
+
+	private void sticksLoslassen(boolean weg) {
+		synchronized (sticks) {
+			Arrays.fill(sticks, 0, 6, 0f);
+			if (weg) {
+				sticks[6] = 0f;
+			}
+		}
+		steuerkreuz(0, 0, "?");
+	}
+
+	@UsedByGodot
+	public float[] stickwerte() {
+		synchronized (sticks) {
+			return sticks.clone();
+		}
+	}
+
+	@UsedByGodot
+	public String controller() {
+		InputDevice d = InputDevice.getDevice(controllerId);
+		return d == null ? "Controller" : d.getName();
 	}
 
 	// ---------------------------------------------------------------- Geraetedaten
@@ -629,6 +763,13 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 				g.put("maus", d.supportsSource(InputDevice.SOURCE_MOUSE));
 				g.put("tasten", d.supportsSource(InputDevice.SOURCE_KEYBOARD));
 				g.put("steuerkreuz", d.supportsSource(InputDevice.SOURCE_DPAD));
+				if (d.supportsSource(InputDevice.SOURCE_JOYSTICK)) {
+					JSONArray achsen = new JSONArray();
+					for (InputDevice.MotionRange r : d.getMotionRanges()) {
+						achsen.put(MotionEvent.axisToString(r.getAxis()).replace("AXIS_", "") + " " + r.getMin() + " bis " + r.getMax());
+					}
+					g.put("achsen", achsen);
+				}
 				liste.put(g);
 			}
 			o.put("geraete", liste);

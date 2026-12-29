@@ -9,6 +9,8 @@ signal anzeige_geaendert(art: String, id: int)
 const VITURE_USB := 0x35CA
 
 var _modul: Object = null
+## Nur fuer Pruefungen: ersetzt die echten Stickwerte.
+var probe_sticks := PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -82,6 +84,28 @@ func sensorwerte() -> PackedFloat32Array:
 	if w.size() != 12:
 		w.resize(12)
 	return w
+
+
+## Controller: linker Stick x y, rechter Stick x y (runter positiv), linker und rechter Abzug, 1 = Controller in Benutzung.
+func stickwerte() -> PackedFloat32Array:
+	if not probe_sticks.is_empty():
+		return probe_sticks
+	if _modul != null:
+		return _modul.call("stickwerte")
+	var w := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0])
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		for i in 6:
+			w[i] = Input.get_joy_axis(pads[0], i as JoyAxis)
+		w[6] = 1.0
+	return w
+
+
+func controller() -> String:
+	if _modul != null:
+		return str(_modul.call("controller"))
+	var pads := Input.get_connected_joypads()
+	return Input.get_joy_name(pads[0]) if not pads.is_empty() else "Beispiel-Controller"
 
 
 ## Eigene IPv4-Adresse im Heimnetz oder leer.

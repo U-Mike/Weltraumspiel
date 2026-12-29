@@ -28,6 +28,7 @@ func _ready() -> void:
 	await _streifen()
 	_schaerfe()
 	_kunstflug()
+	await _controller()
 	if a.size() > 1 and a[1] == "laie":
 		await _laie()
 	elif a.size() > 1 and a[1] == "mission":
@@ -330,6 +331,125 @@ func _schaerfe() -> void:
 	_soll(s.verlauf == "2", "Naechster Flug bleibt ohne Wechsel (%s)" % s.verlauf)
 	Einstellungen.stereo = false
 	_haupt.stereo.anwenden()
+
+
+## Xbox-Controller: Stick-Belegung, Menues, Flug nur mit Sticks, Abschalten mitten im Flug.
+func _controller() -> void:
+	print("Controller")
+	var E: GDScript = load("res://skripte/eingabe.gd")
+	var l := Vector2(1.0, 0.0)
+	var h := Vector2(0.0, 1.0)
+	var n := Vector2.ZERO
+	# Ergebnis: drehen, nicken, rollen, Gas. Nicken umgekehrt, weil Ziehen die Nase hebt.
+	for f: Array in [[1, 0, -1, 2, 3], [2, 0, 3, 2, -1], [3, 2, -1, 0, 3], [4, 2, 3, 0, -1]]:
+		var ist := []
+		for paar: Array in [[l, n], [h, n], [n, l], [n, h]]:
+			var v: Vector4 = E.mischen(paar[0], paar[1], f[0], true)
+			var wo := v.abs().max_axis_index()
+			ist.append(-wo if v[wo] < 0.0 else wo)
+		_soll(ist == f.slice(1), "Mode %d richtig verteilt %s" % [f[0], ist])
+	_soll(E.mischen(n, h, 4, false).y > 0.9 and E.mischen(n, h * 0.1, 4, true) == Vector4.ZERO, "Nase umkehrbar, kleine Bewegungen zaehlen nicht")
+	var sticks := func(lx: float, ly: float, rx: float, ry: float, lt := 0.0, rt := 0.0) -> void:
+		Geraet.probe_sticks = PackedFloat32Array([lx, -ly, rx, -ry, lt, rt, 1.0])
+	var taste := func(code: int, unten: bool) -> void: Geraet.taste.emit(unten, code, "T", 0, 0, "Test", 0)
+	sticks.call(0.0, 0.0, 0.0, 0.0)
+	_haupt.menue_wahl = 0
+	_haupt.menue()
+	await _bilder(3)
+	sticks.call(0.0, -1.0, 0.0, 0.0)
+	await _bilder(2)
+	sticks.call(0.0, 0.0, 0.0, 0.0)
+	await _bilder(2)
+	_soll(_haupt.menue_wahl == 1, "Linker Stick waehlt im Menue genau einen Eintrag weiter (%d)" % _haupt.menue_wahl)
+	_haupt.menue_wahl = 0
+	# Einstellungen, Controller-Blatt: Dort verstellen die Sticks nichts.
+	_haupt.oeffnen(load("res://seiten/optionen.gd").new())
+	for i in 2:
+		_haupt.seite.aktion("hoch")
+	while _haupt.seite._liste[_haupt.seite._wahl][0] != "controller":
+		_haupt.seite.aktion("hoch")
+	_haupt.seite.aktion("ok")
+	var mode := Einstellungen.stick_mode
+	sticks.call(1.0, 0.3, -0.5, 0.8, 0.0, 1.0)
+	await _bilder(4)
+	_soll(_haupt.seite._blatt != null and Einstellungen.stick_mode == mode, "Controller-Seite offen, Sticks verstellen nichts")
+	await _foto("controller", false)
+	_haupt.seite.aktion("rechts")
+	_soll(Einstellungen.stick_mode == mode % 4 + 1, "Stick-Belegung waehlbar")
+	_haupt.seite.aktion("links")
+	_haupt.seite.aktion("zurueck")
+	_soll(_haupt.seite._blatt == null and Eingabe.menue_sticks, "Zurueck fuehrt in die Einstellungen")
+	sticks.call(0.0, 0.0, 0.0, 0.0)
+	await _bilder(2)
+
+	# Flug allein mit den Sticks, durch dieselbe Steuerung wie am Geraet.
+	var fl := _flug(5, "orbit")
+	fl.automatik = false
+	var w: Flugwelt = fl.welt
+	w.automatik = false
+	w.vorspann_ueberspringen()
+	var flieg := func(sekunden: float) -> void:
+		for i in int(sekunden * 60.0):
+			Eingabe._sticks_lesen()
+			(_haupt.seite as Object).call("_steuern") # Immer der gerade laufende Flug.
+			_haupt.seite.get("welt").schritt(1.0 / 60.0)
+	Einstellungen.lenkhilfe = false
+	flieg.call(3.0)
+	sticks.call(0.6, 0.0, 0.0, 0.0)
+	flieg.call(1.0)
+	sticks.call(0.0, 0.0, 0.0, 0.0)
+	flieg.call(0.6)
+	var x := w.lage.x.y
+	flieg.call(4.0)
+	_soll(x < -0.3 and absf(w.lage.x.y - x) < 0.02, "Rollen nach rechts, Lage bleibt stehen (%.2f, %.2f)" % [x, w.lage.x.y])
+	sticks.call(0.0, 1.0, 0.0, 0.0)
+	flieg.call(4.0)
+	var schnell := w.tempo
+	sticks.call(0.0, -1.0, 0.0, 0.0)
+	flieg.call(5.0)
+	var langsam := w.tempo
+	sticks.call(0.0, 0.0, 0.0, 0.0, 1.0)
+	flieg.call(2.0)
+	_soll(schnell > 57.0 and langsam < 18.0 and w.boost_aktiv(), "Gas: %.0f, %.0f, Boost %.0f" % [schnell, langsam, w.tempo])
+	Einstellungen.stick_aufrichten = true
+	sticks.call(0.0, 0.0, 0.0, 0.0)
+	flieg.call(4.0)
+	_soll(absf(w.lage.x.y) < 0.05 and w.lage.y.y > 0.0, "Aufrichten einschaltbar")
+	Einstellungen.stick_aufrichten = false
+	var vorher := w.loopings
+	sticks.call(0.0, 0.0, 0.0, -1.0)
+	flieg.call(0.5)
+	var nase := w.lage.z.y
+	flieg.call(5.0)
+	_soll(nase < -0.2 and w.loopings > vorher, "Ziehen hebt die Nase, Looping mit dem Stick")
+	sticks.call(0.0, 0.0, 0.0, 0.0)
+	taste.call(19, true)
+	flieg.call(0.1)
+	_soll(not w.stick and w.eingabe == Vector2(0, 1), "Steuerkreuz uebernimmt wieder")
+	taste.call(19, false)
+	Einstellungen.lenkhilfe = true
+
+	# Ein Pilot steuert mit beiden Sticks durch die Ringe und rollt dabei immer wieder.
+	fl = _flug(5, "orbit")
+	fl.automatik = false
+	w = fl.welt
+	w.automatik = false
+	w.vorspann_ueberspringen()
+	var t := 0.0
+	while not w.strecke.fertig() and t < 240.0:
+		var r: Vector3 = w.lage.inverse() * (w.zielort() - w.ort)
+		var a := Vector2(atan2(r.x, -r.z), atan2(r.y, Vector2(r.x, r.z).length()))
+		sticks.call(0.7 if fmod(t, 9.0) < 1.0 else 0.0, 0.0, clampf(a.x * 2.5, -1, 1), clampf(-a.y * 2.5, -1, 1))
+		flieg.call(1.0 / 60.0)
+		t += 1.0 / 60.0
+	_soll(w.strecke.treffer >= 16, "Orbit-Runde mit Sticks: %d von 18 Ringen in %.0f s" % [w.strecke.treffer, t])
+	Geraet.probe_sticks = PackedFloat32Array([1, 0, 1, 0, 0, 0, 0])
+	Eingabe._sticks_lesen()
+	_soll(fl._pause != null and not Eingabe.controller, "Controller weg: Spiel haelt an")
+	Geraet.probe_sticks = PackedFloat32Array()
+	Eingabe.controller = false
+	Eingabe.stick_lenkt = false
+	_haupt.menue()
 
 
 ## Loopings, Rueckenflug und wildes Herumlenken, im Orbit und in den engen Saturnringen.

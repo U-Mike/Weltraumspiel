@@ -32,6 +32,11 @@ static func text(haupt: Haupt) -> String:
 			t["name"], code, t["scan"], t["lang"], int(t.get("wiederholung", 0)), t["geraet"]])
 	if tasten.is_empty():
 		z.append("nicht getestet")
+	if e.has("controller"):
+		var c: Dictionary = e["controller"]
+		z.append("\n[CONTROLLER] %s, Mode %d" % [c["name"], Einstellungen.stick_mode])
+		for i in 6:
+			z.append("%s: %.2f bis %.2f" % [["links x", "links y", "rechts x", "rechts y", "LT", "RT"][i], c["min"][i], c["max"][i]])
 	z.append("\n[SENSOREN]")
 	_liste(z, Geraet.sensoren().get("sensoren", []))
 	if e.has("sensor_min"):

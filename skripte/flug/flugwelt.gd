@@ -42,6 +42,10 @@ const AUFWAERMEN := 6
 var kopf: Stereo
 var eingabe := Vector2.ZERO
 var boost_wunsch := false
+## Controller: Dann ist die Eingabe stufenlos, dazu kommen Rollen (rechts positiv) und Gas (-1 bis 1).
+var stick := false
+var rollen := 0.0
+var schub := 0.0
 ## Steuert sich selbst (Leistungstest und Pruefung).
 var automatik := false
 ## Pruefung: Der Autopilot fliegt statt zum Ziel hierhin.
@@ -102,6 +106,7 @@ var _roll := 0.0
 var _aufrichten := 0.0
 ## Wie weit das Schiff bei gehaltener Taste schon herum ist, im Bogenmass.
 var _kreis := 0.0
+var _kreis_kopf := false
 var _seit_looping := 99.0
 var loopings := 0
 var _kamera_lage := Basis.IDENTITY
@@ -434,13 +439,18 @@ func _automatik() -> void:
 func _lenken(delta: float) -> void:
 	var e := Vector2.ZERO if im_vorspann or im_abspann else eingabe
 	# Kurzes Antippen lenkt fein, Halten zieht nach kurzer Zeit kraeftig.
-	_ohne_taste = _ohne_taste + delta if e == Vector2.ZERO else 0.0
+	var dreh := rollen if stick and not im_vorspann and not im_abspann else 0.0
+	if not Einstellungen.freier_flug:
+		e.x = clampf(e.x + dreh, -1.0, 1.0) # Ohne Rollen lenkt auch dieser Stick.
+	_ohne_taste = _ohne_taste + delta if e == Vector2.ZERO and dreh == 0.0 else 0.0
 	for a in 2:
 		_gehalten[a] = _gehalten[a] + delta if e[a] != 0.0 else 0.0
 	var kraft := Vector2(smoothstep(0.0, 0.42, _gehalten.x), smoothstep(0.0, 0.42, _gehalten.y)) * 0.62 + Vector2(0.38, 0.38)
 	var stark := 0.55 + 0.09 * Einstellungen.empfindlichkeit
 	var soll := e * kraft * Vector2(0.98, 0.78) * stark
-	if Einstellungen.freier_flug:
+	if stick:
+		soll = e * Vector2(1.15, 1.45) * stark
+	elif Einstellungen.freier_flug:
 		# Wer Hoch oder Runter lange haelt, will herum: Dann zieht das Schiff enger.
 		soll.y *= 1.0 + 0.85 * smoothstep(0.9, 1.8, _gehalten.y)
 	var wohin: Variant = zielort()
@@ -456,14 +466,14 @@ func _lenken(delta: float) -> void:
 			# Wer das Ziel verloren hat und loslaesst, wird sanft dorthin zurueckgedreht.
 			soll = Vector2(clampf(w.x, -0.5, 0.5), clampf(w.y, -0.3, 0.3)) * smoothstep(2.0, 3.0, _ohne_taste)
 	for a in 2:
-		_rate[a] = lerpf(_rate[a], soll[a], 1.0 - exp(-(6.0 if e[a] != 0.0 else 4.0) * delta))
+		_rate[a] = lerpf(_rate[a], soll[a], 1.0 - exp(-((10.0 if stick else 6.0) if e[a] != 0.0 else 4.0) * delta))
 	if im_abspann and Einstellungen.freier_flug:
 		lage = lage.slerp(Basis.from_euler(Vector3(_nick, _gier, 0.0)), 1.0 - exp(-3.0 * delta)).orthonormalized()
 	elif im_vorspann or not Einstellungen.freier_flug:
 		_drehen_begrenzt(delta)
 	else:
-		_drehen_frei(delta, e)
-	_roll = lerpf(_roll, -_rate.x * 0.85, 1.0 - exp(-5.0 * delta))
+		_drehen_frei(delta, e, dreh)
+	_roll = lerpf(_roll, -_rate.x * (0.4 if stick else 0.85), 1.0 - exp(-5.0 * delta))
 
 
 ## Ohne Loopings: Der Horizont bleibt immer waagerecht, die Nase geht nie ganz nach oben oder unten.
@@ -481,13 +491,17 @@ func _drehen_begrenzt(delta: float) -> void:
 
 
 ## Voller 3D-Flug: Gedreht wird immer um die Achsen des Schiffs, auch kopfueber.
-func _drehen_frei(delta: float, e: Vector2) -> void:
+func _drehen_frei(delta: float, e: Vector2, dreh := 0.0) -> void:
 	lage = lage * Basis(Vector3.UP, -_rate.x * delta) * Basis(Vector3.RIGHT, _rate.y * delta)
 	# Von allein aufrichten, damit oben oben bleibt. Nicht waehrend eines Loopings, dort soll es kopfueber gehen.
 	var flach := sqrt(maxf(0.0, 1.0 - lage.z.y * lage.z.y))
 	var schief := atan2(-lage.x.y, lage.y.y)
 	var soll := 0.0
-	if e.y == 0.0 or absf(schief) < 0.5:
+	if dreh != 0.0:
+		soll = -dreh * (1.8 if Einstellungen.ruhige_kamera else 2.8) * (0.55 + 0.09 * Einstellungen.empfindlichkeit)
+	elif stick and (not Einstellungen.stick_aufrichten or e != Vector2.ZERO):
+		pass # Mit den Sticks bestimmt allein der Pilot die Lage.
+	elif e.y == 0.0 or absf(schief) < 0.5:
 		soll = clampf(schief * 2.5, -1.0, 1.0) * (1.1 if Einstellungen.ruhige_kamera else 1.8) * smoothstep(0.1, 0.5, flach)
 	_aufrichten = lerpf(_aufrichten, soll, 1.0 - exp(-8.0 * delta))
 	lage = lage * Basis(Vector3.BACK, _aufrichten * delta)
@@ -501,11 +515,11 @@ func _drehen_frei(delta: float, e: Vector2) -> void:
 		if zug * hinaus > 0.0:
 			var achse := (-lage.z).cross(Vector3.DOWN * seite)
 			achse = achse.normalized() if achse.length() > 0.05 else lage.x
-			lage = Basis(achse, zug * hinaus * 1.6 * delta) * lage
+			lage = Basis(achse, zug * hinaus * 1.6 * maxf(1.0, hoch * 0.6) * delta) * lage
 	lage = lage.orthonormalized()
 	# Kurs und Neigung fuer alles, was sich danach richtet. Kopfueber gilt der Kurs von vorher weiter.
 	_nick = asin(clampf(-lage.z.y, -1.0, 1.0))
-	if lage.y.y > 0.1 and flach > 0.3:
+	if (lage.y.y > 0.1 or absf(_kreis) < 0.5) and flach > 0.3:
 		_gier = atan2(lage.z.x, lage.z.z)
 	_looping_zaehlen(delta, e.y)
 
@@ -514,8 +528,13 @@ func _drehen_frei(delta: float, e: Vector2) -> void:
 func _looping_zaehlen(delta: float, taste: float) -> void:
 	_seit_looping += delta
 	_kreis = _kreis + _rate.y * delta if taste != 0.0 else 0.0
+	# Auf der Seite liegend waere es nur eine Kurve. Darum muss das Schiff zwischendurch wirklich kopfueber sein.
+	_kreis_kopf = _kreis != 0.0 and (_kreis_kopf or lage.y.y < -0.7)
 	if absf(_kreis) > TAU * 0.97:
 		_kreis = 0.0
+		if not _kreis_kopf:
+			return
+		_kreis_kopf = false
 		loopings += 1
 		if _seit_looping > 15.0:
 			_seit_looping = 0.0
@@ -524,8 +543,8 @@ func _looping_zaehlen(delta: float, taste: float) -> void:
 			Klang.effekt("ring", 1.5)
 
 
-func kopfueber() -> bool:
-	return lage.y.y < 0.0
+func im_looping() -> bool:
+	return lage.y.y < 0.0 and absf(_kreis) > 0.5
 
 
 func _werte_nachfuehren(delta: float) -> void:
@@ -536,7 +555,7 @@ func _werte_nachfuehren(delta: float) -> void:
 		Klang.triebwerk(2.0 if will else 1.0)
 	_boost_an = will
 	boost = clampf(boost + (-0.24 if will else 0.085) * delta, 0.0, 1.0)
-	var soll := TEMPO_BOOST if will else TEMPO
+	var soll := TEMPO_BOOST if will else TEMPO * (1.0 + (schub * (0.5 if schub > 0.0 else 0.6) if stick else 0.0))
 	if im_vorspann or im_abspann:
 		soll = 30.0
 	tempo = lerpf(tempo, soll, 1.0 - exp(-(2.6 if will else 1.7) * delta))

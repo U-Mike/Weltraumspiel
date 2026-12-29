@@ -60,6 +60,8 @@ func start() -> void:
 	add_child(_hud)
 	_bauen()
 	Eingabe.ok_kurz.connect(_ok_kurz)
+	Eingabe.knopf.connect(_knopf)
+	Eingabe.controller_weg.connect(_controller_weg)
 	Einstellungen.geaendert.connect(_einstellungen)
 	haupt.stereo.msaa = Viewport.MSAA_2X
 	haupt.stereo.ui_klein = true
@@ -68,6 +70,10 @@ func start() -> void:
 
 func ende() -> void:
 	Eingabe.ok_kurz.disconnect(_ok_kurz)
+	Eingabe.knopf.disconnect(_knopf)
+	Eingabe.controller_weg.disconnect(_controller_weg)
+	if _optionen != null:
+		_optionen.ende()
 	Einstellungen.geaendert.disconnect(_einstellungen)
 	_protokoll()
 	Klang.triebwerk(0.0)
@@ -244,9 +250,8 @@ func _process(delta: float) -> void:
 	if _laedt:
 		_laden(delta)
 		return
-	welt.eingabe = Eingabe.richtung() * Vector2(1, -1 if Einstellungen.hoch_umkehren else 1) if not automatik else welt.eingabe
 	if not automatik:
-		welt.boost_wunsch = Eingabe.dauer("ok") >= Eingabe.LANG
+		_steuern()
 	if _ergebnis == null or mission == "orbit":
 		welt.schritt(delta)
 	_messung.bild()
@@ -265,6 +270,20 @@ func _process(delta: float) -> void:
 	if _hud_zeit >= 0.15:
 		_hud_zeit = 0.0
 		_hud_zeichnen()
+
+
+func _steuern() -> void:
+	welt.stick = Eingabe.stick_lenkt
+	if welt.stick:
+		var s := Eingabe.sticks()
+		welt.eingabe = Vector2(s.x, s.y)
+		welt.rollen = s.z
+		welt.schub = s.w
+	else:
+		welt.eingabe = Eingabe.richtung() * Vector2(1, -1 if Einstellungen.hoch_umkehren else 1)
+	welt.boost_wunsch = Eingabe.boost_gehalten()
+	if Eingabe.feuer_gehalten() and _ergebnis == null and not welt.im_abspann:
+		welt.schuss_von_hand()
 
 
 func _nachrichten(delta: float) -> void:
@@ -362,6 +381,21 @@ func _hud_zeichnen() -> void:
 static func _tausend(n: int) -> String:
 	var t := str(n)
 	return t if t.length() < 4 else t.left(-3) + "." + t.right(3)
+
+
+func _knopf(n: String) -> void:
+	if _pause != null or _ergebnis != null or _laedt or welt.im_vorspann or welt.im_abspann:
+		return
+	if n == "rb" or n == "x":
+		if not welt.impuls_ausloesen():
+			Klang.effekt("klick", 0.6)
+	elif n in ["lb", "y", "ansicht"]:
+		Einstellungen.verstellen("cockpit", 1)
+
+
+func _controller_weg() -> void:
+	if _pause == null and _ergebnis == null and not automatik:
+		_pause_an()
 
 
 func _ok_kurz() -> void:
@@ -500,6 +534,7 @@ func _pause_aktion(n: String) -> void:
 
 
 func _optionen_weg() -> void:
+	_optionen.ende()
 	_optionen.queue_free()
 	_optionen = null
 	_pause.visible = true

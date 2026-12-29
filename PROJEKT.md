@@ -113,6 +113,16 @@ Musik für Saturn und den Eisriesen: `musik_erzeugen.py toene`. Saturn: `saturn_
 - Für Leistungsvergleiche am PC die Bilder unkomprimiert importieren (`compress/mode=0`), sonst zählt vor allem das Entpacken in Software.
   So gemessen sank der Anteil von Himmel und Saturn von 37 auf 21 ms je Bild, das ganze Bild von 80 auf 62 ms.
 
+## Xbox-Controller (Wunsch des Nutzers vom 29.12.2026, „mit den Sticks in Mode 4“)
+
+- Mode 4 wie bei Fernsteuerungen: links Gas und Rollen, rechts Nase und Drehen. Mode 1 bis 3 wählbar. Ziehen hebt die Nase (umkehrbar).
+- Mit Sticks bleibt die Fluglage stehen (kein Aufrichten, einschaltbar). Mitte des Gas-Sticks = normales Tempo 40, voll 60, zurück 16.
+- LT Boost, RT Laser, RB/X Impulswelle, LB/Y Ansicht, A wie OK, B und Menü Pause. Geht der Controller aus, hält das Spiel an.
+- Die Fernbedienung gilt weiter. Wer zuletzt gelenkt hat (Sticks oder Steuerkreuz), steuert (`Eingabe.stick_lenkt`).
+- Das Java-Modul liest die Achsen selbst (`sticksLesen`): bekannte Controller haben den rechten Stick auf Z/RZ, unbekannte auf RX/RY.
+- Seite „Xbox-Controller“ in den Einstellungen zeigt Sticks und Knöpfe live. Name und Achsenbereiche stehen danach im Diagnosebericht.
+- Der Emulatortest bildet einen Controller nach (`werkzeuge/controller_nachbilden.py`). Am echten Gerät noch nicht geprüft.
+
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
 
 - Der Nutzer hat bestätigt: Das Update in der App funktioniert am Gerät (0.1.27 → 0.1.28). Die übrigen Fragen zu Phase 3 sind noch offen.

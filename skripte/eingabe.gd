@@ -7,14 +7,25 @@ signal aktion(name: String)
 signal losgelassen(name: String, dauer: float)
 signal ok_kurz
 signal ok_lang(an: bool)
+## Zusatzknoepfe des Controllers: lb, rb, x, y, ansicht
+signal knopf(name: String)
+## Der Controller ist aus oder ausser Reichweite.
+signal controller_weg
 
 const LANG := 0.35
 const RICHTUNGEN: Array[String] = ["hoch", "runter", "links", "rechts"]
 const ANDROID := {
 	19: "hoch", 20: "runter", 21: "links", 22: "rechts",
 	23: "ok", 66: "ok", 160: "ok", 96: "ok",
-	4: "zurueck", 111: "zurueck", 97: "zurueck",
+	4: "zurueck", 111: "zurueck", 97: "zurueck", 108: "zurueck",
 }
+const KNOEPFE := {99: "x", 100: "y", 102: "lb", 103: "rb", 104: "lt", 105: "rt", 109: "ansicht"}
+const PC_KNOEPFE := {
+	JOY_BUTTON_A: 96, JOY_BUTTON_B: 97, JOY_BUTTON_X: 99, JOY_BUTTON_Y: 100, JOY_BUTTON_LEFT_SHOULDER: 102, JOY_BUTTON_RIGHT_SHOULDER: 103,
+	JOY_BUTTON_START: 108, JOY_BUTTON_BACK: 109, JOY_BUTTON_DPAD_UP: 19, JOY_BUTTON_DPAD_DOWN: 20, JOY_BUTTON_DPAD_LEFT: 21, JOY_BUTTON_DPAD_RIGHT: 22,
+}
+## Innerhalb davon gilt ein Stick als losgelassen.
+const TOT := 0.13
 const PC := {
 	KEY_UP: "hoch", KEY_DOWN: "runter", KEY_LEFT: "links", KEY_RIGHT: "rechts",
 	KEY_ENTER: "ok", KEY_KP_ENTER: "ok", KEY_SPACE: "ok", KEY_ESCAPE: "zurueck", KEY_BACKSPACE: "zurueck",
@@ -25,6 +36,22 @@ var _wiederholung := {}
 var _ok_lang_an := false
 ## Aktionen, deren Loslassen nach einem Seitenwechsel nicht mehr zaehlt.
 var _verworfen := {}
+
+## Ein Controller wurde benutzt und ist noch da.
+var controller := false
+## Sticks: x rechts positiv, y hoch positiv.
+var links := Vector2.ZERO
+var rechts := Vector2.ZERO
+## Abzuege: x links, y rechts, 0 bis 1.
+var abzug := Vector2.ZERO
+## Zuletzt wurde mit den Sticks gelenkt, nicht mit dem Steuerkreuz.
+var stick_lenkt := false
+## Der linke Stick waehlt in Menues.
+var menue_sticks := true
+var _stick_da := false
+var _knoepfe := {}
+var _stick_wahl := ""
+var _stick_naechste := 0.0
 
 
 func _ready() -> void:
@@ -51,6 +78,7 @@ func richtung() -> Vector2:
 func verwerfen() -> void:
 	for n: String in _seit:
 		_verworfen[n] = true
+	_stick_naechste = INF # Erst loslassen, dann waehlt der Stick wieder.
 	_ok_lang_beenden()
 
 
@@ -59,8 +87,124 @@ func _jetzt() -> float:
 
 
 func _android_taste(gedrueckt: bool, code: int, _n: String, _s: int, _w: int, _g: String, _q: int) -> void:
+	if code >= 96 and code <= 109:
+		controller = true
 	if ANDROID.has(code):
 		_setzen(ANDROID[code], gedrueckt)
+	elif KNOEPFE.has(code):
+		var k: String = KNOEPFE[code]
+		if not gedrueckt:
+			_knoepfe.erase(k)
+		elif not _knoepfe.has(k):
+			_knoepfe[k] = true
+			knopf.emit(k)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var e := event as InputEventJoypadButton
+	if not Geraet.vorhanden() and e != null and PC_KNOEPFE.has(e.button_index):
+		_android_taste(e.pressed, PC_KNOEPFE[e.button_index], "", 0, 0, "", 0)
+
+
+func boost_gehalten() -> bool:
+	return dauer("ok") >= LANG or abzug.x > 0.4 or _knoepfe.has("lt")
+
+
+func feuer_gehalten() -> bool:
+	return abzug.y > 0.4 or _knoepfe.has("rt")
+
+
+## Alle gerade gedrueckten Knoepfe, fuer die Anzeige.
+func knoepfe_unten() -> PackedStringArray:
+	var u := PackedStringArray()
+	for n: String in _seit:
+		u.append({"ok": "A", "zurueck": "B/Menü"}.get(n, n))
+	for n: String in _knoepfe:
+		if n != "lt" and n != "rt":
+			u.append(n.to_upper())
+	if abzug.x > 0.4 or _knoepfe.has("lt"):
+		u.append("LT")
+	if feuer_gehalten():
+		u.append("RT")
+	return u
+
+
+## Verteilt die Sticks wie bei Fernsteuerungen. Liefert drehen (rechts +), nicken (Nase hoch +), rollen (rechts +), Gas.
+## Mode 1: links Nase und Drehen, rechts Gas und Rollen.   Mode 2: links Gas und Drehen, rechts Nase und Rollen.
+## Mode 3: links Nase und Rollen, rechts Gas und Drehen.   Mode 4: links Gas und Rollen, rechts Nase und Drehen.
+static func mischen(l: Vector2, r: Vector2, mode: int, ziehen: bool) -> Vector4:
+	var gas_links := mode == 2 or mode == 4
+	var rollen_links := mode >= 3
+	var nase := r.y if gas_links else l.y
+	return Vector4(_kurve(r.x if rollen_links else l.x), _kurve(-nase if ziehen else nase),
+		_kurve(l.x if rollen_links else r.x), _kurve(l.y if gas_links else r.y))
+
+
+## Um die Mitte feinfuehlig, am Anschlag volle Wirkung.
+static func _kurve(w: float) -> float:
+	var a := clampf((absf(w) - TOT) / (0.96 - TOT), 0.0, 1.0)
+	return signf(w) * (0.4 * a + 0.6 * a * a * a)
+
+
+func sticks() -> Vector4:
+	return mischen(links, rechts, Einstellungen.stick_mode, Einstellungen.stick_ziehen)
+
+
+## Was die Sticks tun: links hoch/runter, links seitlich, rechts hoch/runter, rechts seitlich.
+func stick_aufgaben() -> PackedStringArray:
+	var gas_links := Einstellungen.stick_mode in [2, 4]
+	var rollen_links := Einstellungen.stick_mode >= 3
+	return PackedStringArray(["Gas" if gas_links else "Nase", "Rollen" if rollen_links else "Drehen",
+		"Nase" if gas_links else "Gas", "Drehen" if rollen_links else "Rollen"])
+
+
+func stick_hilfe() -> String:
+	var f := stick_aufgaben()
+	return "Linker Stick: %s, %s.   Rechter Stick: %s, %s" % [f[0], f[1], f[2], f[3]]
+
+
+func _sticks_lesen() -> void:
+	var w := Geraet.stickwerte()
+	if w.size() < 7:
+		return
+	links = Vector2(w[0], -w[1])
+	rechts = Vector2(w[2], -w[3])
+	abzug = Vector2(w[4], w[5])
+	var da := w[6] > 0.5
+	if da:
+		controller = true
+	elif _stick_da:
+		# Weg. Das Loslassen der Knoepfe kommt nicht mehr an.
+		controller = false
+		stick_lenkt = false
+		_alles_loslassen()
+		controller_weg.emit()
+	_stick_da = da
+	if maxf(links.abs()[links.abs().max_axis_index()], rechts.abs()[rechts.abs().max_axis_index()]) > TOT + 0.05:
+		stick_lenkt = true
+	_stick_waehlen()
+
+
+## Der linke Stick wirkt in Menues wie das Steuerkreuz, auch mit Wiederholung.
+func _stick_waehlen() -> void:
+	var n := ""
+	if menue_sticks and links.length() > (0.6 if _stick_wahl == "" else 0.4):
+		if absf(links.x) > absf(links.y):
+			n = "rechts" if links.x > 0.0 else "links"
+		else:
+			n = "hoch" if links.y > 0.0 else "runter"
+	if n == "":
+		_stick_wahl = ""
+		_stick_naechste = 0.0
+	elif _stick_naechste == INF:
+		_stick_wahl = n
+	elif n != _stick_wahl:
+		_stick_wahl = n
+		_stick_naechste = _jetzt() + 0.45
+		aktion.emit(n)
+	elif _jetzt() >= _stick_naechste:
+		_stick_naechste = _jetzt() + 0.12
+		aktion.emit(n)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -77,6 +221,8 @@ func _setzen(n: String, gedrueckt: bool) -> void:
 		if _seit.has(n):
 			return # Android wiederholt gehaltene Tasten, hier zaehlt nur der erste Druck.
 		_seit[n] = _jetzt()
+		if n in RICHTUNGEN:
+			stick_lenkt = false
 		_wiederholung[n] = _jetzt() + 0.45
 		aktion.emit(n)
 	elif _seit.has(n):
@@ -100,6 +246,7 @@ func _ok_lang_beenden() -> void:
 
 
 func _process(_delta: float) -> void:
+	_sticks_lesen()
 	for n in RICHTUNGEN:
 		if gehalten(n) and _jetzt() >= float(_wiederholung[n]):
 			_wiederholung[n] = _jetzt() + 0.12
@@ -112,6 +259,11 @@ func _process(_delta: float) -> void:
 func _notification(what: int) -> void:
 	# Beim Verlassen der App kommt das Loslassen nicht mehr an.
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		_seit.clear()
-		_verworfen.clear()
-		_ok_lang_beenden()
+		_alles_loslassen()
+
+
+func _alles_loslassen() -> void:
+	_seit.clear()
+	_verworfen.clear()
+	_knoepfe.clear()
+	_ok_lang_beenden()

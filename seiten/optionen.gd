@@ -4,17 +4,19 @@ extends Seite
 const LISTE := [
 	["stereo", "Bild"], ["tiefe", "3D-Tiefe"], ["augen_tauschen", "Augen tauschen"], ["cockpit", "Ansicht"], ["schwierigkeit", "Schwierigkeit (ab nächstem Start)"],
 	["qualitaet", "Schärfe"], ["schnelle_ausgabe", "Schnelle Bildausgabe"], ["bildrate_zeigen", "Bildrate anzeigen"], ["empfindlichkeit", "Lenkung: Empfindlichkeit"],
-	["freier_flug", "Loopings und Rückenflug"], ["hoch_umkehren", "Oben und unten umkehren"], ["lenkhilfe", "Lenkhilfe zum Ziel"], ["autofeuer", "Laser feuert von allein"],
+	["freier_flug", "Loopings und Rückenflug"], ["hoch_umkehren", "Oben und unten umkehren"], ["lenkhilfe", "Lenkhilfe zum Ziel"], ["autofeuer", "Laser feuert von allein"], ["controller", "Xbox-Controller"],
 	["ruhige_kamera", "Ruhige Kamera"], ["randabdunklung", "Rand abdunkeln bei Boost"], ["musik", "Musik"], ["effekte", "Effekte"], ["update", "Nach Update suchen"],
 ]
-const HOEHE := 46.0
+const HOEHE := 43.6
 const OBEN := 143.0
+const CONTROLLER := preload("res://seiten/controller.gd")
 const UPDATE := preload("res://seiten/update.gd")
 
 var zurueck: Callable
 ## Steht nach der Rueckkehr von der Update-Seite wieder auf deren Zeile.
 var beim_update := false
 var _wahl := 0
+var _blatt: Seite
 var _liste: Array = []
 var _namen: Array[Label] = []
 var _werte: Array[Label] = []
@@ -37,12 +39,14 @@ func start() -> void:
 	_balken.size = Vector2(BREITE, HOEHE)
 	add_child(_balken)
 	for i in _liste.size():
-		_namen.append(text(_liste[i][1], Vector2(RAND + 30, OBEN + i * HOEHE), 38, BLASS, 900))
-		_werte.append(text("", Vector2(RAND + 1000, OBEN + i * HOEHE), 38, TEXT, 680))
+		_namen.append(text(_liste[i][1], Vector2(RAND + 30, OBEN + i * HOEHE), 36, BLASS, 900))
+		_werte.append(text("", Vector2(RAND + 1000, OBEN + i * HOEHE), 36, TEXT, 680))
 	_zeichnen()
 
 
 func _wert(n: String) -> String:
+	if n == "controller":
+		return "Mode %d" % Einstellungen.stick_mode
 	if n == "update":
 		return "installiert: %s" % Geraet.geraet().get("version", "")
 	var w: Variant = Einstellungen.get(n)
@@ -59,17 +63,41 @@ func _wert(n: String) -> String:
 
 func _zeichnen() -> void:
 	for i in _liste.size():
-		_werte[i].text = ("%s     OK" if _liste[i][0] == "update" else "‹  %s  ›") % _wert(_liste[i][0])
+		_werte[i].text = ("%s     OK" if _liste[i][0] in ["update", "controller"] else "‹  %s  ›") % _wert(_liste[i][0])
 		_namen[i].add_theme_color_override("font_color", Color.WHITE if i == _wahl else BLASS)
 	_balken.position = Vector2(RAND, OBEN + _wahl * HOEHE)
 	haupt.stereo.ui_neu()
 
 
+func ende() -> void:
+	if _blatt != null:
+		_blatt.ende()
+
+
+func _controller_auf() -> void:
+	_blatt = CONTROLLER.new()
+	_blatt.haupt = haupt
+	_blatt.zurueck = func() -> void:
+		_blatt.ende()
+		_blatt.queue_free()
+		_blatt = null
+		_zeichnen()
+	add_child(_blatt)
+	_blatt.start()
+	print("BLATT-CONTROLLER")
+
+
 func aktion(n: String) -> void:
-	if _liste[_wahl][0] == "update" and n in ["links", "rechts", "ok"]:
+	if _blatt != null:
+		_blatt.aktion(n)
+		return
+	if _liste[_wahl][0] in ["update", "controller"] and n in ["links", "rechts", "ok"]:
 		if n == "ok":
 			Klang.effekt("klick", 1.3)
-			haupt.oeffnen(UPDATE.new())
+			if _liste[_wahl][0] == "controller":
+				_controller_auf()
+			else:
+				haupt.oeffnen(UPDATE.new())
 		return
 	match n:
 		"zurueck":
