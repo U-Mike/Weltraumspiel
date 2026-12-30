@@ -1223,6 +1223,31 @@ func _tempo() -> void:
 	var nase := -w.lage.z
 	w.schritt(1.0 / 60.0)
 	_soll((w.ort - vorher).dot(nase) < -0.5 and w.tempo_jetzt() == "\u2212500.000 km/h", "das Schiff fliegt rueckwaerts: %s" % w.tempo_jetzt())
+	# Derselbe Weg mit dem Controller: Gas-Stick zieht bis 0 und erst nach dem Loslassen in den Rueckwaertsgang.
+	w.kmh = 350000
+	Eingabe.stick_lenkt = true
+	var gas := func(y: float, bilder: int) -> void:
+		for i in bilder:
+			Eingabe.links = Vector2(0, y if Einstellungen.stick_mode in [2, 4] else 0.0)
+			Eingabe.rechts = Vector2(0, 0.0 if Einstellungen.stick_mode in [2, 4] else y)
+			f._steuern(1.0 / 60.0)
+			w.zeit += 1.0 / 60.0
+	gas.call(-1.0, 240)
+	_soll(w.kmh == 0, "Gas-Stick haelt bei 0 an: %s" % w.tempo_text())
+	gas.call(0.0, 5)
+	gas.call(-1.0, 240)
+	_soll(w.kmh == -500000, "nach dem Loslassen geht es rueckwaerts: %s" % w.tempo_text())
+	gas.call(1.0, 400)
+	gas.call(0.0, 5)
+	gas.call(1.0, 400)
+	_soll(w.kmh == 1000000, "Gas-Stick ganz vor: %s" % w.tempo_text())
+	Eingabe.abzug.x = 0.5
+	gas.call(0.0, 2)
+	_soll(w.boost_wunsch and absf(w.boost_tiefe - 0.5) < 0.01, "LT halb gedrueckt: Boost %.2f" % w.boost_tiefe)
+	Eingabe.abzug.x = 0.0
+	gas.call(0.0, 2)
+	_soll(not w.boost_wunsch, "LT los: kein Boost")
+	Eingabe.stick_lenkt = false
 	w.automatik = f.automatik
 	w.zeit += 0.5
 	w.kmh = 350000
