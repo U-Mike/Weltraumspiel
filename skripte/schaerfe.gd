@@ -22,6 +22,8 @@ var _gemerkt := -1
 var _decke := 99
 var _knapp := 0
 var _dauer := {}
+## Wie oft jede Stufe schon zu viel war. Danach wird immer seltener wieder angehoben, sonst schaltet es dauernd hin und her.
+var _zu_viel := {}
 
 
 ## gemerkt: Ergebnis von merken() aus einem frueheren Flug oder leer.
@@ -53,9 +55,9 @@ func merken() -> Array:
 
 func _setzen(s: int) -> void:
 	_knapp = 0
-	if _stereo.stufe != s:
-		_stereo.stufe = s
-	verlauf += str(s)
+	if _stereo.stufe != s or verlauf == "":
+		verlauf += str(s)
+	_stereo.stufe = s
 	if verlauf.length() > 60:
 		verlauf = verlauf.right(60)
 	_messung.leeren()
@@ -101,12 +103,13 @@ func bild(delta: float, dauer := 0.0) -> void:
 			# War das Anheben gerade erst, war es zu viel.
 			if _seit_hoch < 10.0:
 				_decke = _stereo.stufe - 1
+			_zu_viel[_stereo.stufe] = _zu_viel.get(_stereo.stufe, 0) + 1
 			_setzen(_stereo.stufe - 1)
 			_zeit = -0.5
 	elif rate > 58.5:
 		_knapp = 0
 		_ruhig += 1.0
-		if _ruhig >= WARTEN and _stereo.stufe < mini(g[2], _decke):
+		if _ruhig >= WARTEN * pow(3.0, mini(_zu_viel.get(_stereo.stufe + 1, 0), 3)) and _stereo.stufe < mini(g[2], _decke):
 			_ruhig = 0.0
 			_seit_hoch = 0.0
 			_setzen(_stereo.stufe + 1)

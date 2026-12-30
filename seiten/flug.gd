@@ -3,6 +3,8 @@ extends Seite
 
 ## Hoechstens so lange bleibt das Bild am Anfang schwarz.
 const LADEN_MAX := 2.5
+## Alle Schriftgroessen des Flugs samt Pause und Ergebnis. Fehlt hier eine, ruckelt es beim ersten Text in dieser Groesse.
+const SCHRIFTEN: Array[int] = [28, 34, 36, 38, 40, 44, 46, 50, 52, 54, 58, 62, 64]
 const OPTIONEN := preload("res://seiten/optionen.gd")
 
 const EINWEISUNG := preload("res://seiten/einweisung.gd")
@@ -133,8 +135,8 @@ func _laden_beginnen() -> void:
 	# Auch Buchstaben kosten beim ersten Zeichnen Zeit. Darum alle Groessen des Flugs jetzt einmal zeigen.
 	_lade_schrift = Control.new()
 	add_child(_lade_schrift)
-	for gr: int in [34, 36, 46, 52, 54, 58, 64]:
-		var l := text("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789 .,:!/-›", Vector2(20, 20 + gr * 12 % 900), gr, TEXT, 1880)
+	for gr in SCHRIFTEN:
+		var l := text("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789 .,:!?/+-()„“–›‹", Vector2(20, 20 + gr * 12 % 900), gr, TEXT, 1880)
 		l.reparent(_lade_schrift, false)
 	haupt.stereo.ui_neu(4)
 

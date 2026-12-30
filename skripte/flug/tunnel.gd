@@ -5,6 +5,8 @@ extends Node3D
 
 const SCHRITT := 12.0
 const SEITEN := 18
+## Dahinter ist das Eis schwarz (siehe tunnel.gdshader), dort muss nichts mehr gezeichnet werden.
+const SICHT := 470.0
 
 var achse := PackedVector3Array()
 var weiten := PackedFloat32Array()
@@ -74,6 +76,7 @@ func _stueck(reihen: Array[PackedVector3Array], von: int, bis: int) -> void:
 	var k := MeshInstance3D.new()
 	k.mesh = netz
 	k.material_override = material
+	k.visibility_range_end = SICHT
 	add_child(k)
 
 

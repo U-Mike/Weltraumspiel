@@ -26,6 +26,7 @@ var _bilder := 0
 var _messung := Messung.new()
 var _cpu := 0.0
 var _gpu := 0.0
+var _skript := 0.0
 var _oben: Label
 var _werte: Array = []
 
@@ -94,7 +95,9 @@ func _weiter() -> void:
 func _process(delta: float) -> void:
 	if _welt == null:
 		return
+	var vorher := Time.get_ticks_usec()
 	_welt.schritt(delta)
+	_skript += (Time.get_ticks_usec() - vorher) / 1000.0
 	_bilder += 1
 	if _bilder == Flugwelt.AUFWAERMEN + 2:
 		haupt.stereo.schleier(0.0)
@@ -104,6 +107,7 @@ func _process(delta: float) -> void:
 		_messung.leeren()
 		_cpu = 0.0
 		_gpu = 0.0
+		_skript = 0.0
 	if _misst:
 		_messung.bild()
 		var z := haupt.stereo.zeichenzeit()
@@ -111,7 +115,7 @@ func _process(delta: float) -> void:
 		_gpu += z.y
 		if _zeit >= EINSCHWINGEN + MESSEN:
 			var n := maxf(1.0, _messung.anzahl())
-			_werte.append([STUFEN[_nr][0], _messung.schnitt(), _messung.ein_prozent(), _messung.schlechtestes(), _cpu / n, _gpu / n])
+			_werte.append([STUFEN[_nr][0], _messung.schnitt(), _messung.ein_prozent(), _messung.schlechtestes(), _cpu / n, _gpu / n, _skript / n])
 			_weiter()
 
 

@@ -14,7 +14,8 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 | 3 | Eine fertige Saturn-Mission | fertig, vom Nutzer abgenommen (29.12.2026: „Mission passt“) |
 | 4.1 | Karriere-Karte, Hangar mit fünf Schiffen, Ausbau und Lack, Missionen Mond, Mars, Asteroidengürtel, Jupiter | gebaut, wartet auf den Test des Nutzers |
 | 4.2 | Missionen Merkur, Venus, Enceladus, Uranus, Neptun, Pluto | gebaut, wartet auf den Test des Nutzers |
-| 5 | Rennen, freier Flug, Erfolge, tägliche Herausforderung | offen |
+| 5.1 | **Freier Flug zwischen den Planeten. Laut Nutzer (30.12.2026) soll das die Hauptnutzung des Spiels sein** | in Arbeit |
+| 5.2 | Rennen, Erfolge (die tägliche Herausforderung will der Nutzer **nicht**) | offen |
 | 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
 | 7 | Feinschliff, Leistung, Fehler | offen |
 
@@ -163,6 +164,16 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - 0.1.37 ist der Stand zum Testen für den Nutzer (29.12.2026), im Emulator bestanden. Dort laufen Mond, Erdorbit und der Leistungstest
   (mit Eistunnel und Neptun-Sturm), nicht die ganzen neuen Missionen. Fragen dazu sind gestellt, Antwort steht aus.
 - **Nicht geprüft:** Bildrate, Schwierigkeit und Klang am echten Gerät. Die Musik hat bisher niemand angehört.
+
+## Bericht vom Gerät zu 0.1.37 (30.12.2026)
+
+- Mond und Mars geschafft, beide in 2D mit 60 Bildern/s. 3D-Tiefe steht beim Nutzer auf 10 (höchster Wert).
+- Leistungstest in 3D 2x1280x720: Saturn 39 (0.1.21: 29), Mars 43, Jupiter 45, Eistunnel 44, Neptun-Sturm 39, Erdorbit 60. Saturn 2x960x540: 51.
+- Hänger von 50 bis 60 ms im Flug und rund 110 ms bei der Ergebnistafel. Vermutete Ursache: Sechs Schriftgrößen fehlten beim Vorzeichnen, jetzt
+  stehen alle in `SCHRIFTEN` (`seiten/flug.gd`). Neue Größe im Flug → dort eintragen.
+- Die automatische Schärfe pendelte (Mars 4543454545454). Jetzt wächst die Wartezeit nach jedem Fehlversuch: 12, 36, 108, 324 s.
+- Im Eistunnel brauchte das Zeichnen 12,6 statt 5 ms Prozessorzeit, Ursache unklar. Entlastet durch Sichtweite (`Tunnel.SICHT`) und ein gemeinsames
+  Material. Der Bericht trennt jetzt „Zeichnen“ und „Spiel“ (Skript) und zeigt den Stand der Karriere. Beim nächsten Bericht vergleichen.
 
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
 

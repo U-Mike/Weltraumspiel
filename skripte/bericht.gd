@@ -51,9 +51,15 @@ static func text(haupt: Haupt) -> String:
 	z.append("Air-Mouse: %s" % e.get("zeiger", "nichts empfangen"))
 	z.append("\n[LEISTUNG]")
 	for w: Array in e.get("leistung", []):
-		z.append("%s: %.1f Bilder/s, zaeh %.1f, max %.0f ms" % w.slice(0, 4) + (", Prozessor %.1f ms, Grafik %.1f ms" % w.slice(4) if w.size() == 6 else ""))
+		z.append("%s: %.1f Bilder/s, zaeh %.1f, max %.0f ms" % w.slice(0, 4) + (", Zeichnen %.1f ms" % w[4] if w.size() > 4 else "") + (", Spiel %.1f ms" % w[6] if w.size() > 6 else ""))
 	if not e.has("leistung"):
 		z.append("nicht getestet")
+	z.append("\n[KARRIERE] Guthaben %d, Schiff %s, Schwierigkeit %d" % [Spielstand.daten()["guthaben"], Spielstand.daten()["schiff"], Einstellungen.schwierigkeit])
+	for id in Karriere.LISTE:
+		var m := Spielstand.mission(id)
+		var s := Spielstand.zwischenstand(id)
+		if not m.is_empty() or not s.is_empty():
+			z.append("%s: Medaille %d, %d Punkte, %d mal geschafft%s" % [id, int(m.get("medaille", 0)), int(m.get("punkte", 0)), int(m.get("mal", 0)), "" if s.is_empty() else ", offen ab Abschnitt %d" % (int(s.get("abschnitt", 0)) + 1)])
 	z.append("\n[FLUEGE] Rekord %d" % int(e.get("rekord", 0)))
 	for f: String in e.get("fluege", []):
 		z.append(f)

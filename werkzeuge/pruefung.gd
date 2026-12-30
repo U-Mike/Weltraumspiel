@@ -334,6 +334,13 @@ func _schaerfe() -> void:
 	s = Schaerfe.new(_haupt.stereo, [2, 2])
 	lauf.call(60.0)
 	_soll(s.verlauf == "2", "Naechster Flug bleibt ohne Wechsel (%s)" % s.verlauf)
+	# Leichte und schwere Strecken wechseln sich alle 20 s ab, wie im Mars-Canyon des Nutzers.
+	s = Schaerfe.new(_haupt.stereo)
+	for i in 480:
+		var ms := 24.0 if _haupt.stereo.stufe >= 3 and i % 40 >= 20 else 16.6
+		for k in int(1000.0 / ms):
+			s.bild(ms / 1000.0, ms)
+	_soll(s.verlauf.length() <= 9, "Kein staendiges Hin und Her in 8 Minuten (%s)" % s.verlauf)
 	Einstellungen.stereo = false
 	_haupt.stereo.anwenden()
 

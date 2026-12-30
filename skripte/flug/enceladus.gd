@@ -93,6 +93,7 @@ func _tunnel_bauen() -> void:
 	_tunnel.visible = false
 	_spaeter_dabei(_tunnel)
 	# Eissaeulen quer im Tunnel, immer zwischen zwei Ringen und etwas neben der Mitte.
+	var eis := Himmel.material("riese", {"oberflaeche": load("res://grafik/oberflaeche.png"), "farbe": Vector3(0.50, 0.75, 0.92), "muster": 1.5})
 	for i in 11:
 		var weg := RINGWEIT * (2.5 + i * 1.5)
 		var nr := int(weg / Tunnel.SCHRITT)
@@ -100,7 +101,8 @@ func _tunnel_bauen() -> void:
 		var mitte := _tunnel.punkt(weg) + b.x * z.randf_range(8.0, 12.0)
 		var k := MeshInstance3D.new()
 		k.mesh = load("res://netze/fels_b.res")
-		k.material_override = Himmel.material("riese", {"oberflaeche": load("res://grafik/oberflaeche.png"), "farbe": Vector3(0.50, 0.75, 0.92), "muster": 1.5})
+		k.material_override = eis
+		k.visibility_range_end = Tunnel.SICHT
 		k.transform = Transform3D(b.scaled_local(Vector3(4.2, _tunnel.weiten[nr] * 1.15, 4.2)), mitte)
 		_tunnel.add_child(k)
 		_pfeiler.append({"mitte": mitte, "achse": b.y})
