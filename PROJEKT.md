@@ -184,6 +184,7 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   ihren echten Positionen sehen. Sie sollen beschriftet sein, um sie zu finden. Wenn ich auf einen Planeten zufliege und dann Warp drücke, soll das echte
   Bild zum Warpbild werden. Je nach echter Entfernung soll der Warp länger oder kürzer dauern. Längstens jedoch 15 Sekunden.“
 - **Wunsch vom 30.12.2026:** „Das Raumschiff soll in der Geschwindigkeit von 0 bis 100000 km/h geregelt werden können.“
+- **Stand:** Beide Wünsche sind in 0.1.44 umgesetzt (0.1.40 bis 0.1.43 scheiterten nur am Testablauf und wurden nie veröffentlicht). Rückmeldung vom Gerät steht noch aus.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
