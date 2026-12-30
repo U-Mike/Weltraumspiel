@@ -44,6 +44,7 @@ var links := Vector2.ZERO
 var rechts := Vector2.ZERO
 ## Abzuege: x links, y rechts, 0 bis 1.
 var abzug := Vector2.ZERO
+var _abzug_da := false
 ## Zuletzt wurde mit den Sticks gelenkt, nicht mit dem Steuerkreuz.
 var stick_lenkt := false
 ## Der linke Stick waehlt in Menues.
@@ -108,6 +109,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func boost_gehalten() -> bool:
 	return dauer("ok") >= LANG or abzug.x > 0.4 or _knoepfe.has("lt")
+
+
+## Wie tief LT gedrueckt ist, 0 bis 1. Manche Controller melden LT nur als Knopf, dann gibt es nur ganz oder gar nicht.
+func boost_tiefe() -> float:
+	if abzug.x > 0.06:
+		_abzug_da = true
+		return clampf((abzug.x - 0.06) / 0.88, 0.01, 1.0)
+	return 1.0 if _knoepfe.has("lt") and not _abzug_da else 0.0
 
 
 func feuer_gehalten() -> bool:

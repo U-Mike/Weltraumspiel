@@ -330,7 +330,7 @@ func _umgebung(delta: float) -> float:
 		if fehlt <= 0.0:
 			continue
 		var n := gelaende.normale(p.x, p.z)
-		var kraft := clampf(fehlt / 14.0, 0.0, 1.0) * (1.9 if t < 1.0 else 1.2) * delta
+		var kraft := clampf(fehlt / 14.0, 0.0, 1.0) * (1.9 if t < 1.0 else 1.2) * delta * (-1.0 if tempo < 0.0 else 1.0)
 		# Vor einer Wand zur Seite, vor einem Hang nach oben.
 		if n.y < 0.72:
 			_kippen(Vector3.UP * signf(vorn.cross(n).y), kraft * 1.1)

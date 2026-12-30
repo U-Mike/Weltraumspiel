@@ -184,7 +184,13 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   ihren echten Positionen sehen. Sie sollen beschriftet sein, um sie zu finden. Wenn ich auf einen Planeten zufliege und dann Warp drücke, soll das echte
   Bild zum Warpbild werden. Je nach echter Entfernung soll der Warp länger oder kürzer dauern. Längstens jedoch 15 Sekunden.“
 - **Wunsch vom 30.12.2026:** „Das Raumschiff soll in der Geschwindigkeit von 0 bis 100000 km/h geregelt werden können.“
-- **Stand:** Beide Wünsche sind in 0.1.44 umgesetzt (0.1.40 bis 0.1.43 scheiterten nur am Testablauf und wurden nie veröffentlicht). Rückmeldung vom Gerät steht noch aus.
+- **Stand:** Die ersten beiden Wünsche kamen mit 0.1.44 (0.1.40 bis 0.1.43 scheiterten nur am Testablauf und wurden nie veröffentlicht).
+- **Rückmeldung zu 0.1.44 (vom Gerät, mit Controller):** „Der Übergang passt so. Die neue Höchstgeschwindigkeit 1 Million km/h. Auch ohne Warp soll man Planeten
+  erreichen können und die Entfernung wird langsam runter gezählt. Der Boost mit der linken Schultertaste soll stufenlos regelbar sein, je nachdem, wie stark ich
+  diese Taste drücke. Bei maximalem Durchdrücken dieser Taste soll 10 Millionen km/h erreicht werden. Diese kleinen Teilchen, welche im Weltraum rumfliegen, bilden
+  auf dem Bildschirm ein komisches Muster, wenn man schneller fliegt. Das sieht nicht gut aus. Die aktuelle Geschwindigkeit soll immer oben links angezeigt werden,
+  auch wenn ich den Boost benutze. Und die aktuelle Entfernung zum jeweiligen Planeten, welcher anvisiert ist, soll kontinuierlich runter gezählt werden. Auch
+  rückwärts fliegen soll möglich sein.“
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
@@ -192,10 +198,15 @@ Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unt
 - Hauptmenü, erster Eintrag. Zeigt die Nase auf einen beschrifteten Planeten (`anvisiert()`, höchstens 6,5 Grad daneben), startet OK kurz **sofort** den Warp dorthin.
   Sonst öffnet OK kurz (am Controller A, X oder RB) die Auswahl unten im Bild: Links/Rechts wählt, OK führt aus, Zurück schließt. Stehen mehrere Planeten
   dichter als 2,5 Grad beieinander, fragt immer die Auswahl. Kein Schaden, keine Punkte, kein Zielrahmen. Alle 12 Orte offen, der letzte wird gespeichert (`frei_ort`).
-- **Tempo 0 bis 100.000 km/h** (`kmh`, `tempo_stufe`): OK halten öffnet den Regler (`_regler` in `seiten/flug.gd`). Er bleibt offen, weil die Fernbedienung nur eine Taste
-  zur Zeit meldet: Hoch/Runter ändert, Links/Rechts lenkt weiter, OK oder 3 s Ruhe schließt. Stufen: 1.000 bis 10.000, dann 5.000. Controller: Gas-Stick stellt das
-  Tempo dauerhaft, LT = Vollgas. Die Zahl ist gestaucht: 100.000 km/h = früherer Boost (118 Einheiten/s, weit weg von allem bis zu 4-mal so viel), 35.000 km/h =
-  früheres Reisetempo. Maßstäblich echt wären von der Ankunft bis zur Erde über 3 Minuten nötig.
+- **Tempo −500.000 bis 1.000.000 km/h** (`kmh`, `tempo_stufe`), Anfang 350.000: OK halten öffnet den Regler (`_regler` in `seiten/flug.gd`). Er bleibt offen, weil die
+  Fernbedienung nur eine Taste zugleich meldet, Hoch/Runter stellt, OK/Zurück oder 3 s Ruhe schließt. Bei 0 hält er an, erst ein neuer Druck geht in den Rückwärtsgang
+  (Gas-Stick: erst loslassen). LT geht stufenlos vom eingestellten Tempo bis 10.000.000 km/h (`Eingabe.boost_tiefe`). `kmh_ist` ist das echte Tempo und steht immer oben links.
+  Nah am Planeten: 1 Mio. km/h = 118 Einheiten/s (weit weg bis 4-mal so viel), im Boost gestaucht auf höchstens das 3-Fache, am Boden 1,5 (`_welttempo`).
+- **Fernflug ohne Warp** (`fern`, Abschnitt „Fernflug“ in `erkundung.gd`): Ab 5600 Einheiten vom Planeten rechnet das Schiff in echten Kilometern (`_p`). Die Zeit ist gerafft:
+  60 s für 150 Mio. km bei vollem LT, für weitere Wege wächst sie mit der Wurzel, bei 1 Mio. km/h dauert alles 10-mal so lang. Nah an Planeten lässt die Raffung nach.
+  Wer auf einen Namen zeigt, fliegt genau dorthin. Der Himmel wechselt unbemerkt, wenn der neue Planet noch ein Punkt ist (`_fern_umsteigen`). `entfernung()` gilt überall.
+- **Staub:** zieht höchstens mit 70 Einheiten/s vorbei. Schneller kam jedes Korn mehrmals je Sekunde an derselben Stelle wieder, daher das Muster.
+- Prüfungen dazu: `fernflug:VON,NACH,LT[:b]`, `fernwarp[:b]`, `tempofotos:ORT`, `tempo`.
 - `ORTE` = Stück Weltraum mit Körpern, die stillstehen (`Himmel.festmachen`) und zu denen man wirklich hinfliegt. Nah genug am Körper blendet das Bild in die
   Landschaft über (`BODEN`), über Höhe 400 wieder hinaus. Unter den Venuswolken liegt eine zweite Ebene.
 - **Echte Planetenorte:** `sonnensystem.gd` rechnet aus Bahnelementen (JPL) und der Uhr des Geräts, wo die Planeten, Ceres, Pluto und der Mond heute stehen

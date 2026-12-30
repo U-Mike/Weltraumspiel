@@ -82,6 +82,7 @@ var _planet: Node3D
 var _schein := []
 ## Die Sonne als Lichtfleck, bei Eruptionen wird sie groesser.
 var sonnenfleck: MeshInstance3D
+var _sonne_fern := Vector3.ZERO
 var _fern := Node3D.new()
 var _ringe: ShaderMaterial
 ## Freier Flug: Planeten und Monde stehen still im Raum, das Schiff kann zu ihnen hinfliegen.
@@ -99,7 +100,7 @@ func _init(wo := "erde") -> void:
 		_koerper(_kugel(8200.0, 48, 32), "dom", {"horizont": f[0], "zenit": f[1], "unten": f[2], "schein": f[3]}, Vector3.ZERO, self).material_override.render_priority = 20
 	else:
 		_sterne()
-	var schein := _koerper(QuadMesh.new(), "schein", {"farbe": Color(1.0, 0.84, 0.62), "kern": o.get("kern", 0.075 if wo in ["erde", "mond", "mond_boden"] else 0.03)}, sonne * 6500.0, self)
+	var schein := _koerper(QuadMesh.new(), "schein", {"farbe": Color(1.0, 0.84, 0.62), "kern": kern(wo)}, sonne * 6500.0, self)
 	schein.scale = Vector3.ONE * 2600.0 * float(o.get("gross", 1.0))
 	schein.visible = not o.has("ohne_sonne") # Unter dicken Wolken sieht man sie nicht.
 	sonnenfleck = schein
@@ -242,6 +243,21 @@ func festmachen(sterne: Basis) -> void:
 	sonnenfleck.top_level = true
 
 
+static func kern(wo: String) -> float:
+	return (ORTE.get(wo, {}) as Dictionary).get("kern", 0.075 if wo in ["erde", "mond", "mond_boden"] else 0.03)
+
+
+## Zwischen den Planeten steht die Sonne anderswo als am Ort selbst. ZERO = wieder wie am Ort.
+func sonne_setzen(richtung: Vector3, gross := 0.0) -> void:
+	_sonne_fern = richtung
+	(sonnenfleck.material_override as ShaderMaterial).set_shader_parameter("kern", gross if gross > 0.0 else kern(art))
+	RenderingServer.global_shader_parameter_set("sonne", sonne_hier())
+
+
+func sonne_hier() -> Vector3:
+	return _sonne_fern if _sonne_fern != Vector3.ZERO else sonne
+
+
 ## Warp: achse = Flugrichtung, lang und weg = Laenge und Weg der Sterne, hell = Sterne, milch = Milchstrasse.
 func warp(achse: Vector3, lang: float, weg: float, hell: float, milch: float) -> void:
 	if _stern == null:
@@ -282,7 +298,7 @@ func knoten_bei(wo: Vector3) -> Node3D:
 ## Die Ferne folgt fast ganz, darum kommt der Planet beim Fliegen langsam naeher.
 func folgen(ort: Vector3) -> void:
 	if fest:
-		sonnenfleck.position = ort + sonne * 6500.0 # Nur die Sonne bleibt unerreichbar fern.
+		sonnenfleck.position = ort + sonne_hier() * 6500.0 # Nur die Sonne bleibt unerreichbar fern.
 		return
 	if art.contains("_"):
 		position = ort # Vom Boden aus rueckt nichts am Himmel naeher.

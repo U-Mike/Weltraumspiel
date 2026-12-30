@@ -100,7 +100,10 @@ func km(a: String, b: String) -> float:
 
 ## Entfernung in Worten.
 func weit(a: String, b: String) -> String:
-	var d := km(a, b)
+	return worte(km(a, b))
+
+
+static func worte(d: float) -> String:
 	if d < 1e6:
 		return "%d.000 km" % roundi(d / 1000.0)
 	if d < 1e9:

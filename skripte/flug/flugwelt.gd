@@ -103,6 +103,7 @@ var _cockpit := Node3D.new()
 var _schirme: ShaderMaterial
 var _flammen: Array[MeshInstance3D] = []
 var _staub: ShaderMaterial
+var _staub_weg := Vector3.ZERO
 var _staub_knoten: MultiMeshInstance3D
 var _welle: MeshInstance3D
 var _welle_zeit := 9.0
@@ -118,6 +119,8 @@ var _rate := Vector2.ZERO
 var _gehalten := Vector2.ZERO
 var _roll := 0.0
 var _aufrichten := 0.0
+## Liegt das Schiff nach einem Wechsel des Himmels schraeg, richtet es sich so langsam auf, dass es kaum auffaellt.
+var schraeg := 0.0
 ## Wie weit das Schiff bei gehaltener Taste schon herum ist, im Bogenmass.
 var _kreis := 0.0
 var _kreis_kopf := false
@@ -489,6 +492,7 @@ func _automatik() -> void:
 
 
 func _lenken(delta: float) -> void:
+	schraeg = move_toward(schraeg, 0.0, 0.15 * delta)
 	var e := Vector2.ZERO if im_vorspann or im_abspann else eingabe
 	# Kurzes Antippen lenkt fein, Halten zieht nach kurzer Zeit kraeftig.
 	var dreh := rollen if stick and not im_vorspann and not im_abspann else 0.0
@@ -539,7 +543,7 @@ func _drehen_begrenzt(delta: float) -> void:
 	var runter := NICK_MAX if h <= 0.0 else lerpf(NICK_MAX, -0.12, smoothstep(0.55, 1.0, -ort.y / h))
 	if not im_abspann:
 		_nick = move_toward(_nick, clampf(_nick, -runter, rauf), 1.3 * delta)
-	lage = Basis.from_euler(Vector3(_nick, _gier, 0.0))
+	lage = Basis.from_euler(Vector3(_nick, _gier, schraeg))
 
 
 ## Voller 3D-Flug: Gedreht wird immer um die Achsen des Schiffs, auch kopfueber.
@@ -555,7 +559,7 @@ func _drehen_frei(delta: float, e: Vector2, dreh := 0.0) -> void:
 		pass # Mit den Sticks bestimmt allein der Pilot die Lage.
 	elif e.y == 0.0 or absf(schief) < 0.5:
 		soll = clampf(schief * 2.5, -1.0, 1.0) * (1.1 if Einstellungen.ruhige_kamera else 1.8) * smoothstep(0.1, 0.5, flach)
-	_aufrichten = lerpf(_aufrichten, soll, 1.0 - exp(-8.0 * delta))
+	_aufrichten = lerpf(_aufrichten, soll * (1.0 if schraeg == 0.0 else 0.15), 1.0 - exp(-8.0 * delta))
 	lage = lage * Basis(Vector3.BACK, _aufrichten * delta)
 	# Weit ueber oder unter dem Schauplatz neigt sich die Nase zurueck. Ein Looping darf dabei hoeher hinaus.
 	var h := hoehe_max() * 1.25
@@ -629,6 +633,11 @@ func ton() -> float:
 ## Wie kraeftig die Triebwerke gluehen: 0 bei Reisetempo, 1 bei vollem Tempo.
 func _antrieb() -> float:
 	return (tempo - reise) / (renn - reise)
+
+
+## Fuer die Anzeige im Cockpit, 0 bis 1.
+func _tempo_anteil() -> float:
+	return tempo / renn
 
 
 func boost_aktiv() -> bool:
@@ -769,7 +778,7 @@ func _darstellen(delta: float) -> void:
 	if innen:
 		blick = Transform3D(lage * Basis(Vector3.BACK, kipp), ort + lage * zittern)
 		_cockpit.transform = Transform3D(blick.basis * Basis.from_euler(Vector3(-_rate.y, _rate.x, 0) * 0.022), blick.origin)
-		_schirme.set_shader_parameter("werte", Vector4(schild, boost, impuls, tempo / renn))
+		_schirme.set_shader_parameter("werte", Vector4(schild, boost, impuls, _tempo_anteil()))
 		var wohin: Variant = zielort()
 		if wohin != null:
 			var r: Vector3 = (lage.inverse() * (wohin - ort)).normalized()
@@ -791,7 +800,13 @@ func _darstellen(delta: float) -> void:
 	himmel.sterne_folgen(blick.origin)
 	felder.shader_folgen(ort)
 	_staub.set_shader_parameter("mitte", ort)
-	_staub.set_shader_parameter("fahrt", -lage.z * maxf(tempo * 0.016, 0.1))
+	# Der Staub zieht hoechstens mit 70 Metern je Sekunde vorbei. Schneller kaeme jedes Korn mehrmals je Sekunde an derselben
+	# Stelle wieder, und auf dem Bildschirm stuende ein Muster.
+	var zug := minf(absf(tempo), 45.0) + 25.0 * (1.0 - exp(-maxf(absf(tempo) - 45.0, 0.0) / 60.0))
+	_staub_weg += -lage.z * zug * delta * (-1.0 if tempo < 0.0 else 1.0)
+	_staub_weg -= (_staub_weg / 70.0).floor() * 70.0
+	_staub.set_shader_parameter("weg", _staub_weg)
+	_staub.set_shader_parameter("fahrt", -lage.z * maxf(zug * 0.018, 0.1))
 	_welle_zeit += delta
 	_welle.visible = _welle_zeit < 0.7
 	if _welle.visible:

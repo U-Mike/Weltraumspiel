@@ -68,6 +68,7 @@ var _auswahl_lage := ""
 var _regler: Control
 var _regler_zahl: Label
 var _regler_balken: ColorRect
+var _gas_sperre := false
 var _regler_rest := 0.0
 var _gas_rest := 0.0
 ## Im Weltraum und am Boden braucht das Bild unterschiedlich lange. Darum merkt sich der Flug fuer beide eine eigene Schaerfe
@@ -304,8 +305,8 @@ func _process(delta: float) -> void:
 	var s := welt.himmel
 	var sonne := s.visible and s.sonnenfleck.visible
 	haupt.stereo.stimmung(
-		clampf((welt.tempo - welt.reise * 1.2) / welt.renn, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
-		pow(clampf(-haupt.stereo.global_basis.z.dot(s.sonne), 0.0, 1.0), 14.0) * 0.30 if sonne else 0.0)
+		clampf((absf(welt.tempo) - absf(welt.reise) * 1.2) / welt.renn, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
+		pow(clampf(-haupt.stereo.global_basis.z.dot(s.sonne_hier()), 0.0, 1.0), 14.0) * 0.30 if sonne else 0.0)
 	_nachrichten(delta)
 	if not _frei and _ergebnis == null and (welt.fertig or welt.gescheitert):
 		_ergebnis_zeigen()
@@ -348,12 +349,20 @@ func _steuern(delta := 1.0 / 60.0) -> void:
 		if _regler != null and not welt.stick:
 			welt.eingabe.y = 0.0
 		_gas_rest = _gas_rest + welt.schub * 10.0 * delta if welt.stick and _erkunden.phase == Erkundung.FLUG else 0.0
+		# Im Stand haelt das Tempo an. Erst wer den Stick loslaesst und neu drueckt, faehrt rueckwaerts oder wieder vor.
+		if absf(welt.schub) < 0.05:
+			_gas_sperre = false
 		welt.schub = 0.0
 		if absf(_gas_rest) >= 1.0:
-			_erkunden.tempo_stufe(signi(int(_gas_rest)))
+			if not _gas_sperre:
+				_erkunden.tempo_stufe(signi(int(_gas_rest)), false)
+				_gas_sperre = _erkunden.kmh == 0
 			_gas_rest = 0.0
 			_regler_zeichnen()
-	welt.boost_wunsch = Eingabe.boost_gehalten() and (_erkunden == null or not Eingabe.gehalten("ok"))
+		_erkunden.boost_tiefe = Eingabe.boost_tiefe()
+		welt.boost_wunsch = _erkunden.boost_tiefe > 0.0
+	else:
+		welt.boost_wunsch = Eingabe.boost_gehalten()
 	if Eingabe.feuer_gehalten() and _ergebnis == null and not welt.im_abspann:
 		welt.schuss_von_hand()
 
@@ -422,7 +431,7 @@ func _hud_zeichnen() -> void:
 	var gross := welt.grosser_balken()
 	var auftrag := welt.auftrag()
 	var film := welt.im_vorspann or welt.im_abspann
-	var fahrt := _erkunden.tempo_text() if _erkunden != null and _erkunden.phase == Erkundung.FLUG else ""
+	var fahrt := _erkunden.tempo_jetzt() if _erkunden != null else ""
 	var stand := "%s|%s|%d|%d|%s|%s|%s|%s" % [werte, film, welt.punkte, v, rechts, rate, gross, auftrag] if _erkunden == null else "%s|%s|%s|%s" % [_erkunden.ortsname() + fahrt, rechts, rate, auftrag]
 	if stand == _hud_stand:
 		return
@@ -545,7 +554,7 @@ func aktion(n: String) -> void:
 		elif not Eingabe.stick_lenkt:
 			_regler_rest = 3.0
 			if _erkunden.tempo_stufe(1 if n == "hoch" else -1):
-				Klang.effekt("klick", 0.8 + 0.9 * _erkunden.kmh / Erkundung.KMH_MAX)
+				Klang.effekt("klick", 0.8 + 0.9 * absf(_erkunden.kmh) / Erkundung.KMH_MAX)
 			_regler_zeichnen()
 	elif n == "zurueck":
 		_pause_an()
@@ -571,6 +580,11 @@ func _regler_an() -> void:
 	_regler_balken.color = AKZENT
 	_regler_balken.position = Vector2(564, 910)
 	_regler.add_child(_regler_balken)
+	var strich := ColorRect.new()
+	strich.color = Color.WHITE
+	strich.position = Vector2(564.0 + 792.0 * -Erkundung.KMH_MIN / (Erkundung.KMH_MAX - Erkundung.KMH_MIN) - 2.0, 900)
+	strich.size = Vector2(4, 38)
+	_regler.add_child(strich)
 	var hilfe := _auf_tafel(_regler, "Hoch: schneller     Runter: langsamer     OK: fertig", Vector2(500, 948), 34, BLASS, 920)
 	for l: Label in [_regler_zahl, hilfe]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -584,7 +598,12 @@ func _regler_zeichnen() -> void:
 	if _regler == null:
 		return
 	_regler_zahl.text = _erkunden.tempo_text()
-	_regler_balken.size = Vector2(792.0 * _erkunden.kmh / Erkundung.KMH_MAX, 18)
+	# Links vom Strich geht es rueckwaerts.
+	var null_ := 792.0 * -Erkundung.KMH_MIN / (Erkundung.KMH_MAX - Erkundung.KMH_MIN)
+	var bis := null_ + 792.0 * _erkunden.kmh / (Erkundung.KMH_MAX - Erkundung.KMH_MIN)
+	_regler_balken.position.x = 564.0 + minf(null_, bis)
+	_regler_balken.size = Vector2(absf(bis - null_), 18)
+	_regler_balken.color = AKZENT if _erkunden.kmh >= 0 else WARNUNG
 	haupt.stereo.ui_neu()
 
 
