@@ -53,6 +53,9 @@ adb install -r "$apk"
 echo "--- Vom TV-Startbildschirm aus startbar:"
 adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER | tee "$ziel/leanback.txt"
 grep -q "$paket" "$ziel/leanback.txt"
+# Der Test zaehlt Meldungen. Im kleinen Speicher von Android waeren die ersten nach einigen Minuten schon ueberschrieben.
+adb logcat -G 16M
+adb logcat -g
 adb logcat -c
 adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null
 
