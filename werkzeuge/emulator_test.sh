@@ -174,7 +174,14 @@ echo "--- Update"
 code() { adb shell dumpsys package "$paket" | grep -oE "versionCode=[0-9]+" | head -1 | cut -d= -f2; }
 starten() { adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null; }
 starten; warte_auf APP-BEREIT 4 90
-taste 20 20 20 20 23; seite optionen 2; taste 19 23; warte_auf "UPDATE-AKTUELL\|UPDATE-FEHLER Zu viele" 1 60; foto 18_aktuell 1
+taste 20 20 20 20 23; seite optionen 2; taste 19 23
+# Fehlt dem Testrechner kurz das Netz, sucht OK noch einmal, wie auf dem Geraet. Spaetestens danach muss es klappen.
+for i in 1 2 3; do
+	warte_auf "UPDATE-AKTUELL\|UPDATE-FEHLER" "$i" 90
+	adb logcat -d -s godot:V | grep -q "UPDATE-AKTUELL\|UPDATE-FEHLER Zu viele" && break
+	echo "Hinweis: Update-Suche $i ohne Netz"; sleep 20; taste 23
+done
+warte_auf "UPDATE-AKTUELL\|UPDATE-FEHLER Zu viele" 1 1; foto 18_aktuell 1
 
 # Dann eine absichtlich veraltete Fassung, die statt GitHub diesen Rechner fragt (10.0.2.2). Sie laedt zuerst das echte
 # Release von GitHub. Das enthaelt nur Bibliotheken fuer ARM, der Emulator braucht x86. Zum Installieren bietet der
@@ -209,14 +216,14 @@ adb logcat -c
 starten; warte_auf APP-BEREIT 1 90
 taste 20 20 20 20 23; seite optionen; taste 19; foto 19_optionen 2; taste 23
 warte_auf UPDATE-GEFUNDEN 1 60; foto 20_gefunden 1
-taste 23; foto 21_laedt 6; warte_auf UPDATE-BEREIT 1 240; foto 22_bereit 1
+taste 23; foto 21_laedt 6; warte_auf UPDATE-BEREIT 1 600; foto 22_bereit 1
 python3 - "$apk" "$neue_version" > "$netz/neueste.json" <<'PY'
 import hashlib, json, sys
 b = open(sys.argv[1], "rb").read()
 print(json.dumps({"tag_name": "v" + sys.argv[2], "assets": [{"name": "Weltraumspiel.apk", "size": len(b),
     "digest": "sha256:" + hashlib.sha256(b).hexdigest(), "browser_download_url": "http://10.0.2.2:8099/neu.apk"}]}))
 PY
-taste 4; seite optionen 2; taste 23; warte_auf UPDATE-GEFUNDEN 2 60; taste 23; warte_auf UPDATE-BEREIT 2 240
+taste 4; seite optionen 2; taste 23; warte_auf UPDATE-GEFUNDEN 2 60; taste 23; warte_auf UPDATE-BEREIT 2 600
 # Ohne Erlaubnis fragt Android nach und fuehrt in seine Einstellungen.
 sterben() { adb logcat -d -b main,system,crash,events | grep -E "Fatal signal|FATAL|am_kill|am_proc_died|am_crash|Killing|lowmemorykiller|lmkd" | grep -E "$paket|signal|FATAL" | cut -c1-220 | tail -"${1:-8}" || true; }
 taste 23; foto 23_erlaubnis 6; echo "App nach dem Dialog: $(adb shell pidof "$paket" || echo beendet)"; sterben
