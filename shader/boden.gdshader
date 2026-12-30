@@ -11,6 +11,7 @@ uniform float kruemmung = 0.00008;
 uniform vec2 rand = vec2(950.0, 1250.0);
 uniform vec2 dunst = vec2(1e6, 2e6);
 uniform vec3 dunstfarbe : source_color = vec3(0.0);
+uniform vec3 ton = vec3(1.0); // faerbt die Karte um, fuer Monde ohne eigene Landschaft
 uniform float kornmass = 41.0;
 uniform float kornkraft = 1.0;
 varying highp vec2 uv1;
@@ -28,6 +29,6 @@ void vertex() {
 }
 
 void fragment() {
-	mediump vec3 f = texture(karte, uv1).rgb * (1.0 + kornkraft * (texture(korn, uv2).g * 1.5 - 0.75));
+	mediump vec3 f = texture(karte, uv1).rgb * ton * (1.0 + kornkraft * (texture(korn, uv2).g * 1.5 - 0.75));
 	ALBEDO = mix(f, dunstfarbe, d_);
 }

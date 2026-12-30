@@ -2,6 +2,7 @@ extends Node
 ## Automatische Pruefung am PC: Rechenwerte der 3D-Kameras, Tastenlogik und
 ## Bildschirmfotos aller Seiten in 2D und 3D.
 ## Aufruf: godot res://werkzeuge/pruefung.tscn -- ZIELORDNER [TEIL]
+## frei[:ORT,ORT] fliegt den freien Flug ab: Warp, Sinkflug, Landung, Start, zurueck. freifotos:ORT,ORT[:cockpit] macht Bilder davon.
 ## TEIL: leer = Grundlagen, Karriere und alle Seiten. mission:NAME, laie:NAME, funde:NAME, fotos:NAME[:cockpit] pruefen eine Mission.
 
 const SEITEN := ["diagnose", "info", "tasten", "sensoren", "brille", "testbild", "ergebnis", "teilen", "optionen", "quellen", "einweisung", "karte", "hangar"]
@@ -28,12 +29,15 @@ func _ready() -> void:
 		"fotos": await _missionsfotos(was[1], was.size() > 2 and was[2] == "cockpit", int(was[-1]))
 		"saturn1", "saturn2", "saturn3cockpit": await _saturnfotos(was[0])
 		"flug": await _flugfotos()
+		"frei": _frei(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray(Erkundung.ZIELE))
+		"freifotos": await _freifotos(PackedStringArray(was[1].split(",")), was.size() > 2 and was[2] == "cockpit")
 		_:
 			await _grundlagen()
 			await _runde()
 			_textlaengen()
 			await _karriere()
 			_spielstand()
+			_frei(["mars", "jupiter"])
 			await _fotos()
 	print("PRUEFUNG: %s" % ("BESTANDEN" if _fehler == 0 else "%d FEHLER" % _fehler))
 	get_tree().quit(0 if _fehler == 0 else 1)
@@ -128,7 +132,7 @@ func _tasten() -> void:
 	_haupt.menue_wahl = 0
 	taste.call(19, true)
 	taste.call(19, false)
-	_soll(_haupt.menue_wahl == 7, "Menue laeuft oben herum")
+	_soll(_haupt.menue_wahl == 8, "Menue laeuft oben herum")
 	_haupt.diagnose_wahl = 2
 	_haupt.diagnose()
 	taste.call(23, true)
@@ -1034,3 +1038,161 @@ func _foto(n: String, stereo: bool) -> void:
 	var b := get_viewport().get_texture().get_image()
 	b.save_jpg("%s/%s_%s_%d.jpg" % [_ordner, n, "3d" if stereo else "2d", b.get_width()], 0.9)
 	RenderingServer.render_loop_enabled = false
+
+
+# ---------------------------------------------------------------- Freier Flug
+
+func _frei_neu(ort: String) -> Seite:
+	return _flug(7, "frei", {"ort": ort})
+
+
+## Waehlt mit denselben Tasten wie der Spieler: OK, Links oder Rechts bis zum Eintrag, OK.
+func _frei_waehlen(f: Seite, anfang: String) -> bool:
+	f._ok_kurz()
+	if f._auswahl == null:
+		return false
+	for i in 24:
+		if (f._erkunden.wahl()[f._auswahl_nr][0] as String).begins_with(anfang):
+			f._ok_kurz()
+			return true
+		f.aktion("rechts")
+	f.aktion("zurueck")
+	return false
+
+
+func _frei_bis(f: Seite, bedingung: Callable, hoechstens: float) -> float:
+	var t := 0.0
+	while t < hoechstens and not bedingung.call():
+		f._process(1.0 / 60.0)
+		t += 1.0 / 60.0
+	return t
+
+
+func _frei(orte: PackedStringArray) -> void:
+	print("Freier Flug")
+	var p := _frei_neu("mars")
+	p._erkunden.umweg = p._erkunden.koerper[0]["ort"]
+	_frei_bis(p, func() -> bool: return p._erkunden._ueber(p._erkunden.koerper[0], p._erkunden.ort) < p._erkunden._eintritt(p._erkunden.koerper[0]) + 40.0, 60.0)
+	p._ok_kurz()
+	var war_offen: bool = p._auswahl != null
+	_frei_bis(p, func() -> bool: return p._erkunden._wechsel >= 0.0, 10.0)
+	_frei_bis(p, func() -> bool: return false, 0.1)
+	_soll(war_offen and p._auswahl == null, "Auswahl schliesst sich, wenn der Sinkflug von allein beginnt")
+	_haupt.menue()
+	Einstellungen.schwierigkeit = 1
+	for i in orte.size():
+		var id := orte[i]
+		var f := _frei_neu(orte[i - 1] if orte.size() > 1 else ("erde" if id != "erde" else "mars"))
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 1.0)
+		_soll(_frei_waehlen(f, "warp:" + id), "%s: Warp laesst sich waehlen" % id)
+		_soll(f._erkunden.wahl().is_empty(), "%s: waehrend des Warps keine Auswahl" % id)
+		var t := _frei_bis(f, func() -> bool: return w.platz == id and w.phase == Erkundung.FLUG, 20.0)
+		_soll(w.platz == id and t < 12.0 and w.himmel.visible, "%s: Ankunft nach %.1f s" % [id, t])
+		for k in w.koerper.size():
+			var name_: String = w.koerper[k]["name"]
+			# Von Hand hinfliegen: Der Sinkflug muss von allein beginnen.
+			w.umweg = w.koerper[k]["ort"]
+			t = _frei_bis(f, func() -> bool: return w._wechsel >= 0.0, 240.0)
+			w.umweg = null
+			_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 5.0)
+			_soll(w.ebene == 0 and w.unter == k, "%s: hingeflogen in %.0f s" % [name_, t])
+			w.umweg = null
+			if w.ebene < 0:
+				continue
+			var weich_erst := w.boden_weich
+			if weich_erst and (w.koerper[k]["ebenen"] as Array).size() == 1:
+				_soll(not w.wahl().any(func(x: Array) -> bool: return x[0] == "landen"), "%s: Landen wird nicht angeboten" % name_)
+				_frei_bis(f, func() -> bool: return false, 6.0)
+			else:
+				if weich_erst:
+					_frei_waehlen(f, "tiefer")
+					_frei_bis(f, func() -> bool: return w.ebene == 1 and w._wechsel < 0.0, 6.0)
+				var versuche := 0
+				while w.phase == Erkundung.FLUG and versuche < 6:
+					versuche += 1
+					_frei_bis(f, func() -> bool: return false, 1.5)
+					_frei_waehlen(f, "landen")
+				t = _frei_bis(f, func() -> bool: return w.phase == Erkundung.GELANDET, 20.0)
+				var h := w.ort.y - w.gelaende.hoehe(w.ort.x, w.ort.z)
+				_soll(w.phase == Erkundung.GELANDET and h < 6.0 and h > 0.5 and w.lage.y.y > 0.8, "%s: gelandet nach %.1f s, Versuch %d (Hoehe %.1f, Neigung %.0f Grad)" % [name_, t, versuche, h, rad_to_deg(acos(clampf(w.lage.y.y, -1, 1)))])
+				_frei_bis(f, func() -> bool: return false, 2.0)
+				_frei_waehlen(f, "abheben")
+				_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 8.0)
+				_frei_bis(f, func() -> bool: return false, 3.0)
+				_soll(w.phase == Erkundung.FLUG and w.ort.y > w.gelaende.hoehe(w.ort.x, w.ort.z) + 4.0, "%s: abgehoben" % name_)
+			# Nach oben fliegen, bis der Weltraum kommt. Aus der Tiefe der Venus in zwei Schritten.
+			w.umweg = w.ort + Vector3(0, 5000, -1500)
+			t = _frei_bis(f, func() -> bool:
+				w.umweg = w.ort + Vector3(0, 900, 0) - w.lage.z * 700.0
+				return w.ebene < 0 and w._wechsel < 0.0, 90.0)
+			_soll(w.ebene < 0 and w._ueber(w.koerper[k], w.ort) > 0.0, "%s: zurueck im Weltraum nach %.0f s" % [name_, t])
+			w.umweg = null
+			_frei_bis(f, func() -> bool: return false, 2.0)
+			_soll(w.ebene < 0, "%s: bleibt danach oben" % name_)
+		_haupt.menue()
+
+
+func _freifotos(orte: PackedStringArray, cockpit: bool) -> void:
+	Einstellungen.cockpit = cockpit
+	for id in orte:
+		var f := _frei_neu("mars" if id == "erde" else "erde")
+		var w: Erkundung = f._erkunden
+		var weiter := func(s: float) -> void: _frei_bis(f, func() -> bool: return false, s)
+		weiter.call(1.0)
+		f._ok_kurz()
+		if id == orte[0]:
+			weiter.call(0.05)
+			await _foto("%s_00_auswahl" % id, false)
+		f.aktion("zurueck")
+		_frei_waehlen(f, "warp:" + id)
+		if id == orte[0]:
+			for x: Array in [[1.5, "wende"], [0.35, "sprung1"], [0.2, "sprung2"], [0.25, "sprung3"], [2.0, "reise"]]:
+				weiter.call(x[0])
+				await _foto("%s_01_%s" % [id, x[1]], false)
+		_frei_bis(f, func() -> bool: return w.phase == Erkundung.ANKUNFT, 15.0)
+		weiter.call(0.25)
+		await _foto("%s_02_ankunft" % id, false)
+		_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 15.0)
+		weiter.call(3.0)
+		await _foto("%s_03_orbit" % id, false)
+		if id == orte[0]:
+			Einstellungen.stereo = true
+			_haupt.stereo.anwenden()
+			await _foto("%s_03_orbit" % id, true)
+			Einstellungen.stereo = false
+			_haupt.stereo.anwenden()
+		for k in w.koerper.size():
+			var name_: String = w.koerper[k]["name"]
+			w.umweg = w.koerper[k]["ort"]
+			_frei_bis(f, func() -> bool: return w._ueber(w.koerper[k], w.ort) < w._eintritt(w.koerper[k]) * 1.5 or w.ebene >= 0, 240.0)
+			await _foto("%s_%d_nah_%s" % [id, 4 + k, name_], false)
+			_frei_bis(f, func() -> bool: return w._wechsel >= 0.0, 60.0)
+			w.umweg = null # Sonst steuert der Autopilot unten weiter zum alten Punkt.
+			_frei_bis(f, func() -> bool: return w.ebene >= 0 and w._wechsel < 0.0, 5.0)
+			for e in (w.koerper[k]["ebenen"] as Array).size():
+				if e > 0:
+					_frei_waehlen(f, "tiefer")
+					_frei_bis(f, func() -> bool: return w.ebene == e and w._wechsel < 0.0, 6.0)
+				weiter.call(5.0)
+				await _foto("%s_%d_unten%d_%s" % [id, 4 + k, e, name_], false)
+			if w.fester_boden():
+				for v in 5:
+					if w.phase == Erkundung.FLUG:
+						_frei_waehlen(f, "landen")
+						weiter.call(1.5)
+				_frei_bis(f, func() -> bool: return w.phase == Erkundung.GELANDET, 20.0)
+				weiter.call(2.5)
+				await _foto("%s_%d_zgelandet_%s" % [id, 4 + k, name_], false)
+			_frei_waehlen(f, "abheben")
+			_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 8.0)
+			_frei_waehlen(f, "hinauf")
+			_frei_bis(f, func() -> bool: return w.ebene < 0 and w._wechsel < 0.0, 8.0)
+			if w.ebene >= 0:
+				_frei_waehlen(f, "hinauf")
+				_frei_bis(f, func() -> bool: return w.ebene < 0 and w._wechsel < 0.0, 8.0)
+			weiter.call(1.0)
+			if k == 0:
+				await _foto("%s_%d_zurueck_%s" % [id, 4 + k, name_], false)
+		_haupt.menue()
+	Einstellungen.cockpit = false

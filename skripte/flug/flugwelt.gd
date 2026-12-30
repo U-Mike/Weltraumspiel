@@ -103,6 +103,7 @@ var _cockpit := Node3D.new()
 var _schirme: ShaderMaterial
 var _flammen: Array[MeshInstance3D] = []
 var _staub: ShaderMaterial
+var _staub_knoten: MultiMeshInstance3D
 var _welle: MeshInstance3D
 var _welle_zeit := 9.0
 var _kreuz: MeshInstance3D
@@ -263,6 +264,16 @@ func _kamera_frei(blick: Transform3D) -> Transform3D:
 	return blick
 
 
+## Eigene Kamerafahrt mitten im Flug, zum Beispiel beim Landen.
+func _kamera_schau(blick: Transform3D) -> Transform3D:
+	return blick
+
+
+## Ob die Ansicht aus dem Cockpit gerade erlaubt ist.
+func _cockpit_erlaubt() -> bool:
+	return true
+
+
 ## Was gerade zu tun ist, in wenigen Worten. Steht den ganzen Flug ueber oben in der Mitte.
 func auftrag() -> String:
 	return ""
@@ -365,6 +376,7 @@ func _staub_bauen() -> void:
 	k.multimesh = mm
 	_staub = Himmel.material("staub")
 	k.material_override = _staub
+	_staub_knoten = k
 	k.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(k)
 
@@ -724,7 +736,7 @@ func _meteore(anzahl := 9) -> void:
 
 func _darstellen(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("spielzeit", zeit)
-	var innen := Einstellungen.cockpit and not im_vorspann and not im_abspann
+	var innen := Einstellungen.cockpit and not im_vorspann and not im_abspann and _cockpit_erlaubt()
 	_ruetteln = maxf(0.0, _ruetteln - delta * 2.2)
 	_treffer_licht = maxf(0.0, _treffer_licht - delta * 2.5)
 	var ruhig := Einstellungen.ruhige_kamera
@@ -759,6 +771,8 @@ func _darstellen(delta: float) -> void:
 		blick = _vorspann(blick)
 	elif im_abspann:
 		blick = _abspann(blick)
+	else:
+		blick = _kamera_schau(blick)
 	if kopf != null:
 		kopf.global_transform = blick
 		kopf.bildebene = 15.0

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt Landschaften, die sich nahtlos wiederholen: Mond, Mars-Canyon, Klippe auf dem Merkur, Eis, Lava, Wolkenmeere.
+"""Erzeugt Landschaften, die sich nahtlos wiederholen: Mond, Mars-Canyon, Klippe auf dem Merkur, Eis, Lava, Erde, Wolkenmeere.
 Licht, Schatten und Farben stecken fertig in der Karte. Die Sonnenrichtungen muessen zu skripte/flug/himmel.gd passen.
 
 Ergebnis je Landschaft: grafik/gelaende_NAME.jpg und ROH/NAME.gel (Hoehen alle 10 m), daraus baut
@@ -270,6 +270,35 @@ def bauen_venusboden():
     kruste = .62 + .38 * stufe(l.rauschen(26, 4, 1.4), -.9, .5)
     f = f * (1 - glut[..., None]) + (glut * kruste)[..., None] * np.array([1.0, .34, .035]) * 1.15 + (glut ** 3 * kruste ** 4)[..., None] * np.array([.2, .30, .06])
     l.speichern("venusboden", h, f)
+
+
+def bauen_erde():
+    """Kueste mit Inseln, Waeldern, Wiesen und verschneiten Bergen. Das Meer ist eine glatte Flaeche."""
+    l = Land(2560, 2560, 1.25, 71)
+    grob = l.rauschen(1500, 240, 2.5)
+    zack = np.zeros_like(grob)
+    for g, a in ((520, 1.), (240, .46), (110, .20), (48, .08)): r = np.abs(l.rauschen(g, g * .16, 1.8)); zack += (1 - np.minimum(r, 1.4)) * a
+    zack = (zack - zack.min()) / (zack.max() - zack.min())
+    berg = stufe(grob, .15, 1.35)
+    h = grob * 17 + 9 + l.rauschen(260, 40, 2.0) * 4.5 + berg * (16 + 150 * zack ** 1.35) + l.rauschen(40, 6, 1.4) * .5
+    tiefe = np.clip(-h / 14, 0, 1)                                            # wie tief das Wasser ist
+    see = h < 0; hoch = h.copy(); h = np.maximum(h, 0)
+    li, ao, n = l.licht(h, (-.62, .42, -.45), 620, .05)
+    fein = l.rauschen(16, 3, 1.1); fleck = l.rauschen(190, 14, 1.6)
+    wald = stufe(fleck + .25 * l.rauschen(34, 6, 1.3), -.05, .30)[..., None] * (1 - stufe(hoch, 48, 78))[..., None] * stufe(hoch, 3.5, 7)[..., None]
+    gras = np.array([.155, .235, .060]) * (1 + .10 * fleck + .07 * fein)[..., None] + np.array([.10, .055, .01]) * stufe(l.rauschen(420, 60), .2, 1.4)[..., None]
+    baum = np.array([.034, .082, .026]) * (1 + .34 * l.rauschen(9, 3, 1.0))[..., None]
+    alb = gras * (1 - wald) + baum * wald
+    sand = 1 - stufe(hoch, 1.2, 3.8)[..., None]; alb = alb * (1 - sand) + np.array([.55, .45, .29]) * sand
+    st = stufe(1 - n[..., 1], .13, .32); fels = np.maximum(st, stufe(hoch, 62, 92))[..., None]
+    alb = alb * (1 - fels) + np.array([.24, .215, .19]) * (1 + .12 * fein + .10 * l.rauschen(60, 8, 1.4))[..., None] * fels
+    schnee = (stufe(hoch + 9 * fleck, 84, 112) * (1 - stufe(1 - n[..., 1], .24, .46)))[..., None]; alb = alb * (1 - schnee) + np.array([.84, .87, .92]) * schnee
+    f = alb * (li[..., None] * np.array([1.90, 1.72, 1.45]) + (.42 * ao)[..., None] * np.array([.62, .86, 1.25])) * ao[..., None] ** .5
+    t = tiefe[..., None]; meer = np.array([.050, .30, .33]) * (1 - t) ** 1.5 + np.array([.010, .060, .155]) * (1 - (1 - t) ** 1.5)
+    meer = meer * (.55 + .45 * li / li[see].max())[..., None] * (1 + .10 * l.rauschen(30, 5, 1.2, (1.0, .45)) + .05 * l.rauschen(200, 30))[..., None] * 1.25
+    gischt = (stufe(hoch, -1.1, -.15) * (.55 + .45 * np.clip(l.rauschen(24, 4, 1.2), -1, 1)))[..., None]; meer = meer * (1 - gischt * .7) + np.array([.62, .72, .74]) * gischt * .7
+    f = np.where(see[..., None], meer, f)
+    l.speichern("erde", h - 60, f)
 
 
 for n in sys.argv[2:] or [k[6:] for k in list(globals()) if k.startswith("bauen_")]:

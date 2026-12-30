@@ -16,6 +16,17 @@ const WERTE := {
 	"enceladus": {"kruemmung": 0.00009, "kornkraft": 0.35, "kornmass": 39.0},
 	"neptun": {"netz": "jupiter", "kruemmung": 0.00003, "dunst": Vector2(80, 1100), "dunstfarbe": Color(0.22, 0.42, 0.80), "kornkraft": 0.0},
 	"pluto": {"kruemmung": 0.00007, "kornkraft": 0.35, "kornmass": 43.0},
+	"erde": {"kruemmung": 0.00001, "rand": Vector2(1400, 1600), "dunst": Vector2(250, 1550), "dunstfarbe": Color(0.66, 0.80, 0.92), "kornkraft": 0.35, "kornmass": 43.0},
+	# Eigene Farbe (ton) auf der Landschaft einer anderen Welt: netz sind die Hoehen, bild die Karte. Die Sonne muss dieselbe sein.
+	"io": {"netz": "venusboden", "bild": "venusboden", "ton": Vector3(1.55, 1.75, 1.30), "kruemmung": 0.00007, "kornkraft": 0.5, "kornmass": 47.0},
+	"europa": {"netz": "enceladus", "bild": "enceladus", "ton": Vector3(0.98, 0.88, 0.76), "kruemmung": 0.00007, "kornkraft": 0.35, "kornmass": 39.0},
+	"ganymed": {"netz": "mond", "bild": "mond", "ton": Vector3(0.98, 0.88, 0.78), "kruemmung": 0.00005, "kornkraft": 0.6, "kornmass": 53.0},
+	"titan": {"netz": "mond", "bild": "mond", "ton": Vector3(1.10, 0.62, 0.24), "kruemmung": 0.00001, "rand": Vector2(1400, 1600), "dunst": Vector2(40, 1000), "dunstfarbe": Color(0.80, 0.50, 0.18), "kornkraft": 0.5, "kornmass": 53.0},
+	"phobos": {"netz": "mond", "bild": "mond", "ton": Vector3(0.66, 0.55, 0.48), "kruemmung": 0.00022, "kornkraft": 0.8, "kornmass": 53.0},
+	"ceres": {"netz": "merkur", "bild": "merkur", "ton": Vector3(0.50, 0.54, 0.60), "kruemmung": 0.00014, "kornkraft": 0.8, "kornmass": 51.0},
+	"charon": {"netz": "mond", "bild": "mond", "ton": Vector3(0.86, 0.76, 0.74), "kruemmung": 0.00010, "kornkraft": 0.7, "kornmass": 53.0},
+	"saturn": {"netz": "jupiter", "bild": "venus", "ton": Vector3(1.02, 1.02, 1.15), "kruemmung": 0.00003, "dunst": Vector2(100, 1150), "dunstfarbe": Color(0.92, 0.82, 0.58), "kornkraft": 0.0},
+	"uranus": {"netz": "jupiter", "bild": "neptun", "ton": Vector3(2.3, 1.75, 1.05), "kruemmung": 0.00003, "dunst": Vector2(80, 1100), "dunstfarbe": Color(0.56, 0.86, 0.90), "kornkraft": 0.0},
 }
 
 var name_ := ""
@@ -38,9 +49,10 @@ func _init(name__: String, werte := {}) -> void:
 	_hoehen = _netze.get_meta("hoehen")
 	_fx = roundi(_nx * RASTER / FELD)
 	_fz = roundi(_nz * RASTER / FELD)
-	var w := {"karte": load("res://grafik/gelaende_%s.jpg" % name_), "korn": load("res://grafik/oberflaeche.png"), "groesse": Vector2(_nx, _nz) * RASTER}
+	var w := {"karte": load("res://grafik/gelaende_%s.jpg" % werte.get("bild", name_)), "korn": load("res://grafik/oberflaeche.png"), "groesse": Vector2(_nx, _nz) * RASTER}
 	w.merge(werte, true)
 	w.erase("netz")
+	w.erase("bild")
 	material = Himmel.material("boden", w)
 	for i in _fx * _fz:
 		var k := MeshInstance3D.new()
@@ -69,6 +81,19 @@ func hoehe(x: float, z: float) -> float:
 
 func normale(x: float, z: float) -> Vector3:
 	return Vector3(hoehe(x - 6.0, z) - hoehe(x + 6.0, z), 12.0, hoehe(x, z - 6.0) - hoehe(x, z + 6.0)).normalized()
+
+
+## Liegt diese Stelle im Schatten eines Berges? sonne zeigt zur Sonne.
+func im_schatten(x: float, z: float, sonne: Vector3) -> bool:
+	if normale(x, z).dot(sonne) < 0.15:
+		return true
+	var h := hoehe(x, z) + 2.0
+	for i in 16:
+		var weit := 12.0 + 3.0 * i * i
+		var p := sonne * weit
+		if hoehe(x + p.x, z + p.z) > h + p.y:
+			return true
+	return false
 
 
 ## Hoechster Punkt im Umkreis, damit Ringe und Ziele nicht im Hang stecken.

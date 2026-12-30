@@ -5,7 +5,8 @@ const HANGAR := preload("res://seiten/hangar.gd")
 const OPTIONEN := preload("res://seiten/optionen.gd")
 const TEILEN := preload("res://seiten/teilen.gd")
 const QUELLEN := preload("res://seiten/quellen.gd")
-const EINTRAEGE := 8
+const EINTRAEGE := 9
+const FLUG := preload("res://seiten/flug.gd")
 
 var _zeilen: Array[Label] = []
 var _hinweis: Label
@@ -40,7 +41,7 @@ func start() -> void:
 		n += 1 if id != "orbit" and Karriere.geschafft(id) else 0
 	text("%d von %d Missionen geschafft" % [n, Karriere.FOLGE.size() - 1], Vector2(RAND + 6, 240), 42, AKZENT)
 	for i in EINTRAEGE:
-		_zeilen.append(text("", Vector2(RAND, 340 + i * 75), 50, BLASS, 1000))
+		_zeilen.append(text("", Vector2(RAND, 325 + i * 69), 48, BLASS, 1000))
 	_hinweis = text("", Vector2(RAND, 965), 36, BLASS)
 	Klang.musik("saturn" if haupt.menue_ort == "saturn" else "orbit")
 	_drehen()
@@ -68,7 +69,7 @@ func _drehen() -> void:
 
 
 func _zeichnen() -> void:
-	var e := ["Karriere", "Hangar:  %s" % Schiffe.DATEN[Spielstand.daten()["schiff"]]["name"], "Bild:  %s" % ("3D (zwei Bildhälften)" if Einstellungen.stereo else "2D"), "Einstellungen",
+	var e := ["Freier Flug", "Karriere", "Hangar:  %s" % Schiffe.DATEN[Spielstand.daten()["schiff"]]["name"], "Bild:  %s" % ("3D (zwei Bildhälften)" if Einstellungen.stereo else "2D"), "Einstellungen",
 		"Diagnose und Leistungstest", "Ergebnisse verschicken", "Quellen und Lizenzen", "Beenden"]
 	for i in EINTRAEGE:
 		_zeilen[i].text = ("›  " if i == haupt.menue_wahl else "    ") + e[i]
@@ -100,21 +101,25 @@ func aktion(n: String) -> void:
 func _oeffnen() -> void:
 	Klang.effekt("klick", 1.3)
 	match haupt.menue_wahl:
-		0: haupt.karte()
-		1: haupt.oeffnen(HANGAR.new())
-		2:
+		0:
+			var f: Seite = FLUG.new()
+			f.mission = "frei"
+			haupt.oeffnen(f)
+		1: haupt.karte()
+		2: haupt.oeffnen(HANGAR.new())
+		3:
 			Einstellungen.verstellen("stereo", 1)
 			_zeichnen()
-		3:
+		4:
 			var o: Seite = OPTIONEN.new()
 			o.zurueck = haupt.menue
 			haupt.oeffnen(o)
-		4: haupt.diagnose()
-		5:
+		5: haupt.diagnose()
+		6:
 			var t: Seite = TEILEN.new()
 			t.heim = "menue"
 			haupt.oeffnen(t)
-		6: haupt.oeffnen(QUELLEN.new())
-		7:
+		7: haupt.oeffnen(QUELLEN.new())
+		8:
 			_beenden_gefragt = true
 			_zeichnen()

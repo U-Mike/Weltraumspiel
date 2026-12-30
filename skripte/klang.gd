@@ -1,7 +1,7 @@
 extends Node
 ## Musik und Effekte. Lautstaerken kommen aus den Einstellungen (0 bis 10).
 
-const EFFEKTE: Array[String] = ["laser", "explosion_gross", "explosion_klein", "treffer", "ring", "kristall", "impuls", "schub", "klick", "warnung", "bergung", "signal"]
+const EFFEKTE: Array[String] = ["laser", "explosion_gross", "explosion_klein", "treffer", "ring", "kristall", "impuls", "schub", "klick", "warnung", "bergung", "signal", "warp", "ankunft", "landung"]
 const MUSIK: Array[String] = ["orbit", "saturn", "spannung", "mond", "mars", "jupiter", "glut", "eis", "neptun", "pluto"]
 
 var _klaenge := {}

@@ -26,6 +26,14 @@ a = t(.07); schreib('klick', aus(np.sin(2 * np.pi * 880 * a) * np.exp(-a * 70)),
 a = t(.5); schreib('warnung', aus((np.sin(2 * np.pi * 440 * a) + .4 * np.sin(2 * np.pi * 880 * a)) * (np.sin(2 * np.pi * 4 * a) > 0)), .35)
 a = t(1.7); schreib('bergung', aus(sum(np.where(a > v, np.sin(2 * np.pi * f * (a - v)) * np.exp(-(a - v) * 3.2), 0) for v, f in ((0, 587.33), (.09, 739.99), (.18, 880), (.30, 1174.66))) + gl(293.66, 2) * .4, .3), .7)
 a = t(.35); schreib('signal', aus(np.sin(2 * np.pi * 1480 * a) * np.minimum(a / .01, 1) * np.where(a > .16, np.exp(-(a - .16) * 40), 1) + np.where(a > .2, np.sin(2 * np.pi * 1480 * a) * .15 * np.exp(-(a - .2) * 14), 0)), .35)
+zuf = rng.bit_generator.state                                   # Neue Klaenge duerfen den Zufall der folgenden nicht verschieben.
+a = t(3.4); k = np.clip(a / 1.7, 0, 1); b = np.maximum(a - 1.7, 0)     # Warp: Anlauf steigt an, dann ein tiefer Schlag und Nachhall
+x = gleit(48 + 330 * k ** 3) * k ** 1.4 * .55 + gleit(72 + 495 * k ** 3) * k ** 2 * .30 + filt(rausch(3.4), 2400, 200) * k ** 4 * 1.5
+x = x * np.where(b > 0, np.exp(-b * 9), 1) + (a > 1.7) * (gleit(38 + 120 * np.exp(-b * 8)) * np.exp(-b * 2.4) * 1.5 + filt(rausch(3.4), 900) * np.exp(-b * 4) * 2.2)
+schreib('warp', aus(np.tanh(x * .9), .3), .9)
+a = t(1.8); schreib('ankunft', aus(np.tanh(gleit(52 + 420 * np.exp(-a * 4.5)) * np.exp(-a * 2.6) * 1.2 + filt(rausch(1.8), 1500, 90) * np.exp(-a * 3.5) * 2.2), .3), .85)
+a = t(2.2); schreib('landung', aus(filt(rausch(2.2), 900, 70) * np.minimum(a * 4, 1) * np.exp(-np.maximum(a - 1.1, 0) * 4) * 2.2 + (a > 1.25) * gleit(62 + 0 * a) * np.exp(-np.maximum(a - 1.25, 0) * 11) * 1.4, .2), .8)
+rng.bit_generator.state = zuf
 n = 4 * SR; x = np.zeros(n)                                    # Triebwerk: nahtlose Schleife (ganze Schwingungen)
 a = np.arange(n) / SR
 for f, s in ((55, 1), (82.5, .5), (110, .35), (165, .15), (55.25, .8), (110.5, .3)): x += s * np.sin(2 * np.pi * f * a + rng.uniform(0, 6))

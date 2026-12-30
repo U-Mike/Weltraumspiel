@@ -76,7 +76,7 @@ foto 1_menue 2; laeuft Start
 seite() { warte_auf "SEITE-SICHTBAR $1" "${2:-1}" 60; } # $1 = Seite, $2 = zum wievielten Mal
 # Erst die Mond-Mission (2D), sie ist beim ersten Start auf der Karte vorgewaehlt. Der Emulator schafft nur wenige
 # Bilder je Sekunde, darum dauert der Vorspann lange.
-taste 23; seite karte; foto 2_karte 3; laeuft Karte
+taste 20 23; seite karte; foto 2_karte 3; laeuft Karte
 taste 23; seite einweisung; foto 2_einweisung 2; laeuft Einweisung
 taste 23; seite flug; foto 3_vorspann 4; foto 4_vorspann 20
 taste 23; foto 5_flug 25; laeuft Vorspann # OK ueberspringt den Rest des Vorspanns.
@@ -94,7 +94,15 @@ taste 20 23; seite tasten; taste 19 20 21 22 23 82; foto 11_tasten 1; laeuft Tas
 adb shell am force-stop "$paket"
 adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null
 warte_auf APP-BEREIT 2 60
-taste 20 20 20 20 23; warte_auf "SEITE-SICHTBAR diagnose" 3 60
+# Freier Flug: Warp von der Erde zum Mond, hinab, landen, abheben. Der Emulator ist langsam, darum die langen Pausen.
+taste 23; seite flug 3; foto 40_frei 12; laeuft "Freier Flug"
+taste 23; warte_auf AUSWAHL-AN 1 20; foto 41_auswahl 2; taste 23; warte_auf "WARP mond" 1 20; foto 42_warp 14
+warte_auf "ANGEKOMMEN mond" 1 240; foto 43_mond 20; laeuft Warp
+taste 23; warte_auf AUSWAHL-AN 2 20; taste 21 21 21 21 23; warte_auf "UNTEN mond" 1 120; foto 44_unten 8; laeuft Sinkflug
+taste 23; warte_auf AUSWAHL-AN 3 20; taste 23; warte_auf "GELANDET mond" 1 240; foto 45_gelandet 8; laeuft Landung
+taste 23; warte_auf AUSWAHL-AN 4 20; taste 23; warte_auf "ABGEHOBEN mond" 1 30; foto 46_start 15; laeuft Start
+taste 4; warte_auf PAUSE-AN 4 20; taste 19 23; seite hauptmenue 5
+taste 20 20 20 20 20 23; warte_auf "SEITE-SICHTBAR diagnose" 3 60
 taste 20 20 20 23; seite sensoren; foto 12_sensoren 2; laeuft Sensoren; taste 4
 taste 20 23; seite brille; laeuft Brille; taste 4
 taste 20 23; seite testbild; taste 23; foto 13_testbild_3d 3; laeuft 3D-Testbild; taste 4
@@ -117,7 +125,7 @@ echo "--- Controller"
 adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null; warte_auf APP-BEREIT 3 90
 python3 werkzeuge/controller_nachbilden.py > "$ziel/controller.json"
 adb push "$ziel/controller.json" /data/local/tmp/c.json > /dev/null
-taste 20 20 20 23; seite optionen; taste 19 19 19 19 19 19 23; warte_auf BLATT-CONTROLLER 1 20
+taste 20 20 20 20 23; seite optionen; taste 19 19 19 19 19 19 23; warte_auf BLATT-CONTROLLER 1 20
 timeout 90 adb shell "hid /data/local/tmp/c.json" > "$ziel/hid.txt" 2>&1 &
 hid_nr=$!
 sleep 8; adb shell dumpsys input > "$ziel/eingabe.txt"
@@ -156,7 +164,7 @@ echo "--- Update"
 code() { adb shell dumpsys package "$paket" | grep -oE "versionCode=[0-9]+" | head -1 | cut -d= -f2; }
 starten() { adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null; }
 starten; warte_auf APP-BEREIT 4 90
-taste 20 20 20 23; seite optionen 2; taste 19 23; warte_auf "UPDATE-AKTUELL\|UPDATE-FEHLER Zu viele" 1 60; foto 18_aktuell 1
+taste 20 20 20 20 23; seite optionen 2; taste 19 23; warte_auf "UPDATE-AKTUELL\|UPDATE-FEHLER Zu viele" 1 60; foto 18_aktuell 1
 
 # Dann eine absichtlich veraltete Fassung, die statt GitHub diesen Rechner fragt (10.0.2.2). Sie laedt zuerst das echte
 # Release von GitHub. Das enthaelt nur Bibliotheken fuer ARM, der Emulator braucht x86. Zum Installieren bietet der
@@ -189,7 +197,7 @@ adb uninstall "$paket" > /dev/null
 adb install "$veraltet"
 adb logcat -c
 starten; warte_auf APP-BEREIT 1 90
-taste 20 20 20 23; seite optionen; taste 19; foto 19_optionen 2; taste 23
+taste 20 20 20 20 23; seite optionen; taste 19; foto 19_optionen 2; taste 23
 warte_auf UPDATE-GEFUNDEN 1 60; foto 20_gefunden 1
 taste 23; foto 21_laedt 6; warte_auf UPDATE-BEREIT 1 240; foto 22_bereit 1
 python3 - "$apk" "$neue_version" > "$netz/neueste.json" <<'PY'
@@ -212,7 +220,7 @@ fi
 # Hier abbrechen, wie jemand, bei dem sich das Spiel dabei geschlossen hat. Die geladene Datei muss noch da sein.
 adb shell input keyevent 3; adb shell am force-stop "$paket"; sleep 2
 starten; warte_auf APP-BEREIT 2 90
-taste 20 20 20 23; seite optionen 3; taste 19 23; warte_auf UPDATE-BEREIT 3 60
+taste 20 20 20 20 23; seite optionen 3; taste 19 23; warte_auf UPDATE-BEREIT 3 60
 echo "Vorher: Version $(code)"
 taste 23; foto 26_dialog 6; knopf || { foto 98_dialog_fehlt 0; echo "FEHLER: Androids Dialog kam nicht"; exit 1; }
 foto 28_installiert 12
@@ -220,6 +228,6 @@ for _ in $(seq 30); do [ "$(code)" != 1 ] && break; sleep 2; done
 echo "Nachher: Version $(code)"
 [ "$(code)" != 1 ] || { echo "FEHLER: Update wurde nicht installiert"; exit 1; }
 starten; warte_auf APP-BEREIT 3 90; laeuft "Start nach dem Update"
-taste 20 20 20 23; seite optionen 4; foto 29_neu 1
+taste 20 20 20 20 23; seite optionen 4; foto 29_neu 1
 protokoll_pruefen logcat.txt
 echo "EMULATORTEST BESTANDEN"

@@ -57,6 +57,13 @@ var _lade_zeit := 0.0
 var _lade_schrift: Control
 var _haenger := PackedStringArray()
 var _flug_stufe := ""
+## Freier Flug ("frei"): Anzeige ohne Punkte, dafuer eine Auswahl fuer Warp und Landung.
+var _erkunden: Erkundung
+var _auswahl: Control
+var _auswahl_name: Label
+var _auswahl_zeile: Label
+var _auswahl_nr := 0
+var _auswahl_lage := ""
 
 
 func start() -> void:
@@ -93,6 +100,7 @@ func _starten() -> void:
 		welt.queue_free()
 	welt = Karriere.neu(mission, fester_kurs, fortsetzen)
 	welt.automatik = automatik
+	_erkunden = welt as Erkundung
 	welt.kopf = haupt.stereo
 	welt.meldung.connect(_melden)
 	welt.funk.connect(_funken)
@@ -117,7 +125,7 @@ func _starten() -> void:
 	_sprecher.text = ""
 	_funk_grund.visible = false
 	_hud_stand = ""
-	Klang.musik(Karriere.DATEN[mission]["musik"])
+	Klang.musik(Erkundung.ORTE[_erkunden.platz]["musik"] if _erkunden != null else Karriere.DATEN[mission]["musik"])
 
 
 func _stufe_name() -> String:
@@ -179,7 +187,9 @@ func _streifen_melden() -> void:
 			s.append(Vector2(0.200, 0.362))
 		elif _nachricht.text != "":
 			s.append(Vector2(0.220, 0.330))
-		if not Einstellungen.cockpit:
+		if _auswahl != null:
+			s.append(Vector2(0.680, 0.960))
+		elif not Einstellungen.cockpit and _erkunden == null:
 			s.append(Vector2(0.905, 0.970))
 	haupt.stereo.ui_streifen = s
 
@@ -257,6 +267,8 @@ func _process(delta: float) -> void:
 	if _laedt:
 		_laden(delta)
 		return
+	if _auswahl != null and _auswahl_lage != _erkunden.lage_kurz():
+		_auswahl_aus() # Das Schiff ist inzwischen woanders, zum Beispiel im Sinkflug. Die Liste gilt nicht mehr.
 	if not automatik:
 		_steuern()
 	if _ergebnis == null or mission == "orbit":
@@ -282,6 +294,14 @@ func _process(delta: float) -> void:
 
 
 func _steuern() -> void:
+	if _auswahl != null:
+		# Waehrend der Auswahl fliegt das Schiff ruhig geradeaus.
+		welt.stick = false
+		welt.eingabe = Vector2.ZERO
+		welt.rollen = 0.0
+		welt.schub = 0.0
+		welt.boost_wunsch = false
+		return
 	welt.stick = Eingabe.stick_lenkt
 	if welt.stick:
 		var s := Eingabe.sticks()
@@ -359,12 +379,12 @@ func _hud_zeichnen() -> void:
 	var gross := welt.grosser_balken()
 	var auftrag := welt.auftrag()
 	var film := welt.im_vorspann or welt.im_abspann
-	var stand := "%s|%s|%d|%d|%s|%s|%s|%s" % [werte, film, welt.punkte, v, rechts, rate, gross, auftrag]
+	var stand := "%s|%s|%d|%d|%s|%s|%s|%s" % [werte, film, welt.punkte, v, rechts, rate, gross, auftrag] if _erkunden == null else "%s|%s|%s|%s" % [_erkunden.ortsname(), rechts, rate, auftrag]
 	if stand == _hud_stand:
 		return
 	_hud_stand = stand
-	_punkte.text = _tausend(welt.punkte)
-	_combo.text = "x%d" % v if v > 1 else ""
+	_punkte.text = _tausend(welt.punkte) if _erkunden == null else _erkunden.ortsname()
+	_combo.text = "x%d" % v if v > 1 and _erkunden == null else ""
 	_ring.text = rechts[0]
 	_zusatz.text = rechts[1]
 	_rate.text = rate
@@ -382,7 +402,7 @@ func _hud_zeichnen() -> void:
 		_gross.size = Vector2(592.0 * clampf(gross[1], 0.0, 1.0), 18)
 	# Im Cockpit stehen diese Werte auf den Schirmen im Pult.
 	for b in _balkenteile:
-		b.visible = not Einstellungen.cockpit and not film
+		b.visible = not Einstellungen.cockpit and not film and _erkunden == null
 	var i := 0
 	for n: String in _balken:
 		var b: ColorRect = _balken[n]
@@ -400,7 +420,9 @@ static func _tausend(n: int) -> String:
 func _knopf(n: String) -> void:
 	if _pause != null or _ergebnis != null or _laedt or welt.im_vorspann or welt.im_abspann:
 		return
-	if n == "rb" or n == "x":
+	if _erkunden != null and (n == "rb" or n == "x"):
+		_ok_kurz()
+	elif n == "rb" or n == "x":
 		if not welt.impuls_ausloesen():
 			Klang.effekt("klick", 0.6)
 	elif n in ["lb", "y", "ansicht"]:
@@ -408,12 +430,19 @@ func _knopf(n: String) -> void:
 
 
 func _controller_weg() -> void:
+	_auswahl_aus()
 	if _pause == null and _ergebnis == null and not automatik:
 		_pause_an()
 
 
 func _ok_kurz() -> void:
-	if _pause != null or _ergebnis != null:
+	if _pause != null or _ergebnis != null or _laedt:
+		return
+	if _erkunden != null:
+		if _auswahl == null:
+			_auswahl_an()
+		else:
+			_auswahl_nehmen()
 		return
 	if welt.im_vorspann:
 		if welt.zeit > 1.0:
@@ -427,6 +456,8 @@ func _ok_kurz() -> void:
 
 
 func aktion(n: String) -> void:
+	if _laedt:
+		return
 	if _optionen != null:
 		_optionen.aktion(n)
 	elif _pause != null:
@@ -444,11 +475,75 @@ func aktion(n: String) -> void:
 			_hud_stand = ""
 		elif n == "zurueck":
 			_verlassen()
+	elif _auswahl != null:
+		if n == "zurueck":
+			_auswahl_aus()
+		elif n == "links" or n == "rechts":
+			_auswahl_nr += 1 if n == "rechts" else -1
+			Klang.effekt("klick")
+			_auswahl_zeichnen()
 	elif n == "zurueck":
 		_pause_an()
 
 
+# ---------------------------------------------------------------- Freier Flug: Warp, Sinkflug, Landung
+
+func _auswahl_an() -> void:
+	if _erkunden.wahl().is_empty():
+		return # Mitten im Warp oder beim Landen gibt es nichts zu waehlen.
+	_auswahl = Control.new()
+	_hud.add_child(_auswahl)
+	var grund := ColorRect.new()
+	grund.color = Color(0.01, 0.025, 0.06, 0.86)
+	grund.position = Vector2(260, 745)
+	grund.size = Vector2(1400, 270)
+	_auswahl.add_child(grund)
+	_auswahl_name = _auf_tafel(_auswahl, "", Vector2(280, 765), 62, Color.WHITE, 1360)
+	_auswahl_zeile = _auf_tafel(_auswahl, "", Vector2(280, 858), 38, AKZENT, 1360)
+	var hilfe := _auf_tafel(_auswahl, "Links und Rechts: wählen     OK: los     Zurück: schließen", Vector2(280, 940), 34, BLASS, 1360)
+	for l: Label in [_auswahl_name, _auswahl_zeile, hilfe]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_auswahl_nr = _erkunden.vorauswahl()
+	_auswahl_lage = _erkunden.lage_kurz()
+	Klang.effekt("klick", 1.3)
+	_auswahl_zeichnen()
+	print("AUSWAHL-AN")
+
+
+func _auswahl_zeichnen() -> void:
+	var w := _erkunden.wahl()
+	if w.is_empty():
+		_auswahl_aus()
+		return
+	_auswahl_nr = posmod(_auswahl_nr, w.size())
+	_auswahl_name.text = "‹   %s   ›" % w[_auswahl_nr][1]
+	_auswahl_zeile.text = w[_auswahl_nr][2]
+	haupt.stereo.ui_neu()
+
+
+func _auswahl_nehmen() -> void:
+	var w := _erkunden.wahl()
+	var nr := _auswahl_nr
+	_auswahl_aus()
+	if nr < w.size():
+		Klang.effekt("klick", 1.6)
+		_erkunden.waehlen(w[nr][0])
+
+
+func _auswahl_aus() -> void:
+	if _auswahl == null:
+		return
+	_auswahl.queue_free()
+	_auswahl = null
+	# Eine noch gedrueckte Richtung soll nicht gleich lenken.
+	Eingabe.verwerfen()
+	haupt.stereo.ui_neu()
+
+
 func _verlassen() -> void:
+	if _erkunden != null:
+		haupt.menue()
+		return
 	# Nach einem Erfolg zurueck zur Karte, dort ist vielleicht etwas Neues offen.
 	if _ergebnis != null and not _gescheitert:
 		if mission != "orbit":
@@ -489,7 +584,7 @@ func _pause_an() -> void:
 	_pause_wahl = 0
 	for i in 5:
 		_pause_zeilen.append(_auf_tafel(_pause, "", Vector2(460, 300 + i * 92), 52, BLASS))
-	if welt.auftrag() != "":
+	if welt.auftrag() != "" and _erkunden == null:
 		_auf_tafel(_pause, "Auftrag:  " + welt.auftrag(), Vector2(460, 775), 40, WARNUNG)
 	_auf_tafel(_pause, "Steuerkreuz: wählen     OK: bestätigen     Zurück: weiter", Vector2(460, 850), 34, BLASS)
 	_hud.visible = false
@@ -499,7 +594,7 @@ func _pause_an() -> void:
 
 
 func _pause_zeichnen() -> void:
-	var e := ["Weiter", "Ansicht:  %s" % ("Cockpit" if Einstellungen.cockpit else "hinter dem Schiff"), "Einstellungen", "Ab hier neu versuchen" if not fortsetzen.is_empty() else "Neu starten", "Flug verlassen" if mission == "orbit" else "Mission verlassen"]
+	var e := ["Weiter", "Ansicht:  %s" % ("Cockpit" if Einstellungen.cockpit else "hinter dem Schiff"), "Einstellungen", "Warp und Landung" if _erkunden != null else ("Ab hier neu versuchen" if not fortsetzen.is_empty() else "Neu starten"), "Flug verlassen" if mission in ["orbit", "frei"] else "Mission verlassen"]
 	for i in e.size():
 		_pause_zeilen[i].text = ("›  " if i == _pause_wahl else "    ") + e[i]
 		_pause_zeilen[i].add_theme_color_override("font_color", Color.WHITE if i == _pause_wahl else BLASS)
@@ -513,7 +608,8 @@ func _pause_aus() -> void:
 	Eingabe.verwerfen()
 	_messung.leeren()
 	_schaerfe.uebernehmen()
-	Klang.triebwerk(1.0)
+	if _erkunden == null or _erkunden.phase != Erkundung.GELANDET:
+		Klang.triebwerk(1.0)
 	haupt.stereo.ui_neu()
 
 
@@ -542,6 +638,10 @@ func _pause_aktion(n: String) -> void:
 				_optionen.start()
 				return
 			3:
+				if _erkunden != null:
+					_pause_aus()
+					_auswahl_an()
+					return
 				_ergebnis_weg()
 				_starten()
 				_pause_aus()

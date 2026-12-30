@@ -52,6 +52,25 @@ const ORTE := {
 	"enceladus_boden": {"sonne": Vector3(-0.60, 0.40, 0.52), "saturn": Vector3(0.36, 0.23, -0.90), "schein": Vector3(0.16, 0.19, 0.24), "stein_a": Vector3(0.78, 0.88, 1.0), "stein_b": Vector3(0.95, 0.97, 1.0)},
 	"neptun_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "kern": 0.010, "dom": [Color(0.22, 0.42, 0.80), Color(0.025, 0.05, 0.20), Color(0.12, 0.26, 0.62), Color(0.55, 0.72, 0.95)],
 		"schein": Vector3(0.12, 0.22, 0.46), "stein_a": Vector3(0.42, 0.46, 0.56), "stein_b": Vector3(0.36, 0.38, 0.46)},
+	"erde_boden": {"sonne": Vector3(-0.62, 0.42, -0.45), "kern": 0.05, "dom": [Color(0.66, 0.80, 0.92), Color(0.15, 0.35, 0.72), Color(0.60, 0.74, 0.86), Color(1.0, 0.90, 0.72)],
+		"schein": Vector3(0.36, 0.42, 0.50), "stein_a": Vector3(0.42, 0.38, 0.33), "stein_b": Vector3(0.36, 0.36, 0.34)},
+	"io_boden": {"karte": "jupiter", "radius": 1000.0, "hin": Vector3(0.40, 0.24, -0.90), "dreh": 25.0, "dunst": Color(0.55, 0.42, 0.32), "hell": 0.92, "flach": 0.935, "sonne": Vector3(-0.45, 0.80, -0.40), "kern": 0.022,
+		"schein": Vector3(0.30, 0.25, 0.14), "stein_a": Vector3(0.55, 0.48, 0.26), "stein_b": Vector3(0.40, 0.34, 0.22)},
+	"europa_boden": {"karte": "jupiter", "radius": 640.0, "hin": Vector3(0.34, 0.24, -0.90), "dreh": 120.0, "dunst": Color(0.55, 0.42, 0.32), "hell": 0.92, "flach": 0.935, "sonne": Vector3(-0.60, 0.40, 0.52), "kern": 0.022,
+		"schein": Vector3(0.20, 0.19, 0.18), "stein_a": Vector3(0.78, 0.76, 0.72), "stein_b": Vector3(0.90, 0.86, 0.80)},
+	"ganymed_boden": {"karte": "jupiter", "radius": 420.0, "hin": Vector3(0.30, 0.22, -0.90), "dreh": 210.0, "dunst": Color(0.55, 0.42, 0.32), "hell": 0.92, "flach": 0.935, "sonne": Vector3(-0.62, 0.36, -0.45), "kern": 0.022,
+		"schein": Vector3(0.14, 0.12, 0.10), "stein_a": Vector3(0.46, 0.42, 0.38), "stein_b": Vector3(0.38, 0.36, 0.34)},
+	"titan_boden": {"sonne": Vector3(-0.62, 0.36, -0.45), "ohne_sonne": true, "dom": [Color(0.80, 0.50, 0.18), Color(0.52, 0.30, 0.10), Color(0.70, 0.42, 0.15), Color(0.55, 0.34, 0.12)],
+		"schein": Vector3(0.44, 0.28, 0.12), "stein_a": Vector3(0.40, 0.28, 0.17), "stein_b": Vector3(0.32, 0.23, 0.15)},
+	"phobos_boden": {"karte": "mars", "radius": 1250.0, "hin": Vector3(0.42, 0.20, -0.90), "dunst": Color(0.75, 0.45, 0.30), "hell": 1.02, "sonne": Vector3(-0.62, 0.36, -0.45),
+		"schein": Vector3(0.24, 0.14, 0.09), "stein_a": Vector3(0.34, 0.29, 0.26), "stein_b": Vector3(0.28, 0.25, 0.23)},
+	"ceres_boden": {"sonne": Vector3(0.86, 0.34, -0.38), "kern": 0.032, "schein": Vector3(0.07, 0.07, 0.08), "stein_a": Vector3(0.34, 0.33, 0.33), "stein_b": Vector3(0.28, 0.28, 0.30)},
+	"charon_boden": {"karte": "pluto", "radius": 420.0, "hin": Vector3(0.36, 0.26, -0.88), "dreh": -8.0, "dunst": Color(0.25, 0.42, 0.75), "hell": 0.95, "weich": 0.04, "sonne": Vector3(-0.62, 0.36, -0.45), "kern": 0.008,
+		"schein": Vector3(0.10, 0.10, 0.13), "stein_a": Vector3(0.44, 0.40, 0.40), "stein_b": Vector3(0.36, 0.34, 0.36)},
+	"saturn_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "dom": [Color(0.92, 0.82, 0.58), Color(0.42, 0.38, 0.34), Color(0.84, 0.74, 0.50), Color(1.0, 0.90, 0.66)],
+		"schein": Vector3(0.42, 0.36, 0.25), "stein_a": Vector3(0.78, 0.88, 1.0), "stein_b": Vector3(1.0, 0.95, 0.88)},
+	"uranus_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "kern": 0.014, "dom": [Color(0.56, 0.86, 0.90), Color(0.10, 0.28, 0.38), Color(0.46, 0.76, 0.82), Color(0.80, 0.95, 0.95)],
+		"schein": Vector3(0.22, 0.36, 0.40), "stein_a": Vector3(0.42, 0.46, 0.50), "stein_b": Vector3(0.36, 0.38, 0.42)},
 	"pluto_boden": {"sonne": Vector3(-0.62, 0.36, 0.42), "kern": 0.008, "monde": [["merkur", 330.0, Vector3(0.40, 0.26, -0.88), 3000.0]], "schein": Vector3(0.10, 0.10, 0.13), "stein_a": Vector3(0.56, 0.50, 0.46), "stein_b": Vector3(0.42, 0.40, 0.42)},
 }
 
@@ -65,6 +84,8 @@ var _schein := []
 var sonnenfleck: MeshInstance3D
 var _fern := Node3D.new()
 var _ringe: ShaderMaterial
+## Freier Flug: Planeten und Monde stehen still im Raum, das Schiff kann zu ihnen hinfliegen.
+var fest := false
 
 
 func _init(wo := "erde") -> void:
@@ -144,7 +165,7 @@ static func _feine_ringe() -> ImageTexture:
 
 
 func _kugelbild(karte: String, r: float, wo: Vector3, dreh: float, o: Dictionary) -> MeshInstance3D:
-	var fein := 80 if r > 600.0 else 36
+	var fein := 80 if r > 600.0 else 56
 	var bild: Texture2D = load("res://grafik/%s.%s" % [karte, "png" if karte == "oberflaeche" else "jpg"])
 	var k := _koerper(_kugel(r, fein, fein / 2), "planet", {"karte": bild, "dunst": o.get("dunst", Color.BLACK), "hell": o.get("hell", 1.5), "weich": o.get("weich", 0.10),
 		"stauchung": Vector3(1, o.get("flach", 1.0), 1)}, wo, self)
@@ -161,7 +182,7 @@ func _erde() -> void:
 	erde.basis = Basis(Vector3(0.35, 0.1, 1.0).normalized(), 0.55) * Basis(Vector3.UP, deg_to_rad(107.0))
 	var luft := _koerper(_kugel(r * 1.045, 80, 40), "luft", {"schaerfe": 3.3}, erde.position, self)
 	luft.material_override.render_priority = -5
-	var mond := _koerper(_kugel(115.0, 32, 16), "mond", {"bild": load("res://grafik/mond.jpg")}, MOND.normalized() * 3000.0, self)
+	var mond := _koerper(_kugel(115.0, 56, 28), "mond", {"bild": load("res://grafik/mond.jpg")}, MOND.normalized() * 3000.0, self)
 	mond.basis = Basis(Vector3.UP, deg_to_rad(200.0))
 	mond.material_override.render_priority = 5
 	_schein = [ERDE, Vector3(0.11, 0.17, 0.27), Vector3(0.50, 0.43, 0.37), Vector3(0.40, 0.42, 0.46)]
@@ -185,7 +206,7 @@ func _saturn() -> void:
 		_ringe = k.material_override
 		_ringe.render_priority = -10
 	# Enceladus, gross genug, um seine Eiskruste zu sehen, und der dunstige Titan.
-	k = _koerper(_kugel(150.0, 40, 20), "mond", {"bild": load("res://grafik/enceladus.jpg"), "hell": 1.05}, Vector3(0.36, 0.20, -0.91).normalized() * 3000.0, self)
+	k = _koerper(_kugel(150.0, 56, 28), "mond", {"bild": load("res://grafik/enceladus.jpg"), "hell": 1.05}, Vector3(0.36, 0.20, -0.91).normalized() * 3000.0, self)
 	k.basis = Basis(Vector3(0.3, 0, 1).normalized(), 0.4) * Basis(Vector3.UP, 0.6)
 	k.material_override.render_priority = 5
 	var dunst := GradientTexture2D.new()
@@ -193,7 +214,7 @@ func _saturn() -> void:
 	dunst.gradient.colors = PackedColorArray([Color(0.62, 0.40, 0.16), Color(0.72, 0.47, 0.18), Color(0.58, 0.36, 0.13)])
 	dunst.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	dunst.fill_to = Vector2(0, 1)
-	k = _koerper(_kugel(62.0, 24, 12), "mond", {"bild": dunst}, Vector3(0.60, 0.42, -0.68).normalized() * 3400.0, self)
+	k = _koerper(_kugel(62.0, 48, 24), "mond", {"bild": dunst}, Vector3(0.60, 0.42, -0.68).normalized() * 3400.0, self)
 	k.material_override.render_priority = 5
 	var luft := _koerper(_kugel(68.0, 24, 12), "luft", {"schaerfe": 2.4, "farbe": Color(1.0, 0.62, 0.25)}, k.position, self)
 	luft.material_override.render_priority = -5
@@ -211,6 +232,9 @@ func leuchten() -> void:
 
 ## Die Ferne folgt fast ganz, darum kommt der Planet beim Fliegen langsam naeher.
 func folgen(ort: Vector3) -> void:
+	if fest:
+		sonnenfleck.position = ort - position + sonne * 6500.0 # Nur die Sonne bleibt unerreichbar fern.
+		return
 	if art.contains("_"):
 		position = ort # Vom Boden aus rueckt nichts am Himmel naeher.
 		return

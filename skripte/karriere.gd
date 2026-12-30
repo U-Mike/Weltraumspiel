@@ -39,6 +39,7 @@ const DATEN := {
 
 static func neu(id: String, keim: int, stand: Dictionary) -> Flugwelt:
 	match id:
+		"frei": return Erkundung.new(keim, stand)
 		"mond": return Mondflug.new(keim, stand)
 		"mars": return Marsflug.new(keim, stand)
 		"guertel": return Guertelflug.new(keim, stand)

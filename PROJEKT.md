@@ -14,7 +14,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 | 3 | Eine fertige Saturn-Mission | fertig, vom Nutzer abgenommen (29.12.2026: „Mission passt“) |
 | 4.1 | Karriere-Karte, Hangar mit fünf Schiffen, Ausbau und Lack, Missionen Mond, Mars, Asteroidengürtel, Jupiter | gebaut, wartet auf den Test des Nutzers |
 | 4.2 | Missionen Merkur, Venus, Enceladus, Uranus, Neptun, Pluto | gebaut, wartet auf den Test des Nutzers |
-| 5.1 | **Freier Flug zwischen den Planeten. Laut Nutzer (30.12.2026) soll das die Hauptnutzung des Spiels sein** | in Arbeit |
+| 5.1 | **Freier Flug zwischen den Planeten. Laut Nutzer (30.12.2026) soll das die Hauptnutzung des Spiels sein** | gebaut, wartet auf den Test des Nutzers |
 | 5.2 | Rennen, Erfolge (die tägliche Herausforderung will der Nutzer **nicht**) | offen |
 | 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
 | 7 | Feinschliff, Leistung, Fehler | offen |
@@ -85,7 +85,7 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   (prüft Kameras, Tastenlogik, Sternenhimmel und drei ganze Flugrunden, macht Fotos aller Seiten).
   Ein weiteres Wort hinter ZIELORDNER wählt anderes (NAME = ein Ort aus `Karriere.LISTE` außer orbit): `mission:NAME` Autopilot in allen drei
   Schwierigkeiten samt Fortsetzen und Scheitern, `laie:NAME[:ABSCHNITT[:KEIM]]` ungeübter Spieler, `funde:NAME` Verstecke und Spielstand,
-  `fotos:NAME[:cockpit][:ABSCHNITT]` Bilder, `flug` Fotos aus dem Erdorbit. Mehrere Läufe dürfen gleichzeitig laufen, höchstens vier.
+  `fotos:NAME[:cockpit][:ABSCHNITT]` Bilder, `flug` Fotos aus dem Erdorbit, `frei[:ORT,ORT]` freier Flug durch alle Orte, `freifotos:ORT,ORT[:cockpit]` Bilder davon. Mehrere Läufe dürfen gleichzeitig laufen, höchstens vier.
 - Einzelbilder ohne Spielablauf: `godot res://werkzeuge/schau.tscn -- ZIELORDNER BEFEHL` (Aufruf steht in der Datei).
 - GitHub Actions (`.github/workflows/apk.yml`) baut bei jedem Push, prüft die APK, bedient sie im Android-TV-Emulator
   (Android 11) und legt sie als Release ab. Version ist `0.1.<Baunummer>`, der Versionscode ist die Baunummer.
@@ -181,6 +181,20 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - Landen nur dort, wo es in Wirklichkeit möglich wäre (fester Boden). Dicht über Oberflächen und Wolken fliegen: ja.
 - **Keine Aufgaben, reines Erkunden.**
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
+
+Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
+
+- Hauptmenü, erster Eintrag. OK kurz (am Controller A, X oder RB) öffnet die Auswahl unten im Bild: Links/Rechts wählt, OK führt aus, Zurück schließt.
+  OK gehalten = Boost ohne Grenze. Kein Schaden, keine Punkte, kein Zielrahmen. Alle 12 Orte sind von Anfang an offen, der letzte wird gespeichert (`frei_ort`).
+- `ORTE` = Stück Weltraum mit Körpern, die stillstehen (`Himmel.fest`) und zu denen man wirklich hinfliegt. Weit weg von allem fliegt das Schiff bis zu 4-mal
+  schneller. Nah genug am Körper blendet das Bild in die Landschaft über (`BODEN`), über Höhe 400 wieder hinaus. Unter den Venuswolken liegt eine zweite Ebene.
+- Phasen: FLUG, WENDE, SPRUNG (Schiff wird lang und schießt davon, Blitz), REISE (Sternstreifen, `shader/warp.gdshader`; dabei lädt der Zielort im Hintergrund),
+  ANKUNFT, LANDUNG, GELANDET (Steuerkreuz dreht den Blick), START. Ein Warp dauert rund 10 Sekunden.
+- Landen nur auf festem Boden: Merkur, Venus, Erde, Mond, Mars, Phobos, Ceres, Io, Europa, Ganymed, Enceladus, Titan, Pluto, Charon. Nicht auf Jupiter, Saturn, Uranus, Neptun.
+  Der Landeplatz wird selbst gesucht: eben, in der Sonne, nicht im Wasser.
+- Eigene Landschaft hat nur die Erde. Io, Europa, Ganymed, Titan, Phobos, Ceres und Charon benutzen die Höhen anderer Welten mit eigener Farbe (`ton` in `Gelaende.WERTE`).
+- Geprüft am PC: Warp zu allen 12 Orten, Hinflug, Landung, Start und Rückkehr bei allen 18 Körpern (`frei`), Bilder (`freifotos:ORT[:cockpit]`).
+  **Nicht geprüft:** Bildrate und Ladezeit am Gerät, Klang (nur Pegel gemessen, niemand hat ihn gehört).
 
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
 
