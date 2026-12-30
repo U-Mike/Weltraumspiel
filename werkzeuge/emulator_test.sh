@@ -103,7 +103,7 @@ taste 20 23; seite tasten; taste 19 20 21 22 23 82; foto 11_tasten 1; laeuft Tas
 # Diese Seite verlaesst man nur durch langes Halten, das "input" nicht kann. Darum Neustart.
 adb shell am force-stop "$paket"
 adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null
-warte_auf APP-BEREIT 2 60
+warte_auf APP-BEREIT 2 60; seite hauptmenue 4 # Erst druecken, wenn das Menue zu sehen ist, sonst fehlt unten eine Meldung beim Zaehlen.
 # Freier Flug: Warp von der Erde zum Mond, hinab, landen, abheben. Der Emulator ist langsam, darum die langen Pausen.
 taste 23; seite flug 3; foto 40_frei 8; laeuft "Freier Flug"
 taste 23; warte_auf AUSWAHL-AN 1 20; foto 41_auswahl 2; nimm 4; warte_auf "WARP mond" 1 20; foto 42_warp 4; foto 47_warp 3; foto 48_warp 3
