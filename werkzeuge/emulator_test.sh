@@ -69,6 +69,13 @@ warte_auf() {
 }
 foto() { sleep "${2:-2}"; adb exec-out screencap -p > "$ziel/$1.png"; echo "Foto $1: $(stat -c %s "$ziel/$1.png") Byte"; }
 laeuft() { adb shell pidof "$paket" > /dev/null || { echo "FEHLER: App laeuft nicht mehr nach: $1"; adb logcat -d | grep -E "AndroidRuntime|DEBUG|godot|Godot" | tail -60; exit 1; }; }
+# Blaettert in der offenen Auswahl des freien Flugs zum Eintrag Nummer $1 (0 = erster) und nimmt ihn. Was vorgewaehlt ist, haengt vom Ort des Schiffs ab.
+nimm() {
+	local d; d=$(($1 - $(adb logcat -d -s godot:V | grep -o "AUSWAHL-AN [0-9]*" | tail -n 1 | cut -d" " -f2)))
+	for ((; d > 0; d--)); do taste 22; done
+	for ((; d < 0; d++)); do taste 21; done
+	taste 23
+}
 taste() { for t in "$@"; do adb shell input keyevent "$t"; sleep 0.4; done; }
 
 warte_auf APP-BEREIT 1 90
@@ -95,12 +102,10 @@ adb shell am force-stop "$paket"
 adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null
 warte_auf APP-BEREIT 2 60
 # Freier Flug: Warp von der Erde zum Mond, hinab, landen, abheben. Der Emulator ist langsam, darum die langen Pausen.
-taste 23; seite flug 3; foto 40_frei 12; laeuft "Freier Flug"
-taste 23; warte_auf AUSWAHL-AN 1 20; foto 41_auswahl 2; taste 23; warte_auf "WARP mond" 1 20; foto 42_warp 4; foto 47_warp 3; foto 48_warp 3
-warte_auf "ANGEKOMMEN mond" 1 240; foto 43_mond 20; laeuft Warp
-taste 23; warte_auf AUSWAHL-AN 2 20
-for ((i = $(adb logcat -d -s godot:V | grep -o "AUSWAHL-AN [0-9]*" | tail -n 1 | cut -d" " -f2); i > 0; i--)); do taste 21; done
-taste 23; warte_auf "UNTEN mond" 1 120; foto 44_unten 8; laeuft Sinkflug
+taste 23; seite flug 3; foto 40_frei 8; laeuft "Freier Flug"
+taste 23; warte_auf AUSWAHL-AN 1 20; foto 41_auswahl 2; nimm 4; warte_auf "WARP mond" 1 20; foto 42_warp 4; foto 47_warp 3; foto 48_warp 3
+warte_auf "ANGEKOMMEN mond" 1 240; foto 43_mond 10; laeuft Warp
+taste 23; warte_auf AUSWAHL-AN 2 20; nimm 0; warte_auf "UNTEN mond" 1 120; foto 44_unten 8; laeuft Sinkflug
 taste 23; warte_auf AUSWAHL-AN 3 20; taste 23; warte_auf "GELANDET mond" 1 240; foto 45_gelandet 8; laeuft Landung
 taste 23; warte_auf AUSWAHL-AN 4 20; taste 23; warte_auf "ABGEHOBEN mond" 1 30; foto 46_start 15; laeuft Start
 taste 4; warte_auf PAUSE-AN 4 20; taste 19 23; seite hauptmenue 5
