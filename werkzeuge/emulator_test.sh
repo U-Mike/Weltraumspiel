@@ -96,7 +96,7 @@ adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /d
 warte_auf APP-BEREIT 2 60
 # Freier Flug: Warp von der Erde zum Mond, hinab, landen, abheben. Der Emulator ist langsam, darum die langen Pausen.
 taste 23; seite flug 3; foto 40_frei 12; laeuft "Freier Flug"
-taste 23; warte_auf AUSWAHL-AN 1 20; foto 41_auswahl 2; taste 23; warte_auf "WARP mond" 1 20; foto 42_warp 14
+taste 23; warte_auf AUSWAHL-AN 1 20; foto 41_auswahl 2; taste 23; warte_auf "WARP mond" 1 20; foto 42_warp 4; foto 47_warp 3; foto 48_warp 3
 warte_auf "ANGEKOMMEN mond" 1 240; foto 43_mond 20; laeuft Warp
 taste 23; warte_auf AUSWAHL-AN 2 20; taste 21 21 21 21 23; warte_auf "UNTEN mond" 1 120; foto 44_unten 8; laeuft Sinkflug
 taste 23; warte_auf AUSWAHL-AN 3 20; taste 23; warte_auf "GELANDET mond" 1 240; foto 45_gelandet 8; laeuft Landung
