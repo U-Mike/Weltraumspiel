@@ -86,6 +86,8 @@ var _fern := Node3D.new()
 var _ringe: ShaderMaterial
 ## Freier Flug: Planeten und Monde stehen still im Raum, das Schiff kann zu ihnen hinfliegen.
 var fest := false
+var _milch: ShaderMaterial
+var _stern: ShaderMaterial
 
 
 func _init(wo := "erde") -> void:
@@ -117,8 +119,10 @@ func _sterne() -> void:
 	add_child(_fern)
 	var k := _koerper(load("res://netze/milchstrasse.res"), "milchstrasse", {"bild": load("res://grafik/milchstrasse.jpg")}, Vector3.ZERO, _fern)
 	k.material_override.render_priority = 20
+	_milch = k.material_override
 	k = _koerper(load("res://netze/sterne.res"), "sterne", {}, Vector3.ZERO, _fern)
 	k.material_override.render_priority = -20
+	_stern = k.material_override
 
 
 ## Planet nach der Tabelle ORTE. Das Netz zeigt mit -Z zum Betrachter, dort ist die Mitte der Karte.
@@ -230,10 +234,55 @@ func leuchten() -> void:
 	RenderingServer.global_shader_parameter_set("stein_b", _schein[3])
 
 
+## Fuer den freien Flug. Sterne und Sonne bleiben an ihrem Platz, auch wenn dieser Knoten verkleinert wird (siehe ziehen).
+func festmachen(sterne: Basis) -> void:
+	fest = true
+	_fern.top_level = true
+	_fern.transform = Transform3D(sterne.scaled(Vector3.ONE * 1.2), Vector3.ZERO)
+	sonnenfleck.top_level = true
+
+
+## Warp: achse = Flugrichtung, lang und weg = Laenge und Weg der Sterne, hell = Sterne, milch = Milchstrasse.
+func warp(achse: Vector3, lang: float, weg: float, hell: float, milch: float) -> void:
+	if _stern == null:
+		return
+	_stern.set_shader_parameter("achse", achse)
+	_stern.set_shader_parameter("lang", lang)
+	_stern.set_shader_parameter("weg", weg)
+	_stern.set_shader_parameter("hell", hell)
+	_milch.set_shader_parameter("staerke", milch)
+
+
+## Zeigt alles so, wie man es vom Punkt aus sieht, obwohl das Schiff bei ort steht. klein verkleinert dabei die ganze Welt
+## um die Kamera herum. Das aendert nichts am Bild, holt aber sehr ferne Planeten vor die Sichtgrenze.
+func ziehen(ort: Vector3, aus: Vector3, klein: float) -> void:
+	transform = Transform3D(Basis.from_scale(Vector3.ONE * klein), ort - aus * klein)
+
+
+## Planeten und Monde an- oder ausschalten, nur einer darf bleiben. Sterne und Sonne sind extra.
+func koerper_zeigen(an: bool, ausser: Node3D = null) -> void:
+	for k in get_children():
+		if k != _fern and k != sonnenfleck:
+			(k as Node3D).visible = an or k == ausser
+
+
+func ferne_zeigen(sterne: bool, sonne_: bool) -> void:
+	_fern.visible = sterne
+	sonnenfleck.visible = sonne_
+
+
+## Der Knoten, der an dieser Stelle steht.
+func knoten_bei(wo: Vector3) -> Node3D:
+	for k in get_children():
+		if k != _fern and k != sonnenfleck and (k as Node3D).position.distance_to(wo) < 1.0:
+			return k
+	return null
+
+
 ## Die Ferne folgt fast ganz, darum kommt der Planet beim Fliegen langsam naeher.
 func folgen(ort: Vector3) -> void:
 	if fest:
-		sonnenfleck.position = ort - position + sonne * 6500.0 # Nur die Sonne bleibt unerreichbar fern.
+		sonnenfleck.position = ort + sonne * 6500.0 # Nur die Sonne bleibt unerreichbar fern.
 		return
 	if art.contains("_"):
 		position = ort # Vom Boden aus rueckt nichts am Himmel naeher.

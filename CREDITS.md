@@ -25,6 +25,8 @@
 | Pluto | Raumsonde New Horizons, PIA11707: https://photojournal.jpl.nasa.gov/catalog/PIA11707 | NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute, frei verwendbar mit Nennung |
 | Landschaften von Erde, Mond, Mars, Merkur, Venus, Enceladus und Pluto, Wolkenmeere von Venus, Jupiter und Neptun, Eistunnel | selbst erzeugt mit `werkzeuge/gelaende_backen.py`, frei gestaltet | eigenes Werk |
 | Alle Schiffe und Cockpits, Stationen, Ballonstadt, Rover, Drohne, Messgeräte, Kapseln, Asteroiden, Eisbrocken, Daphnis, Komet, Sonde, Ringe, Kristalle, Diamanten | selbst erzeugt mit `werkzeuge/netze_erzeugen.py` und `werkzeuge/oberflaeche_erzeugen.py` | eigenes Werk |
+| Orte der Planeten im freien Flug | Bahnelemente „Approximate Positions of the Planets“, JPL: https://ssd.jpl.nasa.gov/planets/approx_pos.html | NASA/JPL-Caltech, Zahlenwerte; eigene Rechnung in `skripte/flug/sonnensystem.gd` |
+| Namensschilder der Planeten | selbst erzeugt mit `werkzeuge/schilder_malen.gd` aus der Schrift des Spiels | siehe Schrift |
 | Musik und alle Klänge | selbst erzeugt mit `werkzeuge/toene_erzeugen.py` und `werkzeuge/musik_erzeugen.py` | eigenes Werk |
 | App-Symbol, TV-Kachel | selbst erzeugt mit `werkzeuge/grafik_erzeugen.py` | eigenes Werk |
 

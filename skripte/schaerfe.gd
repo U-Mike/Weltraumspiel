@@ -21,6 +21,7 @@ var _gemerkt := -1
 ## Hoechste Stufe, die noch versucht wird. Sinkt, wenn ein Anheben gleich wieder zurueckgenommen werden musste.
 var _decke := 99
 var _knapp := 0
+var _letzte := 0
 var _dauer := {}
 ## Wie oft jede Stufe schon zu viel war. Danach wird immer seltener wieder angehoben, sonst schaltet es dauernd hin und her.
 var _zu_viel := {}
@@ -53,7 +54,14 @@ func merken() -> Array:
 	return [beste, _decke]
 
 
+## Diese Messung gilt wieder, zum Beispiel nach der Rueckkehr vom Boden in den Weltraum: gleich mit der Stufe von damals.
+func weiter() -> void:
+	_setzen(_letzte)
+	_zeit = -1.0
+
+
 func _setzen(s: int) -> void:
+	_letzte = s
 	_knapp = 0
 	if _stereo.stufe != s or verlauf == "":
 		verlauf += str(s)

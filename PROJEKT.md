@@ -180,21 +180,42 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - Von Planet zu Planet mit **Warpgeschwindigkeit auf Knopfdruck, „so wie die Enterprise in der Serie“**.
 - Landen nur dort, wo es in Wirklichkeit möglich wäre (fester Boden). Dicht über Oberflächen und Wolken fliegen: ja.
 - **Keine Aufgaben, reines Erkunden.**
+- **Rückmeldung zu 0.1.39 (30.12.2026):** „Das Raumschiff ruckelt beim Übergang zwischen Weltraum und Boden.“ „Ich möchte im Weltraum die Planeten an
+  ihren echten Positionen sehen. Sie sollen beschriftet sein, um sie zu finden. Wenn ich auf einen Planeten zufliege und dann Warp drücke, soll das echte
+  Bild zum Warpbild werden. Je nach echter Entfernung soll der Warp länger oder kürzer dauern. Längstens jedoch 15 Sekunden.“
+- **Wunsch vom 30.12.2026:** „Das Raumschiff soll in der Geschwindigkeit von 0 bis 100000 km/h geregelt werden können.“
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
 
-- Hauptmenü, erster Eintrag. OK kurz (am Controller A, X oder RB) öffnet die Auswahl unten im Bild: Links/Rechts wählt, OK führt aus, Zurück schließt.
-  OK gehalten = Boost ohne Grenze. Kein Schaden, keine Punkte, kein Zielrahmen. Alle 12 Orte sind von Anfang an offen, der letzte wird gespeichert (`frei_ort`).
-- `ORTE` = Stück Weltraum mit Körpern, die stillstehen (`Himmel.fest`) und zu denen man wirklich hinfliegt. Weit weg von allem fliegt das Schiff bis zu 4-mal
-  schneller. Nah genug am Körper blendet das Bild in die Landschaft über (`BODEN`), über Höhe 400 wieder hinaus. Unter den Venuswolken liegt eine zweite Ebene.
-- Phasen: FLUG, WENDE, SPRUNG (Schiff wird lang und schießt davon, Blitz), REISE (Sternstreifen, `shader/warp.gdshader`; dabei lädt der Zielort im Hintergrund),
-  ANKUNFT, LANDUNG, GELANDET (Steuerkreuz dreht den Blick), START. Ein Warp dauert rund 10 Sekunden.
+- Hauptmenü, erster Eintrag. Zeigt die Nase auf einen beschrifteten Planeten (`anvisiert()`, höchstens 6,5 Grad daneben), startet OK kurz **sofort** den Warp dorthin.
+  Sonst öffnet OK kurz (am Controller A, X oder RB) die Auswahl unten im Bild: Links/Rechts wählt, OK führt aus, Zurück schließt. Stehen mehrere Planeten
+  dichter als 2,5 Grad beieinander, fragt immer die Auswahl. Kein Schaden, keine Punkte, kein Zielrahmen. Alle 12 Orte offen, der letzte wird gespeichert (`frei_ort`).
+- **Tempo 0 bis 100.000 km/h** (`kmh`, `tempo_stufe`): OK halten öffnet den Regler (`_regler` in `seiten/flug.gd`). Er bleibt offen, weil die Fernbedienung nur eine Taste
+  zur Zeit meldet: Hoch/Runter ändert, Links/Rechts lenkt weiter, OK oder 3 s Ruhe schließt. Stufen: 1.000 bis 10.000, dann 5.000. Controller: Gas-Stick stellt das
+  Tempo dauerhaft, LT = Vollgas. Die Zahl ist gestaucht: 100.000 km/h = früherer Boost (118 Einheiten/s, weit weg von allem bis zu 4-mal so viel), 35.000 km/h =
+  früheres Reisetempo. Maßstäblich echt wären von der Ankunft bis zur Erde über 3 Minuten nötig.
+- `ORTE` = Stück Weltraum mit Körpern, die stillstehen (`Himmel.festmachen`) und zu denen man wirklich hinfliegt. Nah genug am Körper blendet das Bild in die
+  Landschaft über (`BODEN`), über Höhe 400 wieder hinaus. Unter den Venuswolken liegt eine zweite Ebene.
+- **Echte Planetenorte:** `sonnensystem.gd` rechnet aus Bahnelementen (JPL) und der Uhr des Geräts, wo die Planeten, Ceres, Pluto und der Mond heute stehen
+  (mit der Bibliothek ephem verglichen: Winkel höchstens 0,11 Grad daneben, Mond 0,56). Geht die Uhr falsch (vor 2026 oder nach 2050), gilt der 30.12.2026.
+  Der Himmel wird so gedreht, dass die Sonne dort steht, wo sie im gemalten Schauplatz scheint. Darum stimmen die Winkel zwischen Sonne, Planeten und Sternen,
+  die nahen Monde (außer der Erde vom Mond aus) stehen aber weiter an schönen statt an echten Plätzen. `wegweiser.gd` zeichnet Punkte und Namen
+  (`grafik/schilder.png`, gemalt von `werkzeuge/schilder_malen.gd`).
+- **Warp:** Dauer = 5 s + 10 s × Wurzel(Entfernung / 66 AE), also 5 bis höchstens 15 s einschließlich Wende und Ankunft (`warpdauer`). Kein Schnitt, kein Schwarzbild:
+  WENDE (dreht zum Ziel, notfalls im Bogen um den Planeten herum), SPRUNG (echte Sterne werden zu Strichen, `Himmel.warp`), REISE (`shader/warp.gdshader`), dabei
+  wechselt unbemerkt der Himmel (`_umsteigen`), ANKUNFT (aus dem Punkt wird der Planet). Saturn und Enceladus teilen sich einen Himmel: HUEPFER.
+  Danach LANDUNG, GELANDET (Steuerkreuz dreht den Blick), START.
+- **Ruckeln beim Übergang (0.1.39):** Ursachen waren das eingebaute Zittern der Missionen, Laden und Aufbauen im sichtbaren Bild und der Wechsel der Schärfe. Jetzt
+  bleiben Himmel, Böden, Brocken und Funde im Speicher (`_himmel_lager`, `_boden_lager`, `_felder_lager`), der Zielort lädt während des Warps, gewartet wird nur im
+  Schwarzbild, und Weltraum und Boden haben je eine eigene Schärfe. Alle Orte und Böden zusammen: 135 MB Grafikspeicher.
 - Landen nur auf festem Boden: Merkur, Venus, Erde, Mond, Mars, Phobos, Ceres, Io, Europa, Ganymed, Enceladus, Titan, Pluto, Charon. Nicht auf Jupiter, Saturn, Uranus, Neptun.
   Der Landeplatz wird selbst gesucht: eben, in der Sonne, nicht im Wasser.
 - Eigene Landschaft hat nur die Erde. Io, Europa, Ganymed, Titan, Phobos, Ceres und Charon benutzen die Höhen anderer Welten mit eigener Farbe (`ton` in `Gelaende.WERTE`).
-- Geprüft am PC: Warp zu allen 12 Orten, Hinflug, Landung, Start und Rückkehr bei allen 18 Körpern (`frei`), Bilder (`freifotos:ORT[:cockpit]`).
-  **Nicht geprüft:** Bildrate und Ladezeit am Gerät, Klang (nur Pegel gemessen, niemand hat ihn gehört).
+- Geprüft am PC: Warp zu allen 12 Orten, Hinflug, Landung, Start und Rückkehr bei allen 18 Körpern (`frei`), alle Orte in einem Flug samt Speicher (`rundreise`),
+  Tempo, Warpdauer und Anvisieren (`tempo`), Bilder (`freifotos:ORT[:cockpit]`, `warpfotos:VON,NACH[:cockpit]`, `schilderfotos:ORT`), Hänger (`ruckeln:ORT`).
+  Gemessen vorher → jetzt: Zittern 2,5 → 0,02; Rechenzeit im schlimmsten Bild (Venus) 249 → 1 ms.
+  **Nicht geprüft:** Bildrate und Ladezeit am Gerät, OK-Halten für den Regler am Gerät (der Emulator kann nicht halten), Klang (niemand hat ihn gehört).
 
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
 

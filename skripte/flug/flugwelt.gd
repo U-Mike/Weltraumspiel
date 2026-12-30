@@ -604,7 +604,7 @@ func _werte_nachfuehren(delta: float) -> void:
 	if will and not _boost_an:
 		Klang.effekt("schub")
 	if will != _boost_an:
-		Klang.triebwerk(2.0 if will else 1.0)
+		Klang.triebwerk(2.0 if will else ton())
 	_boost_an = will
 	boost = clampf(boost + (-0.24 / float(schiff["boost"]) if will else 0.085) * delta, 0.0, 1.0)
 	var soll := renn if will else reise * (1.0 + (schub * (0.5 if schub > 0.0 else 0.6) if stick else 0.0))
@@ -619,6 +619,16 @@ func _werte_nachfuehren(delta: float) -> void:
 		_combo_rest -= delta
 		if _combo_rest <= 0.0:
 			combo = 0
+
+
+## Wie laut und hoch das Triebwerk ohne Boost brummt.
+func ton() -> float:
+	return 1.0
+
+
+## Wie kraeftig die Triebwerke gluehen: 0 bei Reisetempo, 1 bei vollem Tempo.
+func _antrieb() -> float:
+	return (tempo - reise) / (renn - reise)
 
 
 func boost_aktiv() -> bool:
@@ -745,7 +755,7 @@ func _darstellen(delta: float) -> void:
 	_schiff.visible = not innen and not _ohne_schiff
 	_cockpit.visible = innen and not _ohne_schiff
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("treffer", _treffer_licht)
-	var glut := 0.75 + 0.75 * (tempo - reise) / (renn - reise) + 0.06 * sin(zeit * 47.0)
+	var glut := 0.75 + 0.75 * _antrieb() + 0.06 * sin(zeit * 47.0)
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("glut", 1.0 + maxf(glut, 0.0))
 	for f in _flammen:
 		f.scale = Vector3.ONE * (2.4 + 2.2 * maxf(glut - 0.5, 0.0)) * float(schiff["flamme"])

@@ -31,6 +31,11 @@ func _ready() -> void:
 		"flug": await _flugfotos()
 		"frei": _frei(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray(Erkundung.ZIELE))
 		"freifotos": await _freifotos(PackedStringArray(was[1].split(",")), was.size() > 2 and was[2] == "cockpit")
+		"tempo": _tempo()
+		"rundreise": await _rundreise()
+		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "cockpit")
+		"schilderfotos": await _schilderfotos(was[1].split(","))
+		"ruckeln": await _ruckeln(was[1])
 		_:
 			await _grundlagen()
 			await _runde()
@@ -38,6 +43,7 @@ func _ready() -> void:
 			await _karriere()
 			_spielstand()
 			_frei(["mars", "jupiter"])
+			_tempo()
 			await _fotos()
 	print("PRUEFUNG: %s" % ("BESTANDEN" if _fehler == 0 else "%d FEHLER" % _fehler))
 	get_tree().quit(0 if _fehler == 0 else 1)
@@ -1048,7 +1054,10 @@ func _frei_neu(ort: String) -> Seite:
 
 ## Waehlt mit denselben Tasten wie der Spieler: OK, Links oder Rechts bis zum Eintrag, OK.
 func _frei_waehlen(f: Seite, anfang: String) -> bool:
-	f._ok_kurz()
+	if f._erkunden.anvisiert() != "":
+		f._auswahl_an() # OK wuerde hier sofort zum anvisierten Planeten fliegen.
+	else:
+		f._ok_kurz()
 	if f._auswahl == null:
 		return false
 	for i in 24:
@@ -1087,8 +1096,9 @@ func _frei(orte: PackedStringArray) -> void:
 		_frei_bis(f, func() -> bool: return false, 1.0)
 		_soll(_frei_waehlen(f, "warp:" + id), "%s: Warp laesst sich waehlen" % id)
 		_soll(f._erkunden.wahl().is_empty(), "%s: waehrend des Warps keine Auswahl" % id)
+		var soll_dauer := w.warpdauer(w.platz, id)
 		var t := _frei_bis(f, func() -> bool: return w.platz == id and w.phase == Erkundung.FLUG, 20.0)
-		_soll(w.platz == id and t < 12.0 and w.himmel.visible, "%s: Ankunft nach %.1f s" % [id, t])
+		_soll(w.platz == id and t < 15.2 and absf(t - soll_dauer) < 1.8 and w.himmel.visible, "%s: Ankunft nach %.1f s (soll %.1f)" % [id, t, soll_dauer])
 		for k in w.koerper.size():
 			var name_: String = w.koerper[k]["name"]
 			# Von Hand hinfliegen: Der Sinkflug muss von allein beginnen.
@@ -1131,6 +1141,218 @@ func _frei(orte: PackedStringArray) -> void:
 			_frei_bis(f, func() -> bool: return false, 2.0)
 			_soll(w.ebene < 0, "%s: bleibt danach oben" % name_)
 		_haupt.menue()
+
+
+## Temporegler von 0 bis 100.000 km/h, Dauer des Warps und der direkte Warp auf ein anvisiertes Ziel.
+func _tempo() -> void:
+	print("Tempo und Warpdauer")
+	var f := _frei_neu("mars")
+	var w: Erkundung = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 4.0)
+	_soll(w.kmh == 35000 and absf(w.tempo - w.reise) < 6.0, "Anfang mit %s" % w.tempo_text())
+	Eingabe.ok_lang.emit(true)
+	Eingabe.ok_lang.emit(false)
+	_frei_bis(f, func() -> bool: return false, 0.5)
+	_soll(f._regler != null, "OK halten oeffnet den Temporegler, er bleibt nach dem Loslassen offen")
+	for i in 40:
+		f.aktion("runter")
+	_soll(w.kmh == 0 and w.tempo_text() == "0 km/h", "ganz herunter: %s" % w.tempo_text())
+	_frei_bis(f, func() -> bool: return false, 7.0)
+	_soll(f._regler == null, "Regler schliesst sich von allein")
+	var wo := w.ort
+	var blick := w.lage
+	_frei_bis(f, func() -> bool: return false, 2.0)
+	_soll(w.tempo == 0.0 and w.ort == wo, "bei 0 km/h steht das Schiff still")
+	w.automatik = false
+	w.stick = false
+	for i in 60:
+		w.eingabe = Vector2(1, 0)
+		w.schritt(1.0 / 60.0)
+	w.eingabe = Vector2.ZERO
+	w.automatik = f.automatik
+	_soll(w.ort == wo and w.lage.z.angle_to(blick.z) > 0.3 and w.lage.is_finite(), "im Stand laesst sich das Schiff drehen")
+	Eingabe.ok_lang.emit(true)
+	var stufen := 0
+	while w.kmh < 100000 and stufen < 100:
+		f.aktion("hoch")
+		stufen += 1
+	f.aktion("hoch")
+	_soll(w.kmh == 100000 and w.tempo_text() == "100.000 km/h" and stufen == 28, "ganz hinauf: %s in %d Stufen" % [w.tempo_text(), stufen])
+	f._ok_kurz()
+	_soll(f._regler == null and f._auswahl == null and w.phase == Erkundung.FLUG, "OK schliesst nur den Regler")
+	_frei_bis(f, func() -> bool: return false, 4.0)
+	_soll(w.tempo > w.renn * 0.9, "volles Tempo wird erreicht (%.0f von %.0f)" % [w.tempo, w.renn])
+	Eingabe.ok_lang.emit(true)
+	f.aktion("zurueck")
+	_soll(f._regler == null and f._pause == null, "Zurueck schliesst nur den Regler")
+	var kurz := INF
+	var lang := 0.0
+	for a: String in Erkundung.ZIELE:
+		for b: String in Erkundung.ZIELE:
+			if a != b:
+				kurz = minf(kurz, w.warpdauer(a, b))
+				lang = maxf(lang, w.warpdauer(a, b))
+	_soll(kurz >= 5.0 and lang <= 15.0, "Warp dauert je nach Ziel %.1f bis %.1f s" % [kurz, lang])
+	print("  von der Erde: " + ", ".join(PackedStringArray(Erkundung.ZIELE.filter(func(x: String) -> bool: return x != "erde").map(func(x: String) -> String: return "%s %.1f s" % [x, w.warpdauer("erde", x)]))))
+	_haupt.menue()
+	for x: Array in [["erde", "mond"], ["mond", "erde"], ["saturn", "enceladus"], ["erde", "mars"], ["pluto", "neptun"]]:
+		f = _frei_neu(x[0])
+		w = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 0.5)
+		var wahl := w.wahl()
+		print("  %s: vorgewaehlt %s, Liste %s" % [x[0], wahl[w.vorauswahl()][0], wahl.map(func(z: Array) -> String: return z[0])])
+		w.kmh = 0
+		var nr := w._koerper_nr(x[1])
+		var hin: Vector3 = (w.koerper[nr]["ort"] - w.ort).normalized() if nr >= 0 else w.wegweiser.richtungen[x[1]]
+		if w._im_weg(w.ort, hin, 1e9, nr) >= 0:
+			w.ort = (w.koerper[0]["ort"] as Vector3) + hin * (float(w.koerper[0]["radius"]) + 300.0)
+			hin = (w.koerper[nr]["ort"] - w.ort).normalized() if nr >= 0 else hin
+		_frei_zeigen(f, hin)
+		var ziel := w.anvisiert()
+		f._ok_kurz()
+		_soll(ziel == x[1] and w.ziel_id == x[1] and w.phase == Erkundung.WENDE and f._auswahl == null, "%s: %s anvisiert (%s), OK startet sofort" % [x[0], x[1], ziel])
+		var t := _frei_bis(f, func() -> bool: return w.platz == x[1] and w.phase == Erkundung.FLUG, 20.0)
+		_soll(w.platz == x[1] and t <= 15.2 and w.lage.is_finite() and w.kmh == 0, "%s: angekommen nach %.1f s" % [x[1], t])
+		_haupt.menue()
+
+
+## In einem einzigen Flug zu allen Orten und auf jeden Boden: Bleibt der Speicher klein, stimmt danach noch alles?
+func _rundreise() -> void:
+	print("Rundreise")
+	var f := _frei_neu("erde")
+	var w: Erkundung = f._erkunden
+	for id: String in Erkundung.ZIELE.filter(func(x: String) -> bool: return x != "erde") + ["erde", "saturn"]:
+		_frei_waehlen(f, "warp:" + id)
+		_frei_bis(f, func() -> bool: return w.platz == id and w.phase == Erkundung.FLUG, 20.0)
+		var gut: bool = w.platz == id and w.himmel.visible and w.himmel.transform.is_equal_approx(Transform3D.IDENTITY) and w.felder.position == Vector3.ZERO and w.get_children().filter(func(k: Node) -> bool: return k is Himmel and k.visible).size() == 1
+		for k in w.koerper.size():
+			_frei_waehlen(f, "hinab:%d" % k)
+			_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 15.0)
+			gut = gut and w.ebene == 0 and w.gelaende.visible
+			await get_tree().process_frame
+			_frei_waehlen(f, "hinauf")
+			_frei_bis(f, func() -> bool: return w.ebene < 0 and w._wechsel < 0.0, 15.0)
+			gut = gut and w.ebene < 0 and w.gelaende == null
+		await get_tree().process_frame
+		_soll(gut, "%s: hin, hinab und hinauf   Speicher %.0f MB, Grafik %.0f MB" % [id, OS.get_static_memory_usage() / 1e6, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6])
+	_haupt.menue()
+
+
+## Dreht die Nase auf ein Ziel, wie es ein Spieler tut.
+func _frei_zeigen(f: Seite, hin: Vector3) -> void:
+	var w: Erkundung = f._erkunden
+	w.lage = Erkundung._blick(hin)
+	w._kamera_lage = w.lage
+	_frei_bis(f, func() -> bool: return false, 0.3)
+
+
+## Orte paarweise: von, nach. Bilder vom Anvisieren, OK druecken und vom ganzen Warp.
+func _warpfotos(orte: PackedStringArray, cockpit: bool) -> void:
+	Einstellungen.cockpit = cockpit
+	for i in range(0, orte.size() - 1, 2):
+		var f := _frei_neu(orte[i])
+		var w: Erkundung = f._erkunden
+		var nach := orte[i + 1]
+		var n := "%s_%s" % [orte[i], nach]
+		_frei_bis(f, func() -> bool: return false, 9.0) # Bis die Begruessung vorbei ist.
+		var nr := w._koerper_nr(nach)
+		_frei_zeigen(f, (w.koerper[nr]["ort"] - w.ort) if nr >= 0 else w.wegweiser.richtungen[w._schild_von(nach)])
+		await _foto("%s_00" % n, false)
+		var direkt: bool = w.anvisiert() == nach
+		if direkt:
+			f._ok_kurz()
+		else:
+			_frei_waehlen(f, "warp:" + nach)
+		print("  %s anvisiert: %s" % [n, direkt])
+		var t := 0.0
+		var letzte := -1
+		var nummer := 1
+		while w.phase != Erkundung.FLUG and t < 20.0:
+			f._process(1.0 / 60.0)
+			t += 1.0 / 60.0
+			var takt: float = {Erkundung.WENDE: 0.8, Erkundung.SPRUNG: 0.18, Erkundung.REISE: 1.6, Erkundung.ANKUNFT: 0.3}.get(w.phase, 0.6)
+			var jetzt := w.phase * 100 + int(w._t / takt)
+			if jetzt != letzte:
+				letzte = jetzt
+				await _foto("%s_%02d_p%d_%.1f" % [n, nummer, w.phase, t], false)
+				nummer += 1
+		_frei_bis(f, func() -> bool: return false, 1.0)
+		await _foto("%s_99" % n, false)
+		_haupt.menue()
+	Einstellungen.cockpit = false
+
+
+## Von jedem Ort aus der Blick zur Sonne und zum Erdabbild: Sind die Namen lesbar und nicht uebereinander?
+func _schilderfotos(orte: PackedStringArray) -> void:
+	for id in orte:
+		var f := _frei_neu(id)
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 9.0)
+		await _foto("%s_schild_a" % id, false)
+		f._regler_an()
+		f._process(1.0 / 60.0)
+		await _foto("%s_schild_regler" % id, false)
+		f._regler_aus()
+		# Freie Sicht: etwas weg vom Planeten, auf die Sonnenseite.
+		w.ort = (w.koerper[0]["ort"] as Vector3) + w.himmel.sonne * (float(w.koerper[0]["radius"]) * 1.6 + 300.0)
+		for x: Array in [["b", w.himmel.sonne], ["c", Basis(Vector3.UP, 0.9) * w.himmel.sonne], ["d", Basis(Vector3.UP, -0.9) * w.himmel.sonne]]:
+			_frei_zeigen(f, x[1])
+			await _foto("%s_schild_%s" % [id, x[0]], false)
+		_haupt.menue()
+
+
+## Fliegt mit echtem Zeichnen hinab, wieder hinauf und per Warp weiter. Misst, wie lange jedes Bild braucht und wie sehr die Kamera
+## gegenueber dem Schiff zittert. Ganz schwarze Bilder zaehlen nicht mit, dort sieht man keinen Haenger.
+func _ruckeln(ort: String) -> void:
+	print("Ruckeln beim Uebergang: %s" % ort)
+	Einstellungen.qualitaet = 1
+	var f := _frei_neu(ort)
+	var w: Erkundung = f._erkunden
+	RenderingServer.render_loop_enabled = true
+	await _bilder(10)
+	w.umweg = w.koerper[0]["ort"]
+	_frei_bis(f, func() -> bool: return w._ueber(w.koerper[0], w.ort) < w._eintritt(w.koerper[0]) + 90.0, 240.0)
+	for teil: Array in [["hinab", 4.5], ["hinauf", 4.5], ["warp:", 17.0]]:
+		var zeiten: Array[float] = []
+		var hell: Array[float] = []
+		var spiel := 0.0
+		var zittern := 0.0
+		var alt := Vector3.INF
+		var schneller := 0.0
+		if teil[0] != "hinab":
+			w.umweg = null
+			_frei_waehlen(f, teil[0])
+		var t := 0.0
+		var vorher := Time.get_ticks_usec()
+		while t < teil[1]:
+			await get_tree().process_frame
+			var jetzt := Time.get_ticks_usec()
+			var ms := (jetzt - vorher) / 1000.0
+			vorher = jetzt
+			f._process(1.0 / 60.0)
+			spiel = maxf(spiel, (Time.get_ticks_usec() - jetzt) / 1000.0)
+			t += 1.0 / 60.0
+			zeiten.append(ms)
+			if _haupt.stereo._schleier < 0.97:
+				hell.append(ms)
+				# Lage des Schiffs im Bild. Schnelles Hin und Her ist Zittern.
+				var k: Transform3D = _haupt.stereo.global_transform
+				var bild := k.affine_inverse() * w.ort
+				if alt != Vector3.INF:
+					var s := (bild - alt).length() * 60.0
+					zittern += absf(s - schneller) / 60.0
+					schneller = s
+				alt = bild
+			else:
+				alt = Vector3.INF
+		var ruhig := zeiten.duplicate()
+		ruhig.sort()
+		var mitte: float = ruhig[ruhig.size() / 2]
+		hell.sort()
+		print("  %-7s Bild ueblich %.0f ms, laengste sichtbar %s ms, laengstes schwarz oder sichtbar %.0f ms, Spielteil hoechstens %.0f ms, Zittern %.2f" % [teil[0], mitte,
+			"/".join(PackedStringArray(hell.slice(-4).map(func(x: float) -> String: return "%.0f" % x))), ruhig[-1], spiel, zittern])
+	RenderingServer.render_loop_enabled = false
+	_haupt.menue()
 
 
 func _freifotos(orte: PackedStringArray, cockpit: bool) -> void:
