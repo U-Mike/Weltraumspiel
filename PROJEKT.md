@@ -175,6 +175,13 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - Im Eistunnel brauchte das Zeichnen 12,6 statt 5 ms Prozessorzeit, Ursache unklar. Entlastet durch Sichtweite (`Tunnel.SICHT`) und ein gemeinsames
   Material. Der Bericht trennt jetzt „Zeichnen“ und „Spiel“ (Skript) und zeigt den Stand der Karriere. Beim nächsten Bericht vergleichen.
 
+## Phase 5.1: Freier Flug (Wünsche des Nutzers vom 30.12.2026)
+
+- Von Planet zu Planet mit **Warpgeschwindigkeit auf Knopfdruck, „so wie die Enterprise in der Serie“**.
+- Landen nur dort, wo es in Wirklichkeit möglich wäre (fester Boden). Dicht über Oberflächen und Wolken fliegen: ja.
+- **Keine Aufgaben, reines Erkunden.**
+- Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
+
 ## Voller 3D-Flug (Wunsch des Nutzers vom 29.12.2026, nach 0.1.28)
 
 - Der Nutzer hat bestätigt: Das Update in der App funktioniert am Gerät (0.1.27 → 0.1.28). Die übrigen Fragen zu Phase 3 sind noch offen.
