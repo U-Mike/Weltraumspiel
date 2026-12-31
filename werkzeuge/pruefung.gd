@@ -46,6 +46,7 @@ func _ready() -> void:
 		"pfeile": await _pfeile(was[1].split(","), was.size() > 2)
 		"zielbilder": await _zielbilder(int(was[1]), int(was[2]))
 		"zielliste": await _zielliste(was[1].split(","), was.size() > 2)
+		"cockpitrand": await _cockpitrand(was[1].split(","))
 		"linien": await _linien(was[1].split(","))
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "cockpit")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
@@ -1830,6 +1831,32 @@ func _zielliste(orte: PackedStringArray, bilder: bool) -> void:
 func _anzeige_neu(f: Seite) -> void:
 	f._streifen_melden()
 	_haupt.stereo.ui_neu(3)
+
+
+## Der weiche Rand des Cockpits muss nach allem Durchsichtigen draussen kommen, sonst sieht er dort wie eine Treppe aus.
+func _cockpitrand(orte: PackedStringArray) -> void:
+	for z: String in orte:
+		var f := _frei_neu(z.get_slice("+", 0))
+		var w: Erkundung = f._erkunden
+		Einstellungen.ansicht = 1
+		_frei_bis(f, func() -> bool: return false, 8.0)
+		if z.contains("+"):
+			_frei_waehlen(f, "hinab:0")
+			_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 20.0)
+		else: # Das Helle soll hinter dem Pult liegen.
+			var hin := ((w.koerper[0]["ort"] as Vector3) - w.ort).normalized()
+			_frei_zeigen(f, hin.rotated(hin.cross(Vector3.UP).normalized(), 0.22))
+		var hoechster := -999
+		var wer := ""
+		for k: Node in w.find_children("*", "GeometryInstance3D", true, false):
+			var g := k as GeometryInstance3D
+			if g.is_visible_in_tree() and g.material_override != null and not w._cockpit.is_ancestor_of(g) and not g.material_override.shader.resource_path.get_file().get_basename() in ["marke", "randpfeil", "schild_vorn"] and g.material_override.render_priority > hoechster:
+				hoechster = g.material_override.render_priority
+				wer = g.material_override.shader.resource_path.get_file()
+		_soll(hoechster < Flugwelt.COCKPIT_RANG and hoechster > -999, "%s: Cockpitrand liegt vor allem draussen (dort hoechstens %d, %s)" % [z, hoechster, wer])
+		await _foto("cr_%s" % z.replace("+", "_"), false)
+		Einstellungen.ansicht = 0
+		_haupt.menue()
 
 
 ## Laufen die Linien im Cockpit glatt? In jeder Schaerfe, 2D und 3D, das Schiff ein wenig in der Kurve.

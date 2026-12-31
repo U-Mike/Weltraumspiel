@@ -215,7 +215,7 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   wenn ich normal an einem Planeten ankomme. das ist falsch. das menü zum Aussuchen was das nächste Ziel sein soll, muss schöner werden. eine art liste der ziele mit Bildern davon. beim
   draufgehen sollen Bilder und Informationen angezeigt werden. erst dann entscheidet man ob man dort hin will. im all sollen am rand des bildschirms kleine Pfeile zu den nächsten Planeten
   oder Zielen angezeigt werden um eine bessere orientierung zu haben.“
-  Gebaut mit 0.1.50: glatte Linien im Cockpit (verkleinerte Zwischenstufen der Cockpitbilder, weiche Kanten auf den Bildschirmen), Ankunftston nur noch nach dem Warp,
+  Gebaut mit 0.1.51 (0.1.50 hatte vor Nebeln und Himmel noch Stufen am Cockpitrand: falsche Zeichenreihenfolge): glatte Linien im Cockpit (verkleinerte Zwischenstufen der Cockpitbilder, weiche Kanten auf den Bildschirmen), Ankunftston nur noch nach dem Warp,
   Zielliste mit Bildern und Angaben (`zielliste.gd`, `bildfeld.gd`, `zielbild.gd`; auch auf Sternkarte und Karte der Milchstraße), Pfeile am Bildrand zu den nächsten sechs Zielen
   (`randpfeile.gd`). Dabei gefunden und behoben: verwischte Streifen auf Venus, Neptun und Mars. Offen: echte Rundum-Karten für Mars und Ganymed gäbe es bei der NASA als
   Globus-Schnittbogen (PIA02992, PIA03781), dort sind aber Gitter und Namen aufgedruckt.

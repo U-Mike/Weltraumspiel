@@ -18,5 +18,5 @@ void vertex() {
 void fragment() {
 	vec4 t = neu > 0.5 ? texture(neue, UV) : texture(tafel, UV);
 	ALBEDO = t.rgb * farbe.rgb;
-	ALPHA = t.a * farbe.a;
+	ALPHA = min(t.a * 1.5, 1.0) * farbe.a; // Auch auf hellem Grund gut zu lesen
 }

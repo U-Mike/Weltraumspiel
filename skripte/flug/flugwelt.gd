@@ -43,6 +43,7 @@ const IMPULS_PAUSE := 12.0
 const COMBO_ZEIT := 6.0
 ## So viele Bilder lang wird alles einmal vorbereitet.
 const AUFWAERMEN := 6
+const COCKPIT_RANG := 29
 
 ## Wird bewegt: der Stereo-Knoten.
 var kopf: Stereo
@@ -180,7 +181,8 @@ func _ready() -> void:
 	# Das Cockpit ist ein fertig ausgeleuchtetes Bild auf einem groben Relief (werkzeuge/cockpit_rechnen.py).
 	var bilder := {"farbe": load("res://grafik/%s_farbe.webp" % schiff["cockpit"]), "licht": load("res://grafik/%s_licht.webp" % schiff["cockpit"])}
 	_netz(schiff["cockpit"] + "_fest", bilder, _cockpit, "cockpit")
-	_netz(schiff["cockpit"] + "_rand", bilder, _cockpit, "cockpit_rand")
+	# Erst nach allem, was draussen durchsichtig ist (Nebel, Luft, Himmel, Namen). Sonst malt es ueber den weichen Rand, und der wird zur Treppe.
+	_netz(schiff["cockpit"] + "_rand", bilder, _cockpit, "cockpit_rand").material_override.render_priority = COCKPIT_RANG
 	var sch := _netz("cockpit_schirme", {"bild": load("res://grafik/schirme.png")}, _cockpit, "schirme")
 	_schirme = sch.material_override
 	_staub_bauen()
