@@ -191,7 +191,26 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   auf dem Bildschirm ein komisches Muster, wenn man schneller fliegt. Das sieht nicht gut aus. Die aktuelle Geschwindigkeit soll immer oben links angezeigt werden,
   auch wenn ich den Boost benutze. Und die aktuelle Entfernung zum jeweiligen Planeten, welcher anvisiert ist, soll kontinuierlich runter gezählt werden. Auch
   rückwärts fliegen soll möglich sein.“
+- **Neuer Wunsch:** „wäre es möglich, die komplette Milchstraße zu bereisen?“ Vorgeschlagen in drei Schritten: 1. etwa 20 bis 30 bekannte Nachbarsterne, einige mit
+  Planeten, 2. Sternkarte, Nebel und das Schwarze Loch, 3. die ganze Milchstraße mit erzeugten Sternen und Blick von außen. Antwort: „brich den bau ab und beginne gleich“.
+  Der Bau 45 (0.1.45) wurde darum abgebrochen, seine Neuerungen kommen mit der nächsten Version. Erfundenes wird im Spiel als erfunden gekennzeichnet.
+- **Schritt 1 der Milchstraße (gebaut am 31.12.2026, wartet auf den Test des Nutzers):** die Sonne, 24 andere Sterne (4 bis 863 Lichtjahre), 5 Begleitsterne und
+  26 Planeten. Auf den Planeten mit festem Boden kann man landen, auf Sternen nicht. Schritt 2 und 3 erst nach der Rückmeldung.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
+
+Andere Sterne:
+- `skripte/flug/sterne.gd`: Tabellen `STERNE`, `BEGLEITER`, `PLANETEN`, `REZEPTE` (Landschaft und Himmel je Bodenart). Daraus entstehen beim ersten Zugriff dieselben
+  Angaben wie in `Erkundung.ORTE`/`BODEN`, `Himmel.ORTE`, `Gelaende.WERTE`. Nachschlagen immer über `orts_werte`, `boden_werte`, `Himmel.werte`, `Gelaende.werte_fuer`.
+- Jeder Stern ist ein eigenes `Sonnensystem` (`Sonnensystem.new(zeit, stern)`, Stern in der Mitte, Kreisbahnen). `Erkundung.system` wechselt nur beim Warp zu einem anderen
+  Stern, ohne Warp geht das nicht. Danach räumt `_aufraeumen` Himmel und Böden des alten Sterns weg.
+- Bei einem Stern bleibt der Fernflug immer an (`am_stern`), das Schiff hält 1,35 Radien Abstand. Von weitem ist der Hauptstern nur der Sonnenfleck (`_fern_wo`, `_sonnenkern`).
+- Warp zu Sternen: 10 bis 15 s, je nach Lichtjahren (`sternwarpdauer`). Name eines Sterns erscheint nur, wenn die Nase auf ihn zeigt (4 Grad, `_stern_suchen`).
+- Auswahl: Die neuen Einträge stehen hinter den Planeten („Sonne“, „Andere Sterne“ mit eigener Liste), damit der Emulatortest weiter passt.
+- Jeder Stern hat seinen eigenen, richtig gerechneten Sternenhimmel: `sternhimmel_rechnen.py` (braucht `hygdata_v41.csv`), dann `netze_bauen.gd`. Neue Sterne: Tabelle ergänzen,
+  beide Werkzeuge und `schilder_malen.tscn` laufen lassen (höchstens 80 Namen im Bild).
+- Echt sind Ort, Entfernung, Helligkeit, Farbe, Bahnabstand und Umlaufzeit. Geschätzt ist, wo ein Planet auf seiner Bahn gerade steht, ebenso die Radien der Planeten
+  ohne gemessene Größe. Erfunden sind Aussehen und Landschaft, das sagt der Bordcomputer bei jedem Sinkflug.
+- Prüfung: `sterne[:STERN,…]` (alle Sterne und Planeten samt Landung, Speicher), `sternfotos:ORT,…`, `fernflug` geht auch zu Sternen, `texte`.
 
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
 

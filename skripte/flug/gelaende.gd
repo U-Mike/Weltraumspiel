@@ -41,6 +41,11 @@ var _fx := 0
 var _fz := 0
 
 
+## Auch fuer die Planeten anderer Sterne.
+static func werte_fuer(n: String) -> Dictionary:
+	return WERTE[n] if WERTE.has(n) else Sterne.gelaende(n)
+
+
 func _init(name__: String, werte := {}) -> void:
 	name_ = name__
 	_netze = load("res://netze/gelaende_%s.res" % werte.get("netz", name_))

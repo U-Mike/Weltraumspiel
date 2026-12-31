@@ -32,9 +32,12 @@ func _ready() -> void:
 		"frei": _frei(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray(Erkundung.ZIELE))
 		"freifotos": await _freifotos(PackedStringArray(was[1].split(",")), was.size() > 2 and was[2] == "cockpit")
 		"tempo": _tempo()
+		"texte": _textlaengen()
 		"fernwarp": await _fernwarp(was.size() > 1)
 		"tempofotos": await _tempofotos(was[1])
 		"fernflug": await _fernflug(was[1].split(","), was.size() > 2)
+		"sterne": await _sterne(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray(Sterne.STERNE.keys()))
+		"sternfotos": await _sternfotos(was[1].split(","))
 		"rundreise": await _rundreise()
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "cockpit")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
@@ -49,6 +52,7 @@ func _ready() -> void:
 			_tempo()
 			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "erde", "0"]), false)
 			await _fernwarp(false)
+			await _sterne(PackedStringArray(["proxima", "capella"]))
 			await _fotos()
 	print("PRUEFUNG: %s" % ("BESTANDEN" if _fehler == 0 else "%d FEHLER" % _fehler))
 	get_tree().quit(0 if _fehler == 0 else 1)
@@ -819,7 +823,7 @@ func _textlaengen() -> void:
 			for zeile in FileAccess.get_file_as_string("res://skripte/flug/" + datei).split("\n"):
 				for m in suche.search_all(zeile):
 					var s := m.get_string(1)
-					if " " in s and ThemeDB.fallback_font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, 1340, 44).y > ThemeDB.fallback_font.get_height(44) * 2.1:
+					if " " in s and not "Vector3(" in s and ThemeDB.fallback_font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, 1340, 44).y > ThemeDB.fallback_font.get_height(44) * 2.1:
 						zu_lang.append(s)
 	_soll(zu_lang.is_empty(), "Funktexte passen in zwei Zeilen %s" % " / ".join(zu_lang))
 
@@ -1398,9 +1402,14 @@ func _fernflug(x: PackedStringArray, bilder: bool) -> void:
 		w.boost_wunsch = lt > 0.0
 		# Ist der Weg versperrt, erst um den Planeten herum.
 		var nr := w._koerper_nr(nach)
-		var hin: Vector3 = w.wegweiser.richtungen[w._schild_von(nach)] if nr < 0 else (w.koerper[nr]["ort"] - w.ort).normalized()
+		var hin: Vector3 = w._richtung_zu(nach) if nr < 0 else (w.koerper[nr]["ort"] - w.ort).normalized()
 		if w._im_weg(w.ort, hin, 1e9, nr) >= 0:
-			w.ort = w._hauptkoerper() + hin * (float(w._haupt()["radius"]) + 500.0)
+			var dort: Vector3 = w._hauptkoerper() + hin * (float(w._haupt()["radius"]) + 500.0)
+			if w.fern: # bei einem Stern
+				w._ruecken((dort - w.wo()) * w._massstab())
+				hin = w._nach(w._sternort(nach)).normalized()
+			else:
+				w.ort = dort
 		w.lage = Erkundung._blick(hin) * Basis(Vector3.UP, 0.04)
 		w._kamera_lage = w.lage
 		w._nick = asin(clampf(-w.lage.z.y, -1.0, 1.0))
@@ -1415,7 +1424,7 @@ func _fernflug(x: PackedStringArray, bilder: bool) -> void:
 		var bild := 0
 		var teuer := 0.0
 		var stationen := [1.5, 4.0, 7.0, 12.0, 20.0, 30.0, 45.0, 60.0, 90.0]
-		while t < 900.0 and not (w.platz == nach and not w.fern) and (nr < 0 or w._wechsel < 0.0):
+		while t < 900.0 and not (w.platz == nach and (not w.fern or w.am_stern)) and (nr < 0 or w._wechsel < 0.0):
 			var uhr := Time.get_ticks_usec()
 			f._process(1.0 / 60.0)
 			teuer = maxf(teuer, (Time.get_ticks_usec() - uhr) / 1000.0)
@@ -1435,14 +1444,17 @@ func _fernflug(x: PackedStringArray, bilder: bool) -> void:
 			if bilder and bild < stationen.size() and t >= stationen[bild]:
 				bild += 1
 				await _foto("fern_%s_%s_%d" % [von, nach, bild], false)
-		var da := (w.platz == nach or nr >= 0 and w._wechsel >= 0.0) and not w.fern
+		var da := (w.platz == nach or nr >= 0 and w._wechsel >= 0.0) and (not w.fern or w.am_stern)
 		if bilder:
 			for i in 3:
 				_frei_bis(f, func() -> bool: return false, 0.8 + i * 1.2)
 				await _foto("fern_%s_%s_9%d" % [von, nach, i], false)
 		_soll(da, "%s -> %s mit LT %.1f: angekommen nach %.0f s, %d verschiedene Zahlen" % [von, nach, lt, t, texte.size()])
 		_soll(hoch == 0 and verloren < 5, "Entfernung sinkt immer (%d-mal gestiegen, Ziel %d Bilder verloren)" % [hoch, verloren])
-		_soll(sprung < 1.0 and w.lage.is_finite() and w.ort.is_finite(), "Himmel springt nicht: hoechstens %.2f Grad je Bild, teuerstes Bild %.0f ms" % [sprung, teuer])
+		_soll(sprung < (2.0 if Sterne.ist_stern(nach) or Sterne.ist_stern(von) else 1.0) and w.lage.is_finite() and w.ort.is_finite(), "Himmel springt nicht: hoechstens %.2f Grad je Bild, teuerstes Bild %.0f ms" % [sprung, teuer])
+		if Sterne.ist_stern(nach):
+			_haupt.menue()
+			continue
 		t = _frei_bis(f, func() -> bool: return w.ebene >= 0 or w._wechsel >= 0.0, 40.0)
 		print("  noch %.0f s bis in den Sinkflug, %s" % [t, w.anzeige()])
 		_haupt.menue()
@@ -1470,6 +1482,120 @@ func _rundreise() -> void:
 	_haupt.menue()
 
 
+## In einem Flug zu den Sternen und auf jeden ihrer Planeten, zuletzt nach Hause.
+func _sterne(liste: PackedStringArray) -> void:
+	print("Andere Sterne")
+	# Stimmen die Richtungen? Die hellen Nachbarn muessen dort stehen, wo der Sternenhimmel aus der NASA-Karte sie zeigt.
+	var p: PackedVector3Array = (load("res://netze/sterne.res") as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for s: String in ["sirius", "wega", "beteigeuze", "alphacen", "arktur"]:
+		var best := 9.0
+		for i in range(0, 400, 4):
+			best = minf(best, p[i].angle_to(Sterne.platz(s)))
+		_soll(best < 0.01, "%s steht richtig am Himmel (%.2f Grad daneben)" % [s, rad_to_deg(best)])
+	for id: String in Sterne.PLANETEN.keys() + Sterne.STERNE.keys() + Sterne.BEGLEITER.keys():
+		if Sterne.ort(id).get("fakt", "") == "" or Wegweiser.nummer(Sterne.ort(id)["name"]) < Wegweiser.NAMEN.size():
+			_soll(false, "%s: Angaben fehlen" % id)
+	var f := _frei_neu("erde")
+	var w: Erkundung = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	f._auswahl_an()
+	var nr := w.wahl().find_custom(func(x: Array) -> bool: return x[0] == "sterne")
+	f._auswahl_nr = nr
+	f._auswahl_nehmen()
+	_soll(f._auswahl != null and w.sternliste and f._auswahl_name.text.contains("Proxima") and w.wahl().size() == 25, "Liste der Sterne: %d Eintraege, zuerst %s" % [w.wahl().size() - 1, f._auswahl_name.text])
+	f._auswahl_nr = w.wahl().size() - 1
+	f._auswahl_nehmen()
+	_soll(f._auswahl != null and not w.sternliste, "und wieder zurueck")
+	f._auswahl_aus()
+	var einer := func() -> bool: return w.get_children().filter(func(k: Node) -> bool: return k is Himmel and k.visible).size() == 1 and w.lage.is_finite() and w.ort.is_finite()
+	for s in liste:
+		w.sternliste = true
+		var gut := _frei_waehlen(f, "warp:" + s)
+		w.sternliste = false
+		var t := _frei_bis(f, func() -> bool: return w.platz == s and w.phase == Erkundung.FLUG, 20.0)
+		_frei_bis(f, func() -> bool: return false, 0.5)
+		_soll(gut and w.platz == s and w.am_stern and w.system.stern == s and t > 9.5 and t < 16.6 and einer.call(), "%s: %s, Ankunft nach %.1f s" % [s, w._warp_weit, t])
+		await get_tree().process_frame
+		# Geradewegs hinein: Das Schiff muss vorher anhalten.
+		w.automatik = false
+		w.kmh = 1000000
+		for i in 1800:
+			w.lage = Erkundung._blick(w._hauptkoerper() - w.wo())
+			w._nick = asin(clampf(-w.lage.z.y, -1.0, 1.0))
+			w._gier = Erkundung._gier_aus(w.lage)
+			f._process(1.0 / 60.0)
+		var nah := w.wo().distance_to(w._hauptkoerper()) / float(w._haupt()["radius"])
+		_soll(nah > 1.3 and nah < 1.5 and w.platz == s, "%s: haelt Abstand (%.2f Radien)" % [s, nah])
+		w.automatik = true
+		w.kmh = 350000
+		for id: String in w.system.ziele:
+			gut = _frei_waehlen(f, "warp:" + id)
+			t = _frei_bis(f, func() -> bool: return w.platz == id and w.phase == Erkundung.FLUG, 20.0)
+			gut = gut and w.platz == id and einer.call()
+			await get_tree().process_frame
+			var was := ""
+			if not Sterne.ist_stern(id):
+				_frei_waehlen(f, "hinab:0")
+				_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 15.0)
+				gut = gut and w.ebene == 0 and w.gelaende.visible
+				if w.fester_boden():
+					for i in 6:
+						if w.phase == Erkundung.FLUG:
+							_frei_bis(f, func() -> bool: return false, 1.5)
+							_frei_waehlen(f, "landen")
+					_frei_bis(f, func() -> bool: return w.phase == Erkundung.GELANDET, 20.0)
+					was = ", gelandet"
+					gut = gut and w.phase == Erkundung.GELANDET
+					_frei_waehlen(f, "abheben")
+					_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 8.0)
+				_frei_waehlen(f, "hinauf")
+				_frei_bis(f, func() -> bool: return w.ebene < 0 and w._wechsel < 0.0, 15.0)
+				gut = gut and w.ebene < 0 and w.gelaende == null
+			else:
+				gut = gut and w.am_stern
+			_soll(gut and t < 15.2, "  %s nach %.1f s%s" % [id, t, was])
+		print("  Speicher %.0f MB, Grafik %.0f MB, %d Himmel, %d Boeden" % [OS.get_static_memory_usage() / 1e6, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, w._himmel_lager.size(), w._boden_lager.size()])
+	_frei_waehlen(f, "warp:erde")
+	_frei_bis(f, func() -> bool: return w.platz == "erde" and w.phase == Erkundung.FLUG, 20.0)
+	_soll(w.platz == "erde" and w.system.stern == "sonne" and not w.fern and einer.call(), "nach Hause zur Erde")
+	_haupt.menue()
+
+
+## Bilder von Sternen und ihren Planeten: im Weltraum, am Boden, gelandet.
+func _sternfotos(orte: PackedStringArray) -> void:
+	for id in orte:
+		var f := _frei_neu(id)
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 9.0)
+		await _foto("%s_1" % id, false)
+		if Sterne.ist_stern(id):
+			w.sternliste = true
+			f._auswahl_an()
+			_frei_bis(f, func() -> bool: return false, 0.2)
+			_soll(f._auswahl != null, "Sternliste offen")
+			await _foto("%s_0" % id, false)
+			f._auswahl_aus()
+			if w.system.ziele.size() > 0:
+				_frei_zeigen(f, w._richtung_zu(w.system.ziele[0] if w.system.ziele[0] != id else w.system.stern))
+				await _foto("%s_2" % id, false)
+			continue
+		_frei_zeigen(f, w._richtung_zu(w.system.stern))
+		await _foto("%s_2" % id, false)
+		_frei_waehlen(f, "hinab:0")
+		_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 15.0)
+		_frei_bis(f, func() -> bool: return false, 2.5)
+		await _foto("%s_3" % id, false)
+		for i in 6:
+			if w.phase == Erkundung.FLUG and w.fester_boden():
+				_frei_waehlen(f, "landen")
+				_frei_bis(f, func() -> bool: return false, 1.5)
+		if w.fester_boden():
+			_frei_bis(f, func() -> bool: return w.phase == Erkundung.GELANDET, 20.0)
+			_frei_bis(f, func() -> bool: return false, 2.5)
+			await _foto("%s_4" % id, false)
+		_haupt.menue()
+
+
 ## Dreht die Nase auf ein Ziel, wie es ein Spieler tut.
 func _frei_zeigen(f: Seite, hin: Vector3) -> void:
 	var w: Erkundung = f._erkunden
@@ -1488,7 +1614,7 @@ func _warpfotos(orte: PackedStringArray, cockpit: bool) -> void:
 		var n := "%s_%s" % [orte[i], nach]
 		_frei_bis(f, func() -> bool: return false, 9.0) # Bis die Begruessung vorbei ist.
 		var nr := w._koerper_nr(nach)
-		_frei_zeigen(f, (w.koerper[nr]["ort"] - w.ort) if nr >= 0 else w.wegweiser.richtungen[w._schild_von(nach)])
+		_frei_zeigen(f, (w.koerper[nr]["ort"] - w.ort) if nr >= 0 else w._richtung_zu(nach))
 		await _foto("%s_00" % n, false)
 		var direkt: bool = w.anvisiert() == nach
 		if direkt:

@@ -77,3 +77,7 @@ stein_b={
 "type": "vec3",
 "value": Vector3(0.4, 0.42, 0.46)
 }
+sonnenlicht={
+"type": "vec3",
+"value": Vector3(1.45, 1.36, 1.24)
+}

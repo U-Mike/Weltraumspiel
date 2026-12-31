@@ -88,22 +88,27 @@ var _ringe: ShaderMaterial
 ## Freier Flug: Planeten und Monde stehen still im Raum, das Schiff kann zu ihnen hinfliegen.
 var fest := false
 var _milch: ShaderMaterial
+## So gross wird die Sonne gemalt, 1 = wie an der Erde.
+var sonnenmass := 1.0
+## Leuchtet dieser Himmel selbst, weil hier ein Stern steht? Dazu der Schein um einen Begleitstern.
+var _glut: ShaderMaterial
+var _korona: MeshInstance3D
 var _stern: ShaderMaterial
 
 
 func _init(wo := "erde") -> void:
 	art = wo
-	var o: Dictionary = ORTE.get(wo, {})
+	var o := werte(wo)
 	sonne = (o.get("sonne", SONNE_SATURN if wo == "saturn" else SONNE_ERDE) as Vector3).normalized()
 	if o.has("dom"):
 		var f: Array = o["dom"]
 		_koerper(_kugel(8200.0, 48, 32), "dom", {"horizont": f[0], "zenit": f[1], "unten": f[2], "schein": f[3]}, Vector3.ZERO, self).material_override.render_priority = 20
 	else:
 		_sterne()
-	var schein := _koerper(QuadMesh.new(), "schein", {"farbe": Color(1.0, 0.84, 0.62), "kern": kern(wo)}, sonne * 6500.0, self)
-	schein.scale = Vector3.ONE * 2600.0 * float(o.get("gross", 1.0))
+	var schein := _koerper(QuadMesh.new(), "schein", {"farbe": o.get("licht", Color(1.0, 0.84, 0.62))}, sonne * 6500.0, self)
 	schein.visible = not o.has("ohne_sonne") # Unter dicken Wolken sieht man sie nicht.
 	sonnenfleck = schein
+	_sonne_malen(kern(wo))
 	schein.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
 	if wo == "saturn":
 		_saturn()
@@ -121,7 +126,8 @@ func _sterne() -> void:
 	var k := _koerper(load("res://netze/milchstrasse.res"), "milchstrasse", {"bild": load("res://grafik/milchstrasse.jpg")}, Vector3.ZERO, _fern)
 	k.material_override.render_priority = 20
 	_milch = k.material_override
-	k = _koerper(load("res://netze/sterne.res"), "sterne", {}, Vector3.ZERO, _fern)
+	var stern: String = werte(art).get("system", "sonne")
+	k = _koerper(load("res://netze/sterne.res" if stern == "sonne" else "res://netze/sterne_%s.res" % stern), "sterne", {}, Vector3.ZERO, _fern)
 	k.material_override.render_priority = -20
 	_stern = k.material_override
 
@@ -129,6 +135,14 @@ func _sterne() -> void:
 ## Planet nach der Tabelle ORTE. Das Netz zeigt mit -Z zum Betrachter, dort ist die Mitte der Karte.
 func _ort(o: Dictionary) -> void:
 	var hin: Vector3 = (o.get("hin", Vector3.DOWN) as Vector3).normalized()
+	if o.has("stern"):
+		_planet = _koerper(_kugel(o["radius"], 80, 40), "stern", {"korn": load("res://grafik/sternkorn.jpg"), "farbe": Sterne.farbe(o["stern"])}, hin * ERDE_WEIT, self)
+		_planet.material_override.render_priority = 5
+		_glut = _planet.material_override
+		if not o.has("ohne_sonne"):
+			_korona = _koerper(QuadMesh.new(), "schein", {"farbe": Sterne.farbe(o["stern"]), "kern": 0.4}, _planet.position, self)
+			_korona.scale = Vector3.ONE * float(o["radius"]) * 5.0
+			_korona.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
 	if o.has("karte"):
 		_planet = _kugelbild(o["karte"], o["radius"], hin * ERDE_WEIT, o.get("dreh", 0.0), o)
 		_planet.basis = _planet.basis * Basis(Vector3.BACK, deg_to_rad(o.get("kippen", 8.0)))
@@ -172,7 +186,7 @@ static func _feine_ringe() -> ImageTexture:
 func _kugelbild(karte: String, r: float, wo: Vector3, dreh: float, o: Dictionary) -> MeshInstance3D:
 	var fein := 80 if r > 600.0 else 56
 	var bild: Texture2D = load("res://grafik/%s.%s" % [karte, "png" if karte == "oberflaeche" else "jpg"])
-	var k := _koerper(_kugel(r, fein, fein / 2), "planet", {"karte": bild, "dunst": o.get("dunst", Color.BLACK), "hell": o.get("hell", 1.5), "weich": o.get("weich", 0.10),
+	var k := _koerper(_kugel(r, fein, fein / 2), "planet", {"karte": bild, "dunst": o.get("dunst", Color.BLACK), "ton": o.get("ton", Vector3.ONE), "hell": o.get("hell", 1.5), "weich": o.get("weich", 0.10),
 		"stauchung": Vector3(1, o.get("flach", 1.0), 1)}, wo, self)
 	k.basis = Basis.looking_at(-wo) * Basis(Vector3.UP, deg_to_rad(dreh))
 	k.material_override.render_priority = 5
@@ -233,6 +247,8 @@ func leuchten() -> void:
 	RenderingServer.global_shader_parameter_set("scheinfarbe", _schein[1])
 	RenderingServer.global_shader_parameter_set("stein_a", _schein[2])
 	RenderingServer.global_shader_parameter_set("stein_b", _schein[3])
+	var l: Color = werte(art).get("licht", Color.BLACK)
+	RenderingServer.global_shader_parameter_set("sonnenlicht", Vector3(1.45, 1.36, 1.24) if l == Color.BLACK else (Vector3.ONE * 0.4 + Vector3(l.r, l.g, l.b) * 0.6) * 1.45)
 
 
 ## Fuer den freien Flug. Sterne und Sonne bleiben an ihrem Platz, auch wenn dieser Knoten verkleinert wird (siehe ziehen).
@@ -243,15 +259,42 @@ func festmachen(sterne: Basis) -> void:
 	sonnenfleck.top_level = true
 
 
+## Die Werte eines Himmels, auch fuer die Planeten anderer Sterne.
+static func werte(wo: String) -> Dictionary:
+	return ORTE[wo] if ORTE.has(wo) else Sterne.himmel(wo)
+
+
+## Radius der Sonnenscheibe in Bruchteilen des Scheins, der von der Erde aus 0.2 (Tangens) gross ist.
 static func kern(wo: String) -> float:
-	return (ORTE.get(wo, {}) as Dictionary).get("kern", 0.075 if wo in ["erde", "mond", "mond_boden"] else 0.03)
+	return werte(wo).get("kern", 0.075 if wo in ["erde", "mond", "mond_boden"] else 0.03)
 
 
 ## Zwischen den Planeten steht die Sonne anderswo als am Ort selbst. ZERO = wieder wie am Ort.
 func sonne_setzen(richtung: Vector3, gross := 0.0) -> void:
 	_sonne_fern = richtung
-	(sonnenfleck.material_override as ShaderMaterial).set_shader_parameter("kern", gross if gross > 0.0 else kern(art))
+	_sonne_malen(gross if gross > 0.0 else kern(art))
 	RenderingServer.global_shader_parameter_set("sonne", sonne_hier())
+
+
+## Ganz nah am Stern waechst der ganze Schein mit, sonst passte die Scheibe nicht hinein.
+func _sonne_malen(k: float) -> void:
+	var mehr := maxf(k / 0.4, 1.0)
+	(sonnenfleck.material_override as ShaderMaterial).set_shader_parameter("kern", k / mehr)
+	sonnenmass = float(werte(art).get("gross", 1.0)) * mehr
+	sonnenfleck.scale = Vector3.ONE * 2600.0 * sonnenmass
+
+
+## Von weitem ist ein Stern nur weiss und hell, erst nah sieht man seine Koerner. w: halber Winkel, unter dem er erscheint.
+func stern_nah(w: float) -> void:
+	if _glut != null:
+		_glut.set_shader_parameter("weiss", 1.0 - smoothstep(0.03, 0.14, w))
+		if _korona == null:
+			# Die helle Scheibe des Scheins soll nicht hinter der Kugel hervorschauen.
+			var m := sonnenfleck.material_override as ShaderMaterial
+			m.set_shader_parameter("staerke", 1.0 + 1.6 * smoothstep(0.03, 0.2, w))
+			m.set_shader_parameter("kern", float(m.get_shader_parameter("kern")) * lerpf(1.0, 0.72, smoothstep(0.02, 0.12, w)))
+	if _korona != null:
+		_korona.scale = Vector3.ONE * float(werte(art)["radius"]) * 5.0 / maxf(cos(w), 0.3)
 
 
 func sonne_hier() -> Vector3:

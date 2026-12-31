@@ -18,6 +18,8 @@ const FERNE := {
 	"neptun": ["Neptun", Color(0.40, 0.56, 1.0), 0.85],
 	"pluto": ["Pluto", Color(0.88, 0.76, 0.64), 0.65],
 }
+## Namen, die danach im Bild stehen: Sterne, ihre Begleiter und Planeten.
+static var _nummern := {}
 const MOND_PUNKT := ["Mond", Color(0.85, 0.85, 0.85), 0.8]
 const WEIT := 7500.0
 const PUNKT := 0.028
@@ -29,6 +31,15 @@ const ERDE_VOM_MOND := 0.0166
 
 ## Fernes Ziel -> Richtung im Raum
 var richtungen := {}
+## Halber Winkel der Sonnenscheibe, wie sie gemalt ist
+var sonne_w := 0.0
+## Der Stern in der Mitte dieses Systems
+var _stern := "sonne"
+var _sternname := "Sonne"
+var _fernziele := {}
+## Ein anderer Stern, auf den das Schiff zeigt oder zu dem es fliegt
+var _anderer := ""
+var _anderer_name := ""
 var _reihe: Array[String] = []
 var _hoch := {}
 var _koerper: Array[Dictionary] = []
@@ -46,6 +57,7 @@ var _mit_kugel := false
 var _kugel_gross := ERDE_VOM_MOND
 ## Im Fernflug: der Ort, dessen Planet als Kugel zu sehen ist. Von weitem wird auch er zum Punkt.
 var _platz := ""
+var _hier := ""
 var _platz_punkt := 0.0
 var _hoch_soll := {}
 var _hoch_rest := 0.0
@@ -77,20 +89,27 @@ func _knoten(m: MultiMesh, shader: String, werte: Dictionary, rang: int) -> Shad
 
 
 ## Neuer Ort: Richtungen rechnen und die Namen so verteilen, dass sie sich nicht verdecken.
-func aufstellen(von: String, system: Sonnensystem, himmel: Himmel, koerper: Array[Dictionary]) -> void:
+## hier_: Richtungen, falls das Schiff weit weg von der Mitte des Orts steht.
+func aufstellen(von: String, system: Sonnensystem, himmel: Himmel, koerper: Array[Dictionary], hier_ := {}) -> void:
 	_koerper = koerper
 	_markiert = ""
 	_nur = ""
 	_platz = ""
-	richtungen.clear()
+	_stern = system.stern
+	_sternname = Sterne.ort(_stern)["name"]
+	_fernziele = system.fern
+	sonne_w = atan(Himmel.kern(himmel.art) * 0.2)
+	_anderer = ""
+	richtungen = {}
 	_reihe.clear()
 	_verdeckt.clear()
 	var dreh := system.lage(von, himmel.sonne)
 	var hier: String = {"mond": "", "enceladus": "saturn"}.get(von, von)
-	for n: String in FERNE:
+	for n: String in _fernziele:
 		if n != hier:
-			richtungen[n] = (dreh * system.richtung(von, n)).normalized()
+			richtungen[n] = hier_[n] if hier_.has(n) else (dreh * system.richtung(von, n)).normalized()
 			_reihe.append(n)
+	richtungen[_stern] = himmel.sonne
 	_erde_vom_mond(von, himmel.sonne)
 	_hoch = _verteilen(himmel.sonne)
 	for i in _schilder.instance_count:
@@ -104,9 +123,48 @@ func aufstellen(von: String, system: Sonnensystem, himmel: Himmel, koerper: Arra
 		_punkte.set_instance_transform(i, lage_)
 		_punkte.set_instance_transform(12 + i, lage_)
 		_zeichnen(i)
-	_schilder.set_instance_transform(11, Transform3D(Basis.IDENTITY, himmel.sonne * WEIT))
-	_schilder.set_instance_color(11, RUHIG)
-	_schilder.set_instance_custom_data(11, Color(NAMEN.find("Sonne"), _hoch["sonne"], 1.0, 1.0))
+	_hier = von
+	_stern_zeichnen()
+
+
+## Name des Sterns in der Mitte. Steht das Schiff bei ihm, traegt er seinen Namen wie jeder nahe Koerper.
+func _stern_zeichnen() -> void:
+	var an := _nur in ["", _stern] and _hier != _stern
+	_schilder.set_instance_transform(11, Transform3D(Basis.IDENTITY, (richtungen[_stern] as Vector3) * WEIT))
+	_schilder.set_instance_color(11, GEWAEHLT if _markiert == _stern else RUHIG)
+	_schilder.set_instance_custom_data(11, Color(nummer(_sternname), _hoch["sonne"], 1.25 if _markiert == _stern else 1.0, 1.0 if an else 0.0))
+
+
+## Zeigt einen fernen Stern mit Punkt und Namen. Leer = keinen.
+func anderer_stern(id: String, richtung: Vector3) -> void:
+	if id == "" and _anderer == "":
+		return
+	if id != _anderer:
+		_anderer = id
+		_anderer_name = Sterne.ort(id).get("name", "")
+	var l := Transform3D(Basis.IDENTITY, richtung * WEIT)
+	_schilder.set_instance_transform(10, l)
+	_schilder.set_instance_color(10, GEWAEHLT)
+	_schilder.set_instance_custom_data(10, Color(nummer(_anderer_name), 0.087, 1.25, 1.0 if id != "" else 0.0))
+	_punkte.set_instance_transform(22, l)
+	_punkte.set_instance_color(22, Color.WHITE)
+	var r := PUNKT * 0.7 if id != "" else 0.0
+	_punkte.set_instance_custom_data(22, Color(r, r, 0, 0))
+
+
+static func nummer(name_: String) -> int:
+	if _nummern.is_empty():
+		for n in alle_namen():
+			_nummern[n] = _nummern.size()
+	return _nummern.get(name_, 0)
+
+
+static func alle_namen() -> Array[String]:
+	var l := NAMEN.duplicate()
+	for tafel: Dictionary in [Sterne.STERNE, Sterne.BEGLEITER, Sterne.PLANETEN]:
+		for id: String in tafel:
+			l.append(Sterne.ort(id)["name"])
+	return l
 
 
 func _zeichnen(i: int) -> void:
@@ -116,9 +174,9 @@ func _zeichnen(i: int) -> void:
 	var hoch: float = _hoch[n]
 	var kugel := n == "erde" and _mit_kugel
 	_schilder.set_instance_color(i, GEWAEHLT if n == _markiert else RUHIG)
-	_schilder.set_instance_custom_data(i, Color(NAMEN.find(FERNE[n][0]), hoch + (0.012 if n == _markiert else 0.0), gross, 1.0 if an else 0.0))
-	var r: float = 0.0 if kugel or not an else PUNKT * (FERNE[n][2] as float)
-	_punkte.set_instance_color(i, FERNE[n][1])
+	_schilder.set_instance_custom_data(i, Color(nummer(_fernziele[n][0]), hoch + (0.012 if n == _markiert else 0.0), gross, 1.0 if an else 0.0))
+	var r: float = 0.0 if kugel or not an else PUNKT * (_fernziele[n][2] as float)
+	_punkte.set_instance_color(i, _fernziele[n][1])
 	_punkte.set_instance_custom_data(i, Color(r, r, 0, 0))
 	# Steht der Name weiter weg, fuehrt ein Strich zu ihm.
 	var strich := maxf(0.0, hoch - 0.075) if an and hoch > 0.10 else 0.0
@@ -129,9 +187,9 @@ func _zeichnen(i: int) -> void:
 ## Von weit draussen draengen sich die inneren Planeten dicht um die Sonne. Ihre Namen stehen dann uebereinander.
 func _verteilen(sonne: Vector3) -> Dictionary:
 	var erg := {}
-	var alle: Array[Array] = [["sonne", sonne, 100.0]]
+	var alle: Array[Array] = [["sonne", sonne, 26.0 + 19.0 * minf(_sternname.length(), 11.0) if _sternname != "Sonne" else 100.0]]
 	for n in _reihe:
-		alle.append([n, richtungen[n], 26.0 + 19.0 * (FERNE[n][0] as String).length()])
+		alle.append([n, richtungen[n], 26.0 + 19.0 * minf((_fernziele[n][0] as String).length(), 11.0)])
 	# Grad -> halbe Bildhoehen, nahe der Bildmitte
 	var punkte: Array[Array] = []
 	for a in alle:
@@ -140,7 +198,7 @@ func _verteilen(sonne: Vector3) -> Dictionary:
 	punkte.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
 	var fertig: Array[Array] = []
 	for p in punkte:
-		var hoch := 0.075
+		var hoch := 0.075 if p[0] != "sonne" else maxf(0.075, tan(sonne_w) / 0.4663 + 0.065)
 		var frei := false
 		while not frei and hoch < 1.2:
 			frei = true
@@ -160,6 +218,7 @@ func _verteilen(sonne: Vector3) -> Dictionary:
 
 func fern_an(platz: String) -> void:
 	_platz = platz
+	_hier = platz
 	_hoch_soll = _hoch.duplicate()
 	_hoch_rest = 0.5
 
@@ -179,11 +238,10 @@ func unterwegs(neu: Dictionary, sonne: Vector3, punkt: float, erde: float, delta
 		_punkte.set_instance_transform(i, l)
 		_punkte.set_instance_transform(12 + i, l)
 		_zeichnen(i)
-	_schilder.set_instance_transform(11, Transform3D(Basis.IDENTITY, sonne * WEIT))
-	_schilder.set_instance_custom_data(11, Color(NAMEN.find("Sonne"), _hoch["sonne"], 1.0, 1.0))
+	_stern_zeichnen()
 	_platz_punkt = punkt
 	_punkte.set_instance_transform(10, Transform3D(Basis.IDENTITY, (richtungen[_platz] as Vector3) * WEIT))
-	_punkte.set_instance_color(10, (FERNE[_platz] if FERNE.has(_platz) else MOND_PUNKT)[1])
+	_punkte.set_instance_color(10, _platz_werte()[1])
 	_platz_zeichnen()
 	if _mit_kugel:
 		_kugel_gross = erde
@@ -191,8 +249,12 @@ func unterwegs(neu: Dictionary, sonne: Vector3, punkt: float, erde: float, delta
 		_erdkugel.scale = Vector3.ONE * minf(erde, 0.5) / ERDE_VOM_MOND
 
 
+func _platz_werte() -> Array:
+	return _fernziele[_platz] if _fernziele.has(_platz) else ([_sternname, Color.WHITE, 0.0] if _platz == _stern else MOND_PUNKT)
+
+
 func _platz_zeichnen() -> void:
-	var r: float = PUNKT * ((FERNE[_platz] if FERNE.has(_platz) else MOND_PUNKT)[2] as float) * _platz_punkt if _platz != "" and _nur in ["", _platz] else 0.0
+	var r: float = PUNKT * (_platz_werte()[2] as float) * _platz_punkt if _platz != "" and _nur in ["", _platz] else 0.0
 	_punkte.set_instance_custom_data(10, Color(r, r, 0, 0))
 
 
@@ -224,6 +286,8 @@ func markieren(n: String) -> void:
 	for x: String in [alt, n]:
 		if x in _reihe:
 			_zeichnen(_reihe.find(x))
+	if not richtungen.is_empty():
+		_stern_zeichnen()
 
 
 ## Im Warp bleibt nur das Ziel stehen. Leer = wieder alle.
@@ -235,6 +299,7 @@ func nur(n: String) -> void:
 		_erdkugel.visible = n in ["", "erde"]
 	for i in _reihe.size():
 		_zeichnen(i)
+	_stern_zeichnen()
 	_platz_zeichnen()
 
 
@@ -247,14 +312,19 @@ func ferne(w: float) -> void:
 
 ## Wie gross das Ziel gerade erscheint, halber Winkel im Bogenmass.
 func winkel(n: String) -> float:
+	if n == _stern:
+		return maxf(sonne_w, 0.0024)
 	return _kugel_gross if n == "erde" and _mit_kugel else 0.0024
 
 
 ## Der Punkt des Ziels waechst waehrend der Reise ein wenig.
 func wachsen(n: String, w: float) -> void:
+	if n == _anderer:
+		_punkte.set_instance_custom_data(22, Color(PUNKT * w, PUNKT * w, 0, 0))
+		return
 	var i := _reihe.find(n)
 	if i >= 0 and winkel(n) < 0.01:
-		var r: float = PUNKT * (FERNE[n][2] as float) * w
+		var r: float = PUNKT * (_fernziele[n][2] as float) * w
 		_punkte.set_instance_custom_data(i, Color(r, r, 0, 0))
 
 
@@ -294,11 +364,11 @@ func folgen(kamera: Vector3, wo_: Vector3, nah: float, gewaehlt := "") -> void:
 			# Wer schon davorsteht, braucht kein Schild mehr.
 			grund = nah * (1.0 - smoothstep(0.26, 0.34, w))
 			# Von weitem steht nur noch der Name des Planeten da, nicht mehr die seiner Monde.
-			if _platz != "" and (k["name"] as String) != (FERNE[_platz] if FERNE.has(_platz) else MOND_PUNKT)[0]:
+			if _platz != "" and (k["name"] as String) != _platz_werte()[0]:
 				grund *= 1.0 - smoothstep(6000.0, 9000.0, d)
 			if grund > 0.0:
 				_schilder.set_instance_transform(12 + i, Transform3D(Basis.IDENTITY, zu / d * clampf(d - float(k["radius"]) * 1.02, 1.0, 7500.0)))
 				_schilder.set_instance_color(12 + i, GEWAEHLT if k["name"] == gewaehlt else RUHIG)
-				_schilder.set_instance_custom_data(12 + i, Color(NAMEN.find(k["name"]), tan(w) / 0.4663 + 0.06, 1.25 if k["name"] == gewaehlt else 1.0, grund))
+				_schilder.set_instance_custom_data(12 + i, Color(nummer(k["name"]), tan(w) / 0.4663 + 0.06, 1.25 if k["name"] == gewaehlt else 1.0, grund))
 		if grund <= 0.0:
 			_schilder.set_instance_custom_data(12 + i, Color(0, 0, 0, 0))

@@ -16,10 +16,11 @@ func start() -> void:
 		["Enceladus", "Cassini: NASA/JPL-Caltech/Space Science Institute"],
 		["Uranus, Neptun", "Voyager 2: NASA Scientific Visualization Studio"],
 		["Pluto", "New Horizons: NASA/JHUAPL/SwRI"],
+		["Andere Sterne", "HYG-Datenbank v4.1, D. Nash, CC BY-SA 4.0.  Open Exoplanet Catalogue, MIT"],
 		["Technik, Schrift", "Godot Engine, MIT-Lizenz, © Godot-Mitwirkende.  Open Sans, SIL Open Font License"],
 		["Schiffe, Musik, Klänge", "eigenes Werk, aus Formeln erzeugt"],
 	]
 	for i in z.size():
-		text(z[i][0], Vector2(RAND, 160 + i * 59), 33, BLASS, 460)
-		text(z[i][1], Vector2(RAND + 470, 162 + i * 59), 30, TEXT, 1290)
+		text(z[i][0], Vector2(RAND, 160 + i * 54), 33, BLASS, 460)
+		text(z[i][1], Vector2(RAND + 470, 162 + i * 54), 30, TEXT, 1290)
 	text("Die NASA unterstützt oder empfiehlt dieses Spiel nicht. Vollständige Liste: CREDITS.md im Projekt auf GitHub.", Vector2(RAND, 885), 30, BLASS)

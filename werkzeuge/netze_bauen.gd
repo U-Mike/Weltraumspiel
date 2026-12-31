@@ -6,7 +6,7 @@ extends SceneTree
 func _init() -> void:
 	var quelle: String = OS.get_cmdline_user_args()[0]
 	for n in DirAccess.get_files_at(quelle):
-		if not n.ends_with(".bin") or n == "sterne.bin":
+		if not n.ends_with(".bin") or n.begins_with("sterne"):
 			continue
 		var d := FileAccess.open(quelle.path_join(n), FileAccess.READ)
 		var np := d.get_32()
@@ -39,12 +39,13 @@ func _init() -> void:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		var ziel := "res://netze/%s.res" % n.get_basename()
 		print(ziel, " ", error_string(ResourceSaver.save(m, ziel, ResourceSaver.FLAG_COMPRESS)), " ", m.get_aabb().size)
-	if FileAccess.file_exists(quelle.path_join("sterne.bin")):
-		_sterne(quelle.path_join("sterne.bin"))
+	for n in DirAccess.get_files_at(quelle):
+		if n.begins_with("sterne") and n.ends_with(".bin"):
+			_sterne(quelle.path_join(n))
 	quit()
 
 
-## Sterne aus himmel_erzeugen.py: Richtung, Groessenklasse, Farbe.
+## Sterne aus himmel_erzeugen.py und sternhimmel_rechnen.py: Richtung, Groessenklasse, Farbe.
 func _sterne(datei: String) -> void:
 	var w := FileAccess.get_file_as_bytes(datei).to_float32_array()
 	var p := PackedVector3Array()
@@ -57,7 +58,7 @@ func _sterne(datei: String) -> void:
 		for e: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
 			p.append(Vector3(w[i * 7], w[i * 7 + 1], w[i * 7 + 2]) * 7000.0)
 			uv.append(e)
-			gr.append(Vector2(1.0 + 1.9 * hell, 0))
+			gr.append(Vector2(minf(1.0 + 1.9 * hell, 5.0), 0))
 			f.append(Color(w[i * 7 + 4], w[i * 7 + 5], w[i * 7 + 6], clampf(0.22 + hell, 0.0, 1.0)))
 		var n := i * 4
 		idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
@@ -70,4 +71,5 @@ func _sterne(datei: String) -> void:
 	a[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	print("sterne ", error_string(ResourceSaver.save(m, "res://netze/sterne.res", ResourceSaver.FLAG_COMPRESS)))
+	var ziel := "res://netze/%s.res" % datei.get_file().get_basename()
+	print(ziel, " ", error_string(ResourceSaver.save(m, ziel, ResourceSaver.FLAG_COMPRESS)))

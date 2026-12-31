@@ -12,7 +12,7 @@ varying mediump float s_;
 void vertex() {
 	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	vec3 ton = farbe * COLOR.rgb * 1.3;
-	sonnig = ton * vec3(1.45, 1.36, 1.24);
+	sonnig = ton * sonnenlicht;
 	grund = ton * (scheinfarbe * max(dot(n, erdschein) * 0.6 + 0.4, 0.0) + vec3(0.035, 0.045, 0.06));
 	s_ = dot(n, sonne);
 }

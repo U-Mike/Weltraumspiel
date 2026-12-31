@@ -8,6 +8,7 @@ uniform float hell = 1.5;
 uniform float weich = 0.10; // Breite der Daemmerung
 uniform float nacht = 0.008; // Resthelligkeit der Nachtseite
 uniform vec3 stauchung = vec3(1.0);
+uniform vec3 ton = vec3(1.0); // faerbt die Karte um
 varying mediump vec3 licht;
 varying mediump vec3 luft;
 void vertex() {
@@ -16,7 +17,7 @@ void vertex() {
 	float rand = 1.0 - max(dot(n, v), 0.0);
 	float s = dot(n, sonne);
 	float tag = smoothstep(-weich, 0.85, s);
-	licht = vec3(1.04, 1.0, 0.95) * (hell * tag * (1.0 - 0.45 * rand * rand) + nacht);
+	licht = ton * vec3(1.04, 1.0, 0.95) * (hell * tag * (1.0 - 0.45 * rand * rand) + nacht);
 	luft = dunst * (0.04 + rand * rand * rand) * smoothstep(-0.2, 0.4, s);
 }
 void fragment() { ALBEDO = texture(karte, UV).rgb * licht + luft; }

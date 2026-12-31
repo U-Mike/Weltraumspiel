@@ -140,7 +140,7 @@ func _starten() -> void:
 	_sprecher.text = ""
 	_funk_grund.visible = false
 	_hud_stand = ""
-	Klang.musik(Erkundung.ORTE[_erkunden.platz]["musik"] if _erkunden != null else Karriere.DATEN[mission]["musik"])
+	Klang.musik(Erkundung.orts_werte(_erkunden.platz)["musik"] if _erkunden != null else Karriere.DATEN[mission]["musik"])
 
 
 func _stufe_name() -> String:
@@ -304,9 +304,11 @@ func _process(delta: float) -> void:
 	_streifen_melden()
 	var s := welt.himmel
 	var sonne := s.visible and s.sonnenfleck.visible
+	# Fuellt ein Stern das halbe Bild, braucht es keine Blendung mehr.
+	var blende := 0.30 if _erkunden == null else 0.30 * (1.0 - smoothstep(0.04, 0.16, _erkunden.wegweiser.sonne_w)) * (1.0 if _erkunden.system.stern == "sonne" else 0.4)
 	haupt.stereo.stimmung(
 		clampf((absf(welt.tempo) - absf(welt.reise) * 1.2) / welt.renn, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
-		pow(clampf(-haupt.stereo.global_basis.z.dot(s.sonne_hier()), 0.0, 1.0), 14.0) * 0.30 if sonne else 0.0)
+		pow(clampf(-haupt.stereo.global_basis.z.dot(s.sonne_hier()), 0.0, 1.0), 14.0) * blende if sonne else 0.0)
 	_nachrichten(delta)
 	if not _frei and _ergebnis == null and (welt.fertig or welt.gescheitert):
 		_ergebnis_zeigen()
@@ -657,6 +659,10 @@ func _auswahl_nehmen() -> void:
 	var nr := _auswahl_nr
 	_auswahl_aus()
 	if nr < w.size():
+		if w[nr][0] in ["sterne", "zurueck"]: # Nur eine andere Liste
+			_erkunden.waehlen(w[nr][0])
+			_auswahl_an()
+			return
 		Klang.effekt("klick", 1.6)
 		_ziel_nehmen(w[nr][0])
 
@@ -675,6 +681,7 @@ func _auswahl_aus() -> void:
 		return
 	_auswahl.queue_free()
 	_auswahl = null
+	_erkunden.sternliste = false
 	# Eine noch gedrueckte Richtung soll nicht gleich lenken.
 	Eingabe.verwerfen()
 	haupt.stereo.ui_neu()

@@ -24,18 +24,50 @@ const SCHIEFE := 23.43928
 
 ## Julianischer Tag, fuer den gerechnet wird.
 var tag := 0.0
+## Ort -> Kilometer [x, y, z]. Der Stern steht in der Mitte.
 var orte := {}
+var stern := "sonne"
+## Von weitem als Punkt zu sehen: Ort -> [Name, Farbe, Groesse]
+var fern := {}
+## Warpziele von innen nach aussen
+var ziele: Array[String] = []
+## Weiter weg vom Stern geht es ohne Warp nicht (Kilometer).
+var rand := 8.0e9
 
 
 ## unix: Sekunden seit 1970. Geht die Uhr des Geraets offensichtlich falsch, gilt der Tag, an dem das Spiel entstand.
-func _init(unix := Time.get_unix_time_from_system()) -> void:
+func _init(unix := Time.get_unix_time_from_system(), stern_ := "sonne") -> void:
 	if unix < 1767225600.0 or unix > 2524608000.0: # vor 2026 oder nach 2050
 		unix = 1798588800.0
 	tag = unix / 86400.0 + 2440587.5
+	stern = stern_
+	orte[stern] = PackedFloat64Array([0.0, 0.0, 0.0])
+	if stern != "sonne":
+		_anderer_stern()
+		return
+	fern = Wegweiser.FERNE
+	ziele.assign(Erkundung.ZIELE)
 	for n: String in BAHNEN:
 		orte[n] = _kepler(n)
 	orte["mond"] = _dazu(orte["erde"], _mond())
 	orte["enceladus"] = orte["saturn"]
+
+
+## Kreisbahnen mit echtem Abstand und echter Umlaufzeit. Wo auf ihrer Bahn die Planeten gerade stehen, ist geschaetzt.
+func _anderer_stern() -> void:
+	var weit_ := 4.0 * Erkundung.LEINE * float(Sterne.STERNE[stern][6]) * Sterne.SONNE_KM / Sterne.GROSS
+	for tafel: Dictionary in [Sterne.PLANETEN, Sterne.BEGLEITER]:
+		for id: String in tafel:
+			var p: Array = tafel[id]
+			if p[0] != stern:
+				continue
+			var r: float = float(p[2]) * AE
+			var w := TAU * (fposmod(tag / float(p[3]), 1.0) + float(hash(id) % 1000) / 1000.0)
+			orte[id] = PackedFloat64Array([r * cos(w), r * sin(w), 0.0])
+			fern[id] = [p[1], Sterne.punktfarbe(id), 1.7 if tafel == Sterne.BEGLEITER else (0.8 if float(p[4]) < 12000.0 else 1.15)]
+			ziele.append(id)
+			weit_ = maxf(weit_, r * 3.0)
+	rand = weit_
 
 
 static func _dazu(a: PackedFloat64Array, b: PackedFloat64Array) -> PackedFloat64Array:
@@ -79,7 +111,7 @@ func _mond() -> PackedFloat64Array:
 	return PackedFloat64Array([r * cos(lat) * cos(lon), r * cos(lat) * sin(lon), r * sin(lat)])
 
 
-## Richtung von a nach b. "sonne" geht auch.
+## Richtung von a nach b.
 func richtung(a: String, b: String) -> Vector3:
 	var p: PackedFloat64Array = orte[a]
 	var q: PackedFloat64Array = orte.get(b, PackedFloat64Array([0, 0, 0]))
@@ -114,7 +146,9 @@ static func worte(d: float) -> String:
 ## Dreht das Sonnensystem so in den Raum des Spiels, dass die Sonne von diesem Ort aus genau dort steht, wo sein Himmel sie zeigt.
 ## Die Bahnebene liegt dabei so waagerecht wie moeglich. Alle Winkel zwischen Sonne, Planeten und Sternen bleiben echt.
 func lage(von: String, sonne: Vector3) -> Basis:
-	var s := richtung(von, "sonne")
+	var s := richtung(von, stern)
+	if von == stern: # Beim Stern selbst kommt das Schiff von der Sonne her an.
+		s = (sterne() * Sterne.platz(stern)).normalized() if stern != "sonne" else Vector3(0.8, 0.6, 0.0)
 	return _achsen(sonne.normalized(), Vector3.UP) * _achsen(s, Vector3(0, 0, 1)).transposed()
 
 

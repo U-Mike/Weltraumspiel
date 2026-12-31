@@ -26,6 +26,9 @@
 | Landschaften von Erde, Mond, Mars, Merkur, Venus, Enceladus und Pluto, Wolkenmeere von Venus, Jupiter und Neptun, Eistunnel | selbst erzeugt mit `werkzeuge/gelaende_backen.py`, frei gestaltet | eigenes Werk |
 | Alle Schiffe und Cockpits, Stationen, Ballonstadt, Rover, Drohne, Messgeräte, Kapseln, Asteroiden, Eisbrocken, Daphnis, Komet, Sonde, Ringe, Kristalle, Diamanten | selbst erzeugt mit `werkzeuge/netze_erzeugen.py` und `werkzeuge/oberflaeche_erzeugen.py` | eigenes Werk |
 | Orte der Planeten im freien Flug | Bahnelemente „Approximate Positions of the Planets“, JPL: https://ssd.jpl.nasa.gov/planets/approx_pos.html | NASA/JPL-Caltech, Zahlenwerte; eigene Rechnung in `skripte/flug/sonnensystem.gd` |
+| Andere Sterne: Orte, Entfernungen, Helligkeiten; Sternenhimmel bei anderen Sternen (`netze/sterne_*.res`) | HYG-Datenbank v4.1 von David Nash (Hipparcos, Yale Bright Star, Gliese): https://github.com/astronexus/HYG-Database, umgerechnet mit `werkzeuge/sternhimmel_rechnen.py` | CC BY-SA 4.0, das gilt auch für die Dateien `netze/sterne_*.res` |
+| Planeten anderer Sterne: Abstand, Umlaufzeit, Radius | Open Exoplanet Catalogue: https://github.com/OpenExoplanetCatalogue/open_exoplanet_catalogue; Barnards Stern: Basant u. a. 2025 (ApJL 982 L1); Teegarden d: Dreizler u. a. 2024 (A&A 684 A117); Epsilon Eridani b: Thompson u. a. 2025 (arXiv 2502.20561) | MIT, sonst Zahlenwerte |
+| Aussehen der Planeten anderer Sterne (`fremd_*.jpg`) und Oberfläche der Sterne (`sternkorn.jpg`) | selbst erzeugt mit `werkzeuge/fremdwelten_erzeugen.py`, **frei erfunden**: Es gibt keine Fotos | eigenes Werk |
 | Namensschilder der Planeten | selbst erzeugt mit `werkzeuge/schilder_malen.gd` aus der Schrift des Spiels | siehe Schrift |
 | Musik und alle Klänge | selbst erzeugt mit `werkzeuge/toene_erzeugen.py` und `werkzeuge/musik_erzeugen.py` | eigenes Werk |
 | App-Symbol, TV-Kachel | selbst erzeugt mit `werkzeuge/grafik_erzeugen.py` | eigenes Werk |
