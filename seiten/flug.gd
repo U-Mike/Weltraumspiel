@@ -299,6 +299,8 @@ func _process(delta: float) -> void:
 	if not automatik:
 		_steuern(delta)
 	if _ergebnis == null or mission == "orbit":
+		if _erkunden != null:
+			_erkunden.mitte_belegt = _nachricht.text != ""
 		welt.schritt(delta)
 	_messung.bild()
 	_haenger_merken()

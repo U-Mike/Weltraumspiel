@@ -43,6 +43,8 @@ func _ready() -> void:
 		"sternflug": await _sternflug(was[1].split(","), was.size() > 2)
 		"galaxiefotos": await _galaxiefotos()
 		"ansichten": await _ansichten(was[1].split(","))
+		"pfeile": await _pfeile(was[1].split(","), was.size() > 2)
+		"linien": await _linien(was[1].split(","))
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "cockpit")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
 		"ruckeln": await _ruckeln(was[1])
@@ -1622,6 +1624,78 @@ func _sternflug(x: PackedStringArray, bilder: bool) -> void:
 
 
 ## Alle drei Ansichten, das Cockpit bei verschiedenem Licht und in 3D: Schiff,Schiff ...
+## Zeigen die Pfeile am Bildrand in jeder Lage zu allem, was nicht im Bild ist, ohne sich zu verdecken?
+func _pfeile(orte: PackedStringArray, bilder: bool) -> void:
+	print("Pfeile am Bildrand")
+	for id in orte:
+		var f := _frei_neu(id)
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 8.0)
+		var pf := w.wegweiser.pfeile
+		var falsch := PackedStringArray()
+		var eng := 0
+		var viele := 0
+		for ansicht in 3:
+			Einstellungen.ansicht = ansicht
+			for i in 12:
+				_frei_zeigen(f, Vector3(sin(i * 2.4), sin(i * 1.7) * 0.6, cos(i * 2.4)).normalized())
+				_frei_bis(f, func() -> bool: return false, 1.5)
+				var blick: Basis = _haupt.stereo.global_basis
+				var unten := -0.40 if w._cockpit.visible else -0.86
+				var da := 0
+				var kaesten: Array[Rect2] = []
+				for z in w._pfeil_ziele:
+					var name_: String = w.koerper[z[1]]["name"] if z[0] == "k" else Erkundung.orts_werte(z[1])["name"]
+					var hin: Vector3 = ((w.koerper[z[1]]["ort"] as Vector3) - w.wo()).normalized() if z[0] == "k" else w._richtung_zu(z[1])
+					var v: Vector3 = blick.inverse() * hin
+					var s: Array = pf._stand.get(name_, [Vector2.ZERO, 0.0])
+					var mitten := v.z < -0.05 and absf(v.x / v.z) < 1.6 * 0.4663 and -v.y / v.z < 0.9 * 0.4663 and -v.y / v.z > unten * 0.4663
+					if mitten and s[1] > 0.0:
+						falsch.append("%s ist im Bild und hat einen Pfeil" % name_)
+					elif s[1] > 0.0:
+						da += 1
+						if (s[0] as Vector2).dot(Vector2(v.x, v.y)) < -0.3 * Vector2(v.x, v.y).length():
+							falsch.append("%s: Pfeil am falschen Rand %s %s" % [name_, s[0], v])
+					elif v.z > 0.1:
+						falsch.append("%s liegt hinten und hat keinen Pfeil" % name_)
+				for k in Randpfeile.ANZAHL:
+					if pf._pfeile.get_instance_color(k).a > 0.0:
+						var o: Vector3 = blick.inverse() * pf._namen.get_instance_transform(k).origin / Randpfeile.WEIT / Randpfeile.TAN
+						kaesten.append(Rect2(o.x - 0.05, o.y - 0.03, 0.10, 0.06))
+						if absf(o.x) > 1.7 or absf(o.y) > 0.93:
+							falsch.append("Name ausserhalb: %s" % o)
+				for a in kaesten.size():
+					for b in a:
+						eng += 1 if kaesten[a].intersects(kaesten[b]) else 0
+				viele = maxi(viele, da)
+				if bilder and i in [1, 4]:
+					await _foto("pf_%s_%d_%d" % [id, ansicht, i], false)
+		Einstellungen.ansicht = 0
+		_soll(falsch.is_empty() and eng == 0 and viele >= 3, "%s: bis zu %d Pfeile, %d verdeckt %s" % [id, viele, eng, falsch.slice(0, 4)])
+		_haupt.menue()
+
+
+## Laufen die Linien im Cockpit glatt? In jeder Schaerfe, 2D und 3D, das Schiff ein wenig in der Kurve.
+func _linien(schiffe: PackedStringArray) -> void:
+	for s in schiffe:
+		Spielstand.daten()["schiff"] = s
+		var f := _frei_neu("erde")
+		_frei_bis(f, func() -> bool: return false, 1.0)
+		Einstellungen.ansicht = 1
+		for drei in [false, true]:
+			Einstellungen.stereo = drei
+			_haupt.stereo.anwenden()
+			for stufe in ([0, 2, 4] if drei else [1, 2, 4, 6]):
+				_frei_bis(f, func() -> bool: return false, 0.1)
+				_haupt.stereo.stufe = stufe
+				await _foto("li_%s_%d" % [s, stufe], drei)
+		Einstellungen.stereo = false
+		_haupt.stereo.anwenden()
+		Einstellungen.ansicht = 0
+		_haupt.menue()
+	Spielstand.daten()["schiff"] = "pionier"
+
+
 func _ansichten(schiffe: PackedStringArray) -> void:
 	for s in schiffe:
 		Spielstand.daten()["schiff"] = s

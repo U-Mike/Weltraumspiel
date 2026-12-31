@@ -210,7 +210,11 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   in den Planeten eintauchen, um auf der Oberfläche zu fliegen, sondern erst bei einer Bestätigung mit okay soll das passieren. Das Menü soll sich auch erst öffnen beim Drücken der
   Menütaste vom Xbox Controller. Das ist die Taste mit den drei Strichen.“
 - **Neuer Wunsch zur Ansicht (31.12.2026, wörtlich):** „auch das cockpit soll echt aussehen und eine 3. ansicht mit dem freien Blick ohne Raumschiff oder Cockpit“
-- **Schritt 3 der Milchstraße, neue Steuerung, neue Cockpits und dritte Ansicht: gebaut mit 0.1.49, warten auf den Test des Nutzers.**
+- **Schritt 3 der Milchstraße, neue Steuerung, neue Cockpits und dritte Ansicht:** gebaut mit 0.1.49.
+- **Rückmeldung zu 0.1.49 (wörtlich):** „im Cockpit sind die Linien manchmal stufenförmig gezeichnet. das Warpgeräusch welches bei ankunft am Ziel angespielt wird, kommt manchmal auch
+  wenn ich normal an einem Planeten ankomme. das ist falsch. das menü zum Aussuchen was das nächste Ziel sein soll, muss schöner werden. eine art liste der ziele mit Bildern davon. beim
+  draufgehen sollen Bilder und Informationen angezeigt werden. erst dann entscheidet man ob man dort hin will. im all sollen am rand des bildschirms kleine Pfeile zu den nächsten Planeten
+  oder Zielen angezeigt werden um eine bessere orientierung zu haben.“
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:

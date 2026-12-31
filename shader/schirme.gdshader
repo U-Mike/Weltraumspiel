@@ -9,8 +9,13 @@ uniform vec2 kurs = vec2(0.0);
 
 float balken(vec2 p, vec2 von, vec2 gr, float w) {
 	vec2 q = (p - von) / gr;
-	float drin = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
-	return drin * step(0.22, fract(q.x * 16.0)) * (step(q.x, w) * 0.88 + 0.12);
+	// Raender so weich wie ein Bildpunkt breit ist, sonst werden sie zu Treppen.
+	vec2 e = fwidth(q);
+	vec2 rand_ = smoothstep(-e, e, q) * smoothstep(-e, e, 1.0 - q);
+	float s = fract(q.x * 16.0) - 0.11;
+	float b = e.x * 16.0;
+	float stueck = mix(smoothstep(0.11 - b * 0.5, 0.11 + b * 0.5, s) * smoothstep(0.0, b, 1.0 - 0.11 - s + 0.11), 0.78, smoothstep(0.5, 1.2, b));
+	return rand_.x * rand_.y * stueck * (smoothstep(e.x, -e.x, q.x - w) * 0.88 + 0.12);
 }
 
 void fragment() {

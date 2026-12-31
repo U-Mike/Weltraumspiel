@@ -63,6 +63,8 @@ var _kugel_gross := ERDE_VOM_MOND
 var _platz := ""
 var _hier := ""
 var _platz_punkt := 0.0
+## Pfeile am Bildrand zu dem, was gerade nicht im Bild ist
+var pfeile: Randpfeile
 var _hoch_soll := {}
 var _hoch_rest := 0.0
 
@@ -88,7 +90,10 @@ func _init() -> void:
 		_neue_felder.append(schrift("", i))
 		_neue_zeit.append(0)
 		_neue.add_child(_neue_felder[i])
-	_schild_mat = _knoten(_schilder, "schild", {"tafel": load("res://grafik/schilder.png"), "neue": _neue.get_texture()}, 25)
+	var bilder := {"tafel": load("res://grafik/schilder.png"), "neue": _neue.get_texture()}
+	_schild_mat = _knoten(_schilder, "schild", bilder, 25)
+	pfeile = Randpfeile.new(self, bilder)
+	add_child(pfeile)
 
 
 func _knoten(m: MultiMesh, shader: String, werte: Dictionary, rang: int) -> ShaderMaterial:

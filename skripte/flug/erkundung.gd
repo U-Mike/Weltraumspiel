@@ -122,6 +122,11 @@ var system: Sonnensystem
 var _systeme := {}
 ## Andere Sterne: Kennung -> Weg dorthin vom Stern dieses Systems aus, in Lichtjahren im Himmelsnetz
 var _nachbarn := {}
+## Oben in der Mitte steht gerade Text (setzt die Flugseite).
+var mitte_belegt := false
+var _pfeil_ziele: Array[Array] = []
+var _pfeil_platz := ""
+var _pfeil_rest := 0.0
 ## Welche davon ihren Namen zeigen, wenn die Nase auf sie zeigt
 var _namhafte: Array[String] = []
 ## Wo das Schiff gegenueber dem Stern dieses Systems steht, in Lichtjahren im Himmelsnetz
@@ -673,9 +678,7 @@ func wahl() -> Array[Array]:
 ## Alle anderen Sterne, Nebel und das Schwarze Loch, die naechsten zuerst.
 func _wahl_sterne() -> Array[Array]:
 	var w: Array[Array] = []
-	var namen: Array = _nachbarn.keys()
-	namen.sort_custom(func(a: String, b: String) -> bool: return _lj_bis(a) < _lj_bis(b))
-	for s: String in namen:
+	for s: String in _nachbarsterne():
 		w.append(["warp:" + s, "Warp:  %s" % orts_werte(s)["name"], "%s     %s%s" % [_lichtjahre(_lj_bis(s)), orts_werte(s)["art"], Sterne.planetenzahl(s)]])
 	return w
 
@@ -1593,7 +1596,6 @@ func _da_sein() -> void:
 		Spielstand.daten()["frei_ort"] = platz
 		Spielstand.sichern()
 	Klang.musik(orts_werte(platz)["musik"])
-	Klang.effekt("ankunft")
 	print("ANGEKOMMEN %s" % platz)
 	angekommen.emit(platz)
 
@@ -2200,9 +2202,68 @@ func _darstellen(delta: float) -> void:
 func _marken(delta: float, blick: Transform3D) -> void:
 	super(delta, blick)
 	wegweiser.folgen(blick.origin, wo() + blick.origin - ort, smoothstep(0.0, 0.6, _seit_ankunft) if phase in [FLUG, WENDE] and ebene < 0 else 0.0, orts_werte(_schild_von(ziel_id) if fern else ziel_id)["name"] if phase == WENDE else (orts_werte(_anvisiert)["name"] if _anvisiert != "" else ""))
+	_randpfeile(delta, blick)
 	_rahmen.visible = false # Hier wird nichts gejagt.
 	if phase != FLUG:
 		_kreuz.visible = false
+
+
+## Die naechsten Ziele, damit man auch weiss, was neben, ueber oder hinter dem Schiff liegt.
+func _randpfeile(delta: float, blick: Transform3D) -> void:
+	if phase != FLUG or ebene >= 0 or _wechsel >= 0.0 or wegweiser == null or not wegweiser.visible:
+		wegweiser.pfeile.weg()
+		return
+	_pfeil_rest -= delta
+	if _pfeil_rest <= 0.0 or _pfeil_platz != platz:
+		_pfeil_rest = 0.5
+		_pfeil_platz = platz
+		_pfeil_ziele = pfeilziele()
+	var von := wo() + blick.origin - ort
+	var liste: Array[Array] = []
+	for z in _pfeil_ziele:
+		if z[0] == "k": # Koerper gleich hier am Ort
+			var k := koerper[z[1]]
+			var zu: Vector3 = (k["ort"] as Vector3) - von
+			liste.append([k["name"], zu.normalized(), asin(clampf(float(k["radius"]) / zu.length(), 0.0, 1.0)), k["name"] == orts_werte(_anvisiert).get("name", "")])
+		elif _woanders(z[1]) or wegweiser.richtungen.has(z[1]):
+			liste.append([orts_werte(z[1])["name"], _richtung_zu(z[1]).normalized(), 0.0, z[1] == _anvisiert or z[1] == _stern_an])
+	wegweiser.pfeile.zeigen(blick.basis, liste, -0.40 if _cockpit.visible else -0.86, not mitte_belegt, delta)
+
+
+## ["k", Nummer des Koerpers] oder ["z", Kennung], die naechsten zuerst. Zwischen den Sternen sind es die Nachbarsterne und immer die Sonne.
+func pfeilziele() -> Array[Array]:
+	var l: Array[Array] = []
+	if zwischen_sternen() or system.stern == "aussen":
+		if system.stern != "aussen":
+			l.append(["z", system.stern])
+		for s: String in _nachbarsterne().slice(0, 4):
+			l.append(["z", s])
+		if _nachbarn.has("sonne") and not ["z", "sonne"] in l:
+			l.append(["z", "sonne"])
+		return l
+	var weit := {}
+	for n: String in wegweiser.richtungen:
+		if n != platz and orts_werte(n).has("name"):
+			weit[["z", n]] = entfernung(n)
+	for i in koerper.size():
+		# Monde zeigt nur, wer bei ihnen ist. Von weitem zaehlt der Planet.
+		if not fern or i == 0 and not wegweiser.richtungen.has(platz):
+			weit[["k", i]] = _km_bis(i)
+	l.assign(weit.keys())
+	l.sort_custom(func(a: Array, b: Array) -> bool: return weit[a] < weit[b])
+	if system.stern != "sonne": # Bei fremden Sternen auch zu den Nachbarn und immer nach Hause
+		l = l.slice(0, Randpfeile.ANZAHL - 1)
+		for s in _nachbarsterne().slice(0, clampi(Randpfeile.ANZAHL - 1 - l.size(), 0, 3)):
+			l.append(["z", s])
+		if not ["z", "sonne"] in l:
+			l.append(["z", "sonne"])
+	return l.slice(0, Randpfeile.ANZAHL)
+
+
+func _nachbarsterne() -> Array:
+	var namen: Array = _nachbarn.keys()
+	namen.sort_custom(func(a: String, b: String) -> bool: return _lj_bis(a) < _lj_bis(b))
+	return namen
 
 
 # ---------------------------------------------------------------- Anzeige
