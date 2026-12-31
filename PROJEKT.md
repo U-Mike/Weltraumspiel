@@ -194,8 +194,12 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - **Neuer Wunsch:** „wäre es möglich, die komplette Milchstraße zu bereisen?“ Vorgeschlagen in drei Schritten: 1. etwa 20 bis 30 bekannte Nachbarsterne, einige mit
   Planeten, 2. Sternkarte, Nebel und das Schwarze Loch, 3. die ganze Milchstraße mit erzeugten Sternen und Blick von außen. Antwort: „brich den bau ab und beginne gleich“.
   Der Bau 45 (0.1.45) wurde darum abgebrochen, seine Neuerungen kommen mit der nächsten Version. Erfundenes wird im Spiel als erfunden gekennzeichnet.
-- **Schritt 1 der Milchstraße (0.1.47 vom 31.12.2026, wartet auf den Test des Nutzers):** die Sonne, 24 andere Sterne (4 bis 863 Lichtjahre), 5 Begleitsterne und
+- **Schritt 1 der Milchstraße (0.1.47 vom 31.12.2026, vom Nutzer bestätigt):** die Sonne, 24 andere Sterne (4 bis 863 Lichtjahre), 5 Begleitsterne und
   26 Planeten. Auf den Planeten mit festem Boden kann man landen, auf Sternen nicht. Schritt 2 und 3 erst nach der Rückmeldung.
+- **Rückmeldung zu 0.1.47:** „passt, aber während des Warp auch die Entfernung runter zählen. die entfernung kann sinnvoll gerundet werden. beginn mit schritt 2“.
+  Schritt 1 ist damit abgenommen.
+- **Schritt 2 der Milchstraße (0.1.48 vom 31.12.2026, wartet auf den Test des Nutzers):** Sternkarte, sechs Nebel (Orion, Ring, Krebs, Helix, Säulen der Schöpfung, Carina),
+  das Schwarze Loch Sagittarius A* mit dem Stern S2, Entfernung zählt im Warp gerundet herunter. Schritt 3 erst nach der Rückmeldung.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
@@ -205,14 +209,22 @@ Andere Sterne:
   Stern, ohne Warp geht das nicht. Danach räumt `_aufraeumen` Himmel und Böden des alten Sterns weg.
 - Bei einem Stern bleibt der Fernflug immer an (`am_stern`), das Schiff hält 1,35 Radien Abstand. Von weitem ist der Hauptstern nur der Sonnenfleck (`_fern_wo`, `_sonnenkern`).
 - Warp zu Sternen: 10 bis 15 s, je nach Lichtjahren (`sternwarpdauer`). Name eines Sterns erscheint nur, wenn die Nase auf ihn zeigt (4 Grad, `_stern_suchen`).
-- Auswahl: Die neuen Einträge stehen hinter den Planeten („Sonne“, „Andere Sterne“ mit eigener Liste), damit der Emulatortest weiter passt.
+- Auswahl: Die neuen Einträge stehen hinter den Planeten („Sonne“, „Sternkarte“), damit der Emulatortest weiter passt.
 - Jeder Stern hat seinen eigenen, richtig gerechneten Sternenhimmel: `sternhimmel_rechnen.py` (braucht `hygdata_v41.csv`), dann `netze_bauen.gd`. Neue Sterne: Tabelle ergänzen,
-  beide Werkzeuge und `schilder_malen.tscn` laufen lassen (höchstens 80 Namen im Bild).
+  beide Werkzeuge und `schilder_malen.tscn` laufen lassen (höchstens 120 Namen im Bild).
 - Echt sind Ort, Entfernung, Helligkeit, Farbe, Bahnabstand und Umlaufzeit. Geschätzt ist, wo ein Planet auf seiner Bahn gerade steht, ebenso die Radien der Planeten
   ohne gemessene Größe. Erfunden sind Aussehen und Landschaft, das sagt der Bordcomputer bei jedem Sinkflug.
 - Planeten eines Systems stehen von dort oft nur 1 bis 3 Grad auseinander (TRAPPIST-1). Angesteuert wird immer der Name, der an der Nase leuchtet. Die Prüfung muss darum
   wirklich auf ihr Ziel zeigen. Im Orbit gilt die Sonnenrichtung der Planetenmitte, im Fernflug die des Schiffs, `_fern_bild` blendet dazwischen über.
-- Prüfung: `sterne[:STERN,…]` (alle Sterne und Planeten samt Landung, Speicher), `sternfotos:ORT,…`, `fernflug` geht auch zu Sternen, `texte`.
+- **Nebel und Schwarzes Loch:** Tabelle `WUNDER` in `sterne.gd`, verhalten sich wie Sterne (`Sterne.wunder(id)` = „nebel“, „loch“ oder leer). Fotos, räumliche Netze, Lichtbahnen:
+  `nebel_backen.py FOTOORDNER grafik ZIEL`, dann `netze_bauen.gd`. Die Tiefe der Nebel ist geschätzt, das sagt der Bordcomputer. Durch Nebel kann man hindurchfliegen, `shader/nebel.gdshader`
+  blendet nahe und schräg gesehene Schleier aus. `shader/loch.gdshader` liest den Lichtweg aus `lichtbahnen.res` (1/r über Winkel und Stoßparameter), `sterne_loch.gdshader` verschiebt die Sterne dahinter.
+  Tempo dort in Lichtjahren je Sekunde oder als Vielfaches des Lichttempos, mit km/h käme man nie voran. Der Sternhimmel an fernen Orten ist teils erfunden (der Katalog reicht nicht so weit).
+- **Sternkarte** (`sternkarte.gd`): Sonne immer in der Mitte, Abstand logarithmisch, Steuerkreuz springt zum nächsten Ziel in dieser Richtung (`nachbar`). Gezeichnet wird nur bei Änderung.
+- **Entfernung im Warp:** `_warp_rest`, gerundet mit `_rund` auf höchstens drei Ziffern. Warpdauer zu Sternen reicht jetzt bis 26.700 Lichtjahre = 15 s.
+- **Unsichtbarer Boden (behoben in 0.1.48, Fehler war älter):** War ein Boden erst im letzten Bild vor der Ankunft fertig geladen, blendete `_bauen_schritt` ihn gleich wieder aus. Zu prüfen, indem man
+  `_abholen` testweise sofort zurückkehren lässt. Der gebrauchte Boden wird jetzt außerdem zuerst gebaut.
+- Prüfung: `sterne[:STERN,…]` (alle Sterne und Planeten samt Landung, Speicher, Sternkarte, Zählen im Warp), `sternfotos:ORT,…`, `fernflug` geht auch zu Sternen, `texte`.
 
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
 

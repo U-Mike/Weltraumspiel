@@ -63,6 +63,8 @@ var _auswahl: Control
 var _auswahl_name: Label
 var _auswahl_zeile: Label
 var _auswahl_nr := 0
+## Statt der einfachen Auswahl liegt die Sternkarte ueber dem ganzen Bild.
+var _karte: Sternkarte
 var _auswahl_lage := ""
 ## Temporegler im freien Flug. Die Fernbedienung meldet nur eine Taste zur Zeit, darum bleibt er nach "OK halten" offen.
 var _regler: Control
@@ -202,7 +204,9 @@ func _streifen_melden() -> void:
 			s.append(Vector2(0.200, 0.362))
 		elif _nachricht.text != "":
 			s.append(Vector2(0.220, 0.330))
-		if _auswahl != null:
+		if _karte != null:
+			s = [Vector2(0.0, 1.0)]
+		elif _auswahl != null:
 			s.append(Vector2(0.680, 0.960))
 		elif _regler != null:
 			s.append(Vector2(0.735, 0.945))
@@ -305,7 +309,7 @@ func _process(delta: float) -> void:
 	var s := welt.himmel
 	var sonne := s.visible and s.sonnenfleck.visible
 	# Fuellt ein Stern das halbe Bild, braucht es keine Blendung mehr.
-	var blende := 0.30 if _erkunden == null else 0.30 * (1.0 - smoothstep(0.04, 0.16, _erkunden.wegweiser.sonne_w)) * (1.0 if _erkunden.system.stern == "sonne" else 0.4)
+	var blende := 0.30 if _erkunden == null else 0.30 * (1.0 - smoothstep(0.04, 0.16, _erkunden.wegweiser.sonne_w)) * (1.0 if _erkunden.system.stern == "sonne" else 0.4 if Sterne.wunder(_erkunden.system.stern) == "" else 0.0)
 	haupt.stereo.stimmung(
 		clampf((absf(welt.tempo) - absf(welt.reise) * 1.2) / welt.renn, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
 		pow(clampf(-haupt.stereo.global_basis.z.dot(s.sonne_hier()), 0.0, 1.0), 14.0) * blende if sonne else 0.0)
@@ -547,7 +551,11 @@ func aktion(n: String) -> void:
 		if n == "zurueck":
 			_auswahl_aus()
 		elif n == "links" or n == "rechts":
-			_auswahl_nr += 1 if n == "rechts" else -1
+			_auswahl_nr = _karte.nachbar(_auswahl_nr, n) if _karte != null else _auswahl_nr + (1 if n == "rechts" else -1)
+			Klang.effekt("klick")
+			_auswahl_zeichnen()
+		elif _karte != null and n in ["hoch", "runter"]:
+			_auswahl_nr = _karte.nachbar(_auswahl_nr, n)
 			Klang.effekt("klick")
 			_auswahl_zeichnen()
 	elif _regler != null and n in ["hoch", "runter", "zurueck"]:
@@ -626,6 +634,10 @@ func _auswahl_an() -> void:
 	_regler_aus()
 	_auswahl = Control.new()
 	_hud.add_child(_auswahl)
+	if _erkunden.sternliste:
+		_karte = Sternkarte.new()
+		_auswahl.add_child(_karte)
+		_karte.fuellen(_erkunden.wahl_kennungen(), _erkunden.system.stern)
 	var grund := ColorRect.new()
 	grund.color = Color(0.01, 0.025, 0.06, 0.86)
 	grund.position = Vector2(260, 745)
@@ -633,7 +645,7 @@ func _auswahl_an() -> void:
 	_auswahl.add_child(grund)
 	_auswahl_name = _auf_tafel(_auswahl, "", Vector2(280, 765), 62, Color.WHITE, 1360)
 	_auswahl_zeile = _auf_tafel(_auswahl, "", Vector2(280, 858), 38, AKZENT, 1360)
-	var hilfe := _auf_tafel(_auswahl, "Links und Rechts: wählen     OK: los     Zurück: schließen", Vector2(280, 940), 34, BLASS, 1360)
+	var hilfe := _auf_tafel(_auswahl, "Links und Rechts: wählen     OK: los     Zurück: schließen" if _karte == null else "Steuerkreuz: Ziel wählen     OK: Warp     Zurück: schließen", Vector2(280, 940), 34, BLASS, 1360)
 	for l: Label in [_auswahl_name, _auswahl_zeile, hilfe]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_auswahl_nr = _erkunden.vorauswahl()
@@ -649,7 +661,9 @@ func _auswahl_zeichnen() -> void:
 		_auswahl_aus()
 		return
 	_auswahl_nr = posmod(_auswahl_nr, w.size())
-	_auswahl_name.text = "‹   %s   ›" % w[_auswahl_nr][1]
+	_auswahl_name.text = "‹   %s   ›" % w[_auswahl_nr][1] if _karte == null else w[_auswahl_nr][1]
+	if _karte != null:
+		_karte.zeigen(_auswahl_nr)
 	_auswahl_zeile.text = w[_auswahl_nr][2]
 	haupt.stereo.ui_neu()
 
@@ -659,7 +673,7 @@ func _auswahl_nehmen() -> void:
 	var nr := _auswahl_nr
 	_auswahl_aus()
 	if nr < w.size():
-		if w[nr][0] in ["sterne", "zurueck"]: # Nur eine andere Liste
+		if w[nr][0] == "sterne": # Die Sternkarte geht auf
 			_erkunden.waehlen(w[nr][0])
 			_auswahl_an()
 			return
@@ -681,6 +695,7 @@ func _auswahl_aus() -> void:
 		return
 	_auswahl.queue_free()
 	_auswahl = null
+	_karte = null
 	_erkunden.sternliste = false
 	# Eine noch gedrueckte Richtung soll nicht gleich lenken.
 	Eingabe.verwerfen()

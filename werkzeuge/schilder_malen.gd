@@ -3,12 +3,12 @@ extends Node
 ## Aufruf: godot res://werkzeuge/schilder_malen.tscn
 func _ready() -> void:
 	var v := SubViewport.new()
-	v.size = Vector2i(1024, 1024)
+	v.size = Vector2i(1024, 1536)
 	v.transparent_bg = true
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(v)
 	var namen := Wegweiser.alle_namen()
-	assert(namen.size() <= 80)
+	assert(namen.size() <= 120)
 	for i in namen.size():
 		var l := Label.new()
 		l.text = namen[i]

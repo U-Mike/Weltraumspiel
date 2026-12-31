@@ -111,6 +111,11 @@ warte_auf "ANGEKOMMEN mond" 1 240; foto 43_mond 10; laeuft Warp
 taste 23; warte_auf AUSWAHL-AN 2 20; nimm 0; warte_auf "UNTEN mond" 1 120; foto 44_unten 8; laeuft Sinkflug
 taste 23; warte_auf AUSWAHL-AN 3 20; taste 23; warte_auf "GELANDET mond" 1 240; foto 45_gelandet 8; laeuft Landung
 taste 23; warte_auf AUSWAHL-AN 4 20; taste 23; warte_auf "ABGEHOBEN mond" 1 30; foto 46_start 15; laeuft Start
+# Letzter Eintrag der Auswahl: die Sternkarte. Von dort zum Orionnebel und weiter zum Schwarzen Loch (Wege wie in pruefung.gd, _kartenweg).
+taste 23; warte_auf AUSWAHL-AN 5 20; nimm -1; warte_auf AUSWAHL-AN 6 20; foto 50_sternkarte 2
+taste 22 22 22 23; warte_auf "WARP orion" 1 30; warte_auf "ANGEKOMMEN orion" 1 300; foto 51_orion 12; laeuft Orionnebel
+taste 23; warte_auf AUSWAHL-AN 7 20; nimm -1; warte_auf AUSWAHL-AN 8 20; taste 22 21 19 19 23; warte_auf "WARP sgra" 1 30
+warte_auf "ANGEKOMMEN sgra" 1 300; foto 52_schwarzes_loch 12; laeuft "Schwarzes Loch"
 taste 4; warte_auf PAUSE-AN 4 20; taste 19 23; seite hauptmenue 5
 taste 20 20 20 20 20 23; warte_auf "SEITE-SICHTBAR diagnose" 3 60
 taste 20 20 20 23; seite sensoren; foto 12_sensoren 2; laeuft Sensoren; taste 4

@@ -37,12 +37,34 @@ const STERNE := {
 	"beteigeuze": ["Beteigeuze", 88.7929, 7.4071, 550.0, 0.45, 3600.0, 700.0, "Roter Überriese", "Stünde dieser Riese an der Stelle unserer Sonne, läge die Erde in seinem Inneren. Eines Tages explodiert er."],
 	"rigel": ["Rigel", 78.6345, -8.2016, 863.0, 0.18, 12100.0, 78.0, "Blauer Überriese", "Rigel leuchtet viele Zehntausend Mal heller als die Sonne. Darum sehen wir ihn trotz der großen Entfernung."],
 }
+## Nebel und das Schwarze Loch in der Mitte der Milchstrasse. Spalten wie bei STERNE, statt des Radius die halbe Breite des Bilds in Lichtjahren
+## (beim Loch der Radius in Kilometern). Die Helligkeit ist die der ganzen Wolke und wird nicht gebraucht.
+const WUNDER := {
+	"helix": ["Helixnebel", 337.4108, -20.8372, 655.0, 7.6, 25000.0, 2.7, "Nebel um einen sterbenden Stern", "Ein Stern wie unsere Sonne hat hier seine Hülle abgeworfen. In der Mitte glüht noch sein kleiner Rest."],
+	"orion": ["Orionnebel", 83.8221, -5.3911, 1344.0, 4.0, 25000.0, 6.0, "Geburtsort von Sternen", "Hier entstehen gerade neue Sterne. Den Nebel sieht man von der Erde aus sogar mit bloßem Auge."],
+	"ring": ["Ringnebel", 283.3962, 33.0292, 2500.0, 8.8, 25000.0, 1.0, "Nebel um einen sterbenden Stern", "Die abgeworfene Hülle eines alten Sterns. In etwa fünf Milliarden Jahren wird unsere Sonne so ähnlich enden."],
+	"krebs": ["Krebsnebel", 83.6331, 22.0145, 6500.0, 8.4, 25000.0, 5.5, "Überrest einer Sternexplosion", "Im Jahr 1054 sahen Menschen in China diesen Stern explodieren. Sein Rest dreht sich 30-mal in der Sekunde."],
+	"saeulen": ["Säulen der Schöpfung", 274.7000, -13.8408, 6500.0, 6.0, 7000.0, 3.0, "Staubsäulen im Adlernebel", "Türme aus Gas und Staub, mehrere Lichtjahre hoch. In ihrem Inneren entstehen neue Sterne."],
+	"carina": ["Carinanebel", 159.2458, -58.6167, 7600.0, 6.5, 9000.0, 8.0, "Kosmische Klippen aus Staub", "Was wie ein Gebirge aussieht, ist Staub. Die höchsten Gipfel sind rund sieben Lichtjahre hoch."],
+	"sgra": ["Sagittarius A*", 266.4168, -29.0078, 26700.0, 99.0, 5000.0, 12700000.0, "Schwarzes Loch, Mitte der Milchstraße", "Vier Millionen Mal so schwer wie die Sonne. Aus dem schwarzen Kreis kommt nicht einmal Licht heraus."],
+}
+## Hier kommt der zweite Satz des Bordcomputers: was echt ist und was nicht.
+const WUNDER_EHRLICH := {
+	"nebel": "Das Bild ist ein echtes Teleskopfoto. Wie tief die Wolke in den Raum reicht, ist nur geschätzt.",
+	"loch": "So biegt die Schwerkraft das Licht wirklich. Die Gasscheibe ist hier viel heller gezeichnet, als sie ist.",
+}
+const LJ_KM := 9.4607304725808e12
+## Halbe Breite eines Nebels und Radius des Lochs im Raum des Spiels. Beim Loch haelt das Schiff Abstand von LOCH_NAH Metern.
+const NEBEL_GROSS := 2200.0
+const LOCH_GROSS := 190.0
+const LOCH_NAH := 1100.0
 ## Kennung: [Stern, Name, Abstand in AE, Umlauf in Tagen, Temperatur, Radius in Sonnen, Art, Satz]
 const BEGLEITER := {
 	"alphacen_b": ["alphacen", "Alpha Centauri B", 23.4, 29200.0, 5260.0, 0.86, "Orangefarbener Stern", "Der kleinere der beiden Sterne. Für einen Umlauf brauchen sie zusammen 80 Jahre."],
 	"sirius_b": ["sirius", "Sirius B", 19.8, 18300.0, 25000.0, 0.0084, "Weißer Zwerg", "So groß wie die Erde, aber so schwer wie die Sonne. Ein Teelöffel davon würde Tonnen wiegen."],
 	"kygni_b": ["kygni", "61 Cygni B", 84.0, 246000.0, 4080.0, 0.60, "Orangefarbener Stern", "Die beiden Sterne von 61 Cygni brauchen fast 700 Jahre für einen Umlauf."],
 	"prokyon_b": ["prokyon", "Prokyon B", 15.0, 14900.0, 7700.0, 0.0123, "Weißer Zwerg", "Der Rest eines Sterns, der einmal größer war als Prokyon selbst."],
+	"s2": ["sgra", "S2", 970.0, 5850.0, 25000.0, 7.0, "Blauer Stern am Schwarzen Loch", "In nur 16 Jahren umrundet S2 das Schwarze Loch. So hat man es gewogen. Dafür gab es 2020 den Nobelpreis."],
 	"capella_b": ["capella", "Capella B", 0.74, 104.0, 5730.0, 8.8, "Gelber Riese", "Der zweite Riese von Capella. Ein Umlauf dauert nur 104 Tage."],
 }
 ## Kennung: [Stern, Name, Abstand in AE, Umlauf in Tagen, Radius in km, Karte, Farbe, Luftsaum (schwarz = keine Luft), Boden (Rezept), Farbe des Bodens, Art, Satz im Weltraum, Satz am Boden]
@@ -85,7 +107,7 @@ const REZEPTE := {
 	"schnee": ["pluto", Vector3(-0.62, 0.36, 0.42), [Color(0.42, 0.42, 0.52), Color(0.08, 0.09, 0.17), Color(0.38, 0.38, 0.48), Color(0.62, 0.42, 0.34)], 0.00001, {"kornkraft": 0.35, "kornmass": 43.0, "dunst": Vector2(250, 1550), "rand": Vector2(1400, 1600)}],
 	"gas": ["jupiter", Vector3(-0.70, 0.42, -0.30), [Color(0.84, 0.70, 0.60), Color(0.24, 0.22, 0.32), Color(0.78, 0.64, 0.54), Color(1.0, 0.72, 0.50)], 0.00003, {"kornkraft": 0.0, "dunst": Vector2(100, 1150)}],
 }
-const ZU := {"polaris": "zum Polarstern", "barnard": "zu Barnards Stern", "luyten": "zu Luytens Stern", "teegarden": "zu Teegardens Stern", "sonne": "zur Sonne"}
+const ZU := {"polaris": "zum Polarstern", "barnard": "zu Barnards Stern", "luyten": "zu Luytens Stern", "teegarden": "zu Teegardens Stern", "sonne": "zur Sonne", "helix": "zum Helixnebel", "orion": "zum Orionnebel", "ring": "zum Ringnebel", "krebs": "zum Krebsnebel", "carina": "zum Carinanebel", "saeulen": "zu den Säulen", "sgra": "zu Sagittarius A*"}
 const SONNENORT := ["Sonne", "Gelber Stern", "Unsere Sonne. Über eine Million Erden würden hineinpassen. Näher heran als hier wäre es viel zu heiß."]
 
 static var _orte := {}
@@ -102,6 +124,8 @@ static func _bauen() -> void:
 	for id: String in STERNE:
 		var s: Array = STERNE[id]
 		_stern_ort(id, s[0], id, s[5], s[6], 0.0, s[7], s[8])
+	for id: String in WUNDER:
+		_wunder_ort(id, WUNDER[id])
 	for id: String in BEGLEITER:
 		var b: Array = BEGLEITER[id]
 		_stern_ort(id, b[1], b[0], b[4], b[5], b[2], b[6], b[7])
@@ -114,12 +138,27 @@ static func _stern_ort(id: String, name_: String, stern: String, temp: float, ra
 	_orte[id] = {"name": name_, "himmel": "s_" + id, "musik": "saturn" if temp < 4500.0 else ("orbit" if temp < 7000.0 else "eis"), "art": art, "fakt": satz, "system": stern,
 		"koerper": [[name_, "haupt", radius * SONNE_KM, []]]}
 	var licht := Vector3(f.r, f.g, f.b)
-	var h := {"stern": temp, "radius": clampf(GROSS * pow(radius, 0.12), 1010.0, 1700.0), "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(0.40, -0.17, -0.90), "ohne_sonne": ae <= 0.0, "licht": f, "system": stern,
+	var h := {"stern": temp, "radius": clampf(GROSS * pow(radius, 0.12), 1010.0, 1700.0), "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(0.40, -0.17, -0.90), "licht": f, "system": stern,
 		"schein": licht * 0.20, "stein_a": Vector3(0.44, 0.42, 0.40), "stein_b": Vector3(0.36, 0.36, 0.37)}
-	if ae > 0.0: # Ein Begleiter: Der Hauptstern steht als Sonne am Himmel.
-		var s: Array = STERNE[stern]
-		h.merge({"sonne": Vector3(-0.70, 0.30, -0.52), "licht": farbe(s[5]), "kern": kern(s[6], ae)}, true)
+	if ae <= 0.0:
+		h["ohne_sonne"] = true
+	else: # Ein Begleiter: Der Hauptstern steht als Sonne am Himmel.
+		var s := zeile(stern)
+		h.merge({"sonne": Vector3(-0.70, 0.30, -0.52), "licht": farbe(s[5]), "kern": kern(s[6], ae) if not WUNDER.has(stern) else 0.012, "dunkel": stern == "sgra"}, true)
 	_himmel["s_" + id] = h
+
+
+static func _wunder_ort(id: String, s: Array) -> void:
+	var loch := id == "sgra"
+	var art := "loch" if loch else "nebel"
+	var gross := LOCH_NAH if loch else NEBEL_GROSS
+	var km: float = float(s[6]) * (LOCH_NAH / LOCH_GROSS if loch else LJ_KM)
+	_orte[id] = {"name": s[0], "himmel": "s_" + id, "musik": "pluto" if loch else ("eis" if id in ["ring", "helix"] else "orbit"), "art": s[7], "fakt": s[8], "ehrlich": WUNDER_EHRLICH[art], "system": id,
+		"koerper": [[s[0], "haupt", km, []]], "rand": float(s[6]) if loch else 0.0}
+	var f := farbe(s[5])
+	var licht: Vector3 = {"orion": Vector3(0.9, 0.5, 0.6), "ring": Vector3(0.6, 0.6, 0.7), "helix": Vector3(0.8, 0.5, 0.4), "krebs": Vector3(0.5, 0.75, 0.7), "carina": Vector3(0.9, 0.6, 0.4), "saeulen": Vector3(0.7, 0.6, 0.6), "sgra": Vector3(0.9, 0.6, 0.35)}[id]
+	_himmel["s_" + id] = {"stern": s[5], "wunder": art, "bild": id, "radius": gross, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(0.40, -0.17, -0.90), "ohne_sonne": true, "licht": f, "system": id,
+		"dunkel": true, "schein": licht * 0.30, "stein_a": Vector3(0.44, 0.42, 0.40), "stein_b": Vector3(0.36, 0.36, 0.37)}
 
 
 static func _planet_ort(id: String, p: Array) -> void:
@@ -192,6 +231,22 @@ static func ist_stern(id: String) -> bool:
 	return himmel("s_" + id).has("stern")
 
 
+## "nebel", "loch" oder leer
+static func wunder(id: String) -> String:
+	return himmel("s_" + id).get("wunder", "")
+
+
+## Alles, wohin man ausserhalb des eigenen Systems fliegen kann, ohne die Sonne.
+static func alle() -> Array[String]:
+	var l: Array[String] = []
+	l.assign(STERNE.keys() + WUNDER.keys())
+	return l
+
+
+static func zeile(stern: String) -> Array:
+	return STERNE[stern] if STERNE.has(stern) else WUNDER[stern]
+
+
 static func zu(id: String) -> String:
 	return ZU.get(id, "zu %s" % ort(id).get("name", ""))
 
@@ -233,7 +288,7 @@ static func farbe(temp: float) -> Color:
 static func platz(stern: String) -> Vector3:
 	if stern == "sonne":
 		return Vector3.ZERO
-	var s: Array = STERNE[stern]
+	var s := zeile(stern)
 	var a := deg_to_rad(s[1])
 	var d := deg_to_rad(s[2])
 	return Vector3(cos(d) * cos(a), sin(d), -cos(d) * sin(a)) * float(s[3])

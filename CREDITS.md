@@ -29,6 +29,13 @@
 | Andere Sterne: Orte, Entfernungen, Helligkeiten; Sternenhimmel bei anderen Sternen (`netze/sterne_*.res`) | HYG-Datenbank v4.1 von David Nash (Hipparcos, Yale Bright Star, Gliese): https://github.com/astronexus/HYG-Database, umgerechnet mit `werkzeuge/sternhimmel_rechnen.py` | CC BY-SA 4.0, das gilt auch für die Dateien `netze/sterne_*.res` |
 | Planeten anderer Sterne: Abstand, Umlaufzeit, Radius | Open Exoplanet Catalogue: https://github.com/OpenExoplanetCatalogue/open_exoplanet_catalogue; Barnards Stern: Basant u. a. 2025 (ApJL 982 L1); Teegarden d: Dreizler u. a. 2024 (A&A 684 A117); Epsilon Eridani b: Thompson u. a. 2025 (arXiv 2502.20561) | MIT, sonst Zahlenwerte |
 | Aussehen der Planeten anderer Sterne (`fremd_*.jpg`) und Oberfläche der Sterne (`sternkorn.jpg`) | selbst erzeugt mit `werkzeuge/fremdwelten_erzeugen.py`, **frei erfunden**: Es gibt keine Fotos | eigenes Werk |
+| Orionnebel | Weltraumteleskop Hubble, auf science.nasa.gov | NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team, frei verwendbar mit Nennung |
+| Krebsnebel | Weltraumteleskop Hubble, auf science.nasa.gov | NASA, ESA, J. Hester and A. Loll (Arizona State University), frei verwendbar mit Nennung |
+| Ringnebel | Weltraumteleskop Hubble, auf science.nasa.gov | NASA, ESA and the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration, frei verwendbar mit Nennung |
+| Helixnebel | Weltraumteleskop Hubble, auf science.nasa.gov | NASA, ESA, C.R. O'Dell (Vanderbilt University), M. Meixner and P. McCullough (STScI), frei verwendbar mit Nennung |
+| Carinanebel („Kosmische Klippen“, NGC 3324) | James-Webb-Weltraumteleskop, auf science.nasa.gov | NASA, ESA, CSA, STScI, frei verwendbar mit Nennung |
+| Säulen der Schöpfung | James-Webb-Weltraumteleskop, auf science.nasa.gov | NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale (STScI), Anton Koekemoer (STScI), Alyssa Pagan (STScI), frei verwendbar mit Nennung |
+| Räumliche Form der Nebel (`netze/nebel_*.res`), Lichtbahnen und Gasscheibe des Schwarzen Lochs | selbst gerechnet mit `werkzeuge/nebel_backen.py`. Die Tiefe der Nebel ist geschätzt, die Sterne darin und ein Teil der Sterne am Himmel ferner Orte sind erfunden. Die Lichtbahnen folgen der Schwarzschild-Metrik | eigenes Werk |
 | Namensschilder der Planeten | selbst erzeugt mit `werkzeuge/schilder_malen.gd` aus der Schrift des Spiels | siehe Schrift |
 | Musik und alle Klänge | selbst erzeugt mit `werkzeuge/toene_erzeugen.py` und `werkzeuge/musik_erzeugen.py` | eigenes Werk |
 | App-Symbol, TV-Kachel | selbst erzeugt mit `werkzeuge/grafik_erzeugen.py` | eigenes Werk |

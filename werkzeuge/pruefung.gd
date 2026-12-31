@@ -1069,6 +1069,15 @@ func _frei_waehlen(f: Seite, anfang: String) -> bool:
 		f._ok_kurz()
 	if f._auswahl == null:
 		return false
+	if f._karte != null: # In der Sternkarte fuehrt das Steuerkreuz hin, wie bei einem Spieler.
+		var weg := _kartenweg(f, f._auswahl_nr, f._erkunden.wahl().find_custom(func(x: Array) -> bool: return x[0] == anfang))
+		for n: String in weg[0]:
+			f.aktion(n)
+		if weg[1]:
+			f._ok_kurz()
+		else:
+			f.aktion("zurueck")
+		return weg[1]
 	for i in 24:
 		if (f._erkunden.wahl()[f._auswahl_nr][0] as String).begins_with(anfang):
 			f._ok_kurz()
@@ -1076,6 +1085,22 @@ func _frei_waehlen(f: Seite, anfang: String) -> bool:
 		f.aktion("rechts")
 	f.aktion("zurueck")
 	return false
+
+
+## Kuerzester Weg mit dem Steuerkreuz: [Tasten, gefunden]
+func _kartenweg(f: Seite, von: int, nach: int) -> Array:
+	var wege := {von: []}
+	var offen := [von]
+	while not offen.is_empty():
+		var i: int = offen.pop_front()
+		if i == nach:
+			return [wege[i], true]
+		for n in ["links", "rechts", "hoch", "runter"]:
+			var j: int = f._karte.nachbar(i, n)
+			if not wege.has(j):
+				wege[j] = (wege[i] as Array) + [n]
+				offen.append(j)
+	return [[], false]
 
 
 func _frei_bis(f: Seite, bedingung: Callable, hoechstens: float) -> float:
@@ -1498,7 +1523,7 @@ func _sterne(liste: PackedStringArray) -> void:
 		for i in range(0, 400, 4):
 			best = minf(best, p[i].angle_to(Sterne.platz(s)))
 		_soll(best < 0.01, "%s steht richtig am Himmel (%.2f Grad daneben)" % [s, rad_to_deg(best)])
-	for id: String in Sterne.PLANETEN.keys() + Sterne.STERNE.keys() + Sterne.BEGLEITER.keys():
+	for id: String in Sterne.PLANETEN.keys() + Sterne.alle() + Sterne.BEGLEITER.keys():
 		if Sterne.ort(id).get("fakt", "") == "" or Wegweiser.nummer(Sterne.ort(id)["name"]) < Wegweiser.NAMEN.size():
 			_soll(false, "%s: Angaben fehlen" % id)
 	var f := _frei_neu("erde")
@@ -1508,17 +1533,46 @@ func _sterne(liste: PackedStringArray) -> void:
 	var nr := w.wahl().find_custom(func(x: Array) -> bool: return x[0] == "sterne")
 	f._auswahl_nr = nr
 	f._auswahl_nehmen()
-	_soll(f._auswahl != null and w.sternliste and f._auswahl_name.text.contains("Proxima") and w.wahl().size() == 25, "Liste der Sterne: %d Eintraege, zuerst %s" % [w.wahl().size() - 1, f._auswahl_name.text])
-	f._auswahl_nr = w.wahl().size() - 1
-	f._auswahl_nehmen()
-	_soll(f._auswahl != null and not w.sternliste, "und wieder zurueck")
-	f._auswahl_aus()
+	_soll(f._auswahl != null and w.sternliste and f._auswahl_name.text.contains("Proxima") and w.wahl().size() == 31 and f._karte != null, "Sternkarte: %d Ziele, zuerst %s" % [w.wahl().size(), f._auswahl_name.text])
+	f.aktion("zurueck")
+	_soll(f._auswahl == null and f._karte == null and not w.sternliste, "Zurueck schliesst die Karte")
+	# Von jedem Ort aus muss das Steuerkreuz zu jedem Ziel fuehren, und die Punkte duerfen nicht aufeinander liegen.
+	for s: String in ["sonne"] + Sterne.alle():
+		var namen: Array[String] = []
+		namen.assign((["sonne"] + Sterne.alle()).filter(func(x: String) -> bool: return x != s))
+		f._karte = Sternkarte.new()
+		add_child(f._karte)
+		f._karte.fuellen(namen, s)
+		var laengster := 0
+		var eng := INF
+		var draussen := 0
+		for i in namen.size():
+			var weg := _kartenweg(f, 0, i)
+			laengster = maxi(laengster, weg[0].size() if weg[1] else 999)
+			var p_: Vector2 = f._karte.ziele[i][2]
+			draussen += 0 if Rect2(90, 100, 1740, 630).has_point(p_) else 1
+			for j in i:
+				eng = minf(eng, p_.distance_to(f._karte.ziele[j][2]))
+		if laengster > 14 or eng < 22.0 or draussen > 0 or s in ["sonne", "sgra"]:
+			_soll(laengster <= 14 and eng >= 22.0 and draussen == 0, "Karte ab %s: hoechstens %d Tasten, engster Abstand %.0f, %d draussen, %d Namen" % [s, laengster, eng, draussen, f._karte._namen.size()])
+		f._karte.free()
+		f._karte = null
 	var einer := func() -> bool: return w.get_children().filter(func(k: Node) -> bool: return k is Himmel and k.visible).size() == 1 and w.lage.is_finite() and w.ort.is_finite()
 	for s in liste:
 		w.sternliste = true
 		var gut := _frei_waehlen(f, "warp:" + s)
 		w.sternliste = false
-		var t := _frei_bis(f, func() -> bool: return w.platz == s and w.phase == Erkundung.FLUG, 20.0)
+		var zahlen := PackedStringArray()
+		var steht := [0.0, 0.0] # laengster Stillstand der Anzeige ab dem Sprung
+		var t := _frei_bis(f, func() -> bool:
+			if w.phase in [Erkundung.SPRUNG, Erkundung.REISE, Erkundung.ANKUNFT]:
+				var z: String = w.anzeige()[0]
+				steht[0] = steht[0] + 1.0 / 60.0 if not zahlen.is_empty() and zahlen[-1] == z else 0.0
+				steht[1] = maxf(steht[1], steht[0])
+				if steht[0] == 0.0:
+					zahlen.append(z)
+			return w.platz == s and w.phase == Erkundung.FLUG, 20.0)
+		_soll(zahlen.size() > 60 and steht[1] < 0.8, "%s: Entfernung zaehlt herunter, %d Werte von %s bis %s, laengster Halt %.1f s" % [s, zahlen.size(), zahlen[0], zahlen[-1], steht[1]])
 		_frei_bis(f, func() -> bool: return false, 0.5)
 		_soll(gut and w.platz == s and w.am_stern and w.system.stern == s and t > 9.5 and t < 16.6 and einer.call(), "%s: %s, Ankunft nach %.1f s" % [s, w._warp_weit, t])
 		await get_tree().process_frame
@@ -1531,12 +1585,21 @@ func _sterne(liste: PackedStringArray) -> void:
 			w._gier = Erkundung._gier_aus(w.lage)
 			f._process(1.0 / 60.0)
 		var nah := w.wo().distance_to(w._hauptkoerper()) / float(w._haupt()["radius"])
-		_soll(nah > 1.3 and nah < 1.5 and w.platz == s, "%s: haelt Abstand (%.2f Radien)" % [s, nah])
+		if Sterne.wunder(s) == "nebel":
+			_soll(nah < 0.5 and w.platz == s, "%s: Flug bis in die Mitte (%.2f Radien)" % [s, nah])
+			w.lage = Erkundung._blick(Vector3(0.3, 0.1, -1).normalized()) # und auf der anderen Seite wieder hinaus
+			w._nick = asin(clampf(-w.lage.z.y, -1.0, 1.0))
+			w._gier = Erkundung._gier_aus(w.lage)
+			_frei_bis(f, func() -> bool: return false, 25.0)
+			_soll(w.platz == s and einer.call() and w.wo().distance_to(w._hauptkoerper()) > 1500.0, "%s: und wieder hinaus" % s)
+		else:
+			_soll(nah > 1.3 and nah < 1.5 and w.platz == s, "%s: haelt Abstand (%.2f Radien)" % [s, nah])
 		w.automatik = true
 		w.kmh = 350000
 		for id: String in w.system.ziele:
 			gut = _frei_waehlen(f, "warp:" + id)
 			t = _frei_bis(f, func() -> bool: return w.platz == id and w.phase == Erkundung.FLUG, 20.0)
+			var schritte := ["gewaehlt %s, Ort %s, ein Himmel %s" % [gut, w.platz, einer.call()]]
 			gut = gut and w.platz == id and einer.call()
 			await get_tree().process_frame
 			var was := ""
@@ -1544,6 +1607,7 @@ func _sterne(liste: PackedStringArray) -> void:
 				_frei_waehlen(f, "hinab:0")
 				_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 15.0)
 				gut = gut and w.ebene == 0 and w.gelaende.visible
+				schritte.append("unten %s" % gut)
 				if w.fester_boden():
 					for i in 6:
 						if w.phase == Erkundung.FLUG:
@@ -1552,6 +1616,7 @@ func _sterne(liste: PackedStringArray) -> void:
 					_frei_bis(f, func() -> bool: return w.phase == Erkundung.GELANDET, 20.0)
 					was = ", gelandet"
 					gut = gut and w.phase == Erkundung.GELANDET
+					schritte.append("gelandet %s" % gut)
 					_frei_waehlen(f, "abheben")
 					_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 8.0)
 				_frei_waehlen(f, "hinauf")
@@ -1559,6 +1624,8 @@ func _sterne(liste: PackedStringArray) -> void:
 				gut = gut and w.ebene < 0 and w.gelaende == null
 			else:
 				gut = gut and w.am_stern
+			if not gut:
+				was += ", %s, Ebene %d, Gelaende %s" % ["; ".join(schritte), w.ebene, w.gelaende]
 			_soll(gut and t < 15.2, "  %s nach %.1f s%s" % [id, t, was])
 		print("  Speicher %.0f MB, Grafik %.0f MB, %d Himmel, %d Boeden" % [OS.get_static_memory_usage() / 1e6, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, w._himmel_lager.size(), w._boden_lager.size()])
 	_frei_waehlen(f, "warp:erde")
@@ -1581,6 +1648,21 @@ func _sternfotos(orte: PackedStringArray) -> void:
 			_soll(f._auswahl != null, "Sternliste offen")
 			await _foto("%s_0" % id, false)
 			f._auswahl_aus()
+			if Sterne.wunder(id) != "": # Mittendrin oder dicht davor, dazu in 3D
+				w._abstand_halten(id, 0.0, w._radius_km(id) * (0.32 if Sterne.wunder(id) == "nebel" else 1.4))
+				_frei_zeigen(f, w._richtung_zu(id))
+				await _foto("%s_3" % id, false)
+				Einstellungen.stereo = true
+				_haupt.stereo.anwenden()
+				_frei_bis(f, func() -> bool: return false, 0.2)
+				await _foto("%s_4" % id, true)
+				w.sternliste = true
+				f._auswahl_an()
+				_frei_bis(f, func() -> bool: return false, 0.2)
+				await _foto("%s_5" % id, true)
+				f._auswahl_aus()
+				Einstellungen.stereo = false
+				_haupt.stereo.anwenden()
 			if w.system.ziele.size() > 0:
 				_frei_zeigen(f, w._richtung_zu(w.system.ziele[0] if w.system.ziele[0] != id else w.system.stern))
 				await _foto("%s_2" % id, false)

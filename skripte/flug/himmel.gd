@@ -93,6 +93,10 @@ var sonnenmass := 1.0
 ## Leuchtet dieser Himmel selbst, weil hier ein Stern steht? Dazu der Schein um einen Begleitstern.
 var _glut: ShaderMaterial
 var _korona: MeshInstance3D
+## Schwarzes Loch: seine Scheibe und die Sterne dahinter
+var _loch: ShaderMaterial
+## In der Mitte steht kein Stern, der leuchtet.
+var _dunkel := false
 var _stern: ShaderMaterial
 
 
@@ -126,8 +130,11 @@ func _sterne() -> void:
 	var k := _koerper(load("res://netze/milchstrasse.res"), "milchstrasse", {"bild": load("res://grafik/milchstrasse.jpg")}, Vector3.ZERO, _fern)
 	k.material_override.render_priority = 20
 	_milch = k.material_override
+	k.visible = werte(art).get("wunder", "") != "loch" # Mitten in der Milchstrasse gibt es kein Band am Himmel, dort stehen ringsum Sterne.
 	var stern: String = werte(art).get("system", "sonne")
-	k = _koerper(load("res://netze/sterne.res" if stern == "sonne" else "res://netze/sterne_%s.res" % stern), "sterne", {}, Vector3.ZERO, _fern)
+	k = _koerper(load("res://netze/sterne.res" if stern == "sonne" else "res://netze/sterne_%s.res" % stern), "sterne" if werte(art).get("wunder", "") != "loch" else "sterne_loch", {}, Vector3.ZERO, _fern)
+	if werte(art).get("wunder", "") == "loch":
+		k.material_override.set_shader_parameter("groesse", 0.010)
 	k.material_override.render_priority = -20
 	_stern = k.material_override
 
@@ -135,12 +142,15 @@ func _sterne() -> void:
 ## Planet nach der Tabelle ORTE. Das Netz zeigt mit -Z zum Betrachter, dort ist die Mitte der Karte.
 func _ort(o: Dictionary) -> void:
 	var hin: Vector3 = (o.get("hin", Vector3.DOWN) as Vector3).normalized()
-	if o.has("stern"):
+	_dunkel = o.get("dunkel", false)
+	if o.has("wunder"):
+		_wunder(o, hin * ERDE_WEIT)
+	elif o.has("stern"):
 		_planet = _koerper(_kugel(o["radius"], 80, 40), "stern", {"korn": load("res://grafik/sternkorn.jpg"), "farbe": Sterne.farbe(o["stern"])}, hin * ERDE_WEIT, self)
 		_planet.material_override.render_priority = 5
 		_glut = _planet.material_override
 		if not o.has("ohne_sonne"):
-			_korona = _koerper(QuadMesh.new(), "schein", {"farbe": Sterne.farbe(o["stern"]), "kern": 0.4}, _planet.position, self)
+			_korona = _koerper(QuadMesh.new(), "schein", {"farbe": Sterne.farbe(o["stern"]), "kern": 0.20}, _planet.position, self)
 			_korona.scale = Vector3.ONE * float(o["radius"]) * 5.0
 			_korona.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
 	if o.has("karte"):
@@ -170,6 +180,53 @@ func _ort(o: Dictionary) -> void:
 	for m: Array in o.get("monde", []):
 		_kugelbild(m[0], m[1], (m[2] as Vector3).normalized() * m[3], 0.0, {"hell": 0.95, "weich": 0.05})
 	_schein = [hin, o["schein"], o["stein_a"], o["stein_b"]]
+
+
+func _wunder(o: Dictionary, wo: Vector3) -> void:
+	if o["wunder"] == "loch":
+		_planet = _koerper(QuadMesh.new(), "loch", {"bahnen": load("res://grafik/lichtbahnen.res"), "gas": load("res://grafik/gasscheibe.jpg")}, wo, self)
+		_planet.basis = Basis.from_euler(Vector3(0.05, 0.0, 0.16)).scaled(Vector3.ONE * Sterne.LOCH_GROSS)
+		_planet.custom_aabb = AABB(Vector3.ONE * -40.0, Vector3.ONE * 80.0)
+		_planet.material_override.render_priority = 6
+		_loch = _planet.material_override
+		return
+	var n: String = o["bild"]
+	_planet = _koerper(load("res://netze/nebel_%s.res" % n), "nebel", {"bild": load(bilddatei("nebel_" + n))}, wo, self)
+	_planet.basis = Basis.looking_at(-wo.normalized(), Vector3.UP, true)
+	_planet.material_override.render_priority = 6
+	# Eigene Sterne im Nebel, damit man beim Hindurchfliegen sieht, wie man vorankommt. Ihre Orte sind erfunden.
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(n)
+	var p := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var gr := PackedVector2Array()
+	var f := PackedColorArray()
+	var idx := PackedInt32Array()
+	for i in 220:
+		var v := Vector3(r.randfn(), r.randfn(), r.randfn() * 0.8) * float(o["radius"]) * 0.42
+		var c := Color(0.74, 0.84, 1.0).lerp(Color(1.0, 0.82, 0.62), r.randf())
+		c.a = 0.25 + 0.7 * pow(r.randf(), 3.0)
+		for e: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+			p.append(v)
+			uv.append(e)
+			gr.append(Vector2(0.8 + 2.2 * (c.a - 0.25), 0))
+			f.append(c)
+		idx.append_array([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = gr
+	a[Mesh.ARRAY_COLOR] = f
+	a[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	_koerper(m, "sterne", {}, wo, self).material_override.render_priority = 7
+
+
+## Manche Bilder brauchen Deckkraft und sind darum kein jpg.
+static func bilddatei(n: String) -> String:
+	return "res://grafik/%s.%s" % [n, "webp" if n in ["nebel_carina", "nebel_saeulen"] else "jpg"]
 
 
 ## Die Ringe des Uranus: wenige schmale, dunkle Linien, die aeusserste am kraeftigsten.
@@ -327,7 +384,7 @@ func koerper_zeigen(an: bool, ausser: Node3D = null) -> void:
 
 func ferne_zeigen(sterne: bool, sonne_: bool) -> void:
 	_fern.visible = sterne
-	sonnenfleck.visible = sonne_
+	sonnenfleck.visible = sonne_ and not _dunkel
 
 
 ## Der Knoten, der an dieser Stelle steht.
@@ -359,6 +416,11 @@ func sterne_folgen(kamera: Vector3) -> void:
 	if not _fern.is_inside_tree():
 		return # Unter dem Tageshimmel gibt es keine Sterne.
 	_fern.global_position = kamera
+	if _loch != null:
+		var zu := _planet.global_position - kamera
+		var weit := zu.length() / _planet.global_basis.x.length()
+		_stern.set_shader_parameter("loch", Vector4(zu.x, zu.y, zu.z, 0.0) / zu.length() + Vector4(0, 0, 0, 2.0 / maxf(weit, 3.0)))
+		_loch.set_shader_parameter("zeit", fmod(Time.get_ticks_msec() / 1000.0 * 0.12, TAU))
 
 
 ## Mitte des Planeten im Raum.

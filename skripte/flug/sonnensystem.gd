@@ -55,7 +55,9 @@ func _init(unix := Time.get_unix_time_from_system(), stern_ := "sonne") -> void:
 
 ## Kreisbahnen mit echtem Abstand und echter Umlaufzeit. Wo auf ihrer Bahn die Planeten gerade stehen, ist geschaetzt.
 func _anderer_stern() -> void:
-	var weit_ := 4.0 * Erkundung.LEINE * float(Sterne.STERNE[stern][6]) * Sterne.SONNE_KM / Sterne.GROSS
+	var weit_ := 4.0 * Erkundung.LEINE * float(Sterne.STERNE[stern][6]) * Sterne.SONNE_KM / Sterne.GROSS if Sterne.STERNE.has(stern) else 0.0
+	if weit_ == 0.0: # Nebel oder Schwarzes Loch
+		weit_ = 4.0 * Erkundung.LEINE * float(Sterne.ort(stern)["koerper"][0][2]) / float(Sterne.himmel("s_" + stern)["radius"])
 	for tafel: Dictionary in [Sterne.PLANETEN, Sterne.BEGLEITER]:
 		for id: String in tafel:
 			var p: Array = tafel[id]
@@ -136,11 +138,19 @@ func weit(a: String, b: String) -> String:
 
 
 static func worte(d: float) -> String:
+	if d >= 0.1 * Sterne.LJ_KM:
+		return lichtjahre(d / Sterne.LJ_KM)
 	if d < 1e6:
 		return "%d.000 km" % roundi(d / 1000.0)
 	if d < 1e9:
 		return "%d Mio. km" % roundi(d / 1e6)
 	return "%s Mrd. km" % ("%.1f" % (d / 1e9)).replace(".", ",")
+
+
+static func lichtjahre(lj: float) -> String:
+	if lj >= 1000.0:
+		return "%s Lichtjahre" % Erkundung.punkte_zahl(roundi(lj))
+	return ("%.1f Lichtjahre" % lj if lj < 100.0 else "%d Lichtjahre" % roundi(lj)).replace(".", ",")
 
 
 ## Dreht das Sonnensystem so in den Raum des Spiels, dass die Sonne von diesem Ort aus genau dort steht, wo sein Himmel sie zeigt.

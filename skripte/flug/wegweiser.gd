@@ -161,7 +161,7 @@ static func nummer(name_: String) -> int:
 
 static func alle_namen() -> Array[String]:
 	var l := NAMEN.duplicate()
-	for tafel: Dictionary in [Sterne.STERNE, Sterne.BEGLEITER, Sterne.PLANETEN]:
+	for tafel: Dictionary in [Sterne.STERNE, Sterne.BEGLEITER, Sterne.PLANETEN, Sterne.WUNDER]:
 		for id: String in tafel:
 			l.append(Sterne.ort(id)["name"])
 	return l

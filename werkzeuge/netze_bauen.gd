@@ -39,6 +39,10 @@ func _init() -> void:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		var ziel := "res://netze/%s.res" % n.get_basename()
 		print(ziel, " ", error_string(ResourceSaver.save(m, ziel, ResourceSaver.FLAG_COMPRESS)), " ", m.get_aabb().size)
+	if FileAccess.file_exists(quelle.path_join("lichtbahnen.f32")):
+		var b := Image.create_from_data(256, 192, false, Image.FORMAT_RF, FileAccess.get_file_as_bytes(quelle.path_join("lichtbahnen.f32")))
+		b.convert(Image.FORMAT_RH) # Halbe Genauigkeit kann auch der schwache Grafikchip weich ablesen.
+		print("Lichtbahnen ", error_string(ResourceSaver.save(ImageTexture.create_from_image(b), "res://grafik/lichtbahnen.res", ResourceSaver.FLAG_COMPRESS)))
 	for n in DirAccess.get_files_at(quelle):
 		if n.begins_with("sterne") and n.ends_with(".bin"):
 			_sterne(quelle.path_join(n))

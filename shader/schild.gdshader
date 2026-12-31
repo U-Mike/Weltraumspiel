@@ -11,7 +11,7 @@ void vertex() {
 	vec2 weg = VERTEX.xy * vec2(0.5120, 0.1020) * INSTANCE_CUSTOM.z + vec2(0.0, INSTANCE_CUSTOM.y);
 	v.xy += weg * -v.z * 0.4663; // Tangens des halben Sichtfelds
 	POSITION = PROJECTION_MATRIX * v;
-	UV = (vec2(mod(nr, 4.0), floor(nr * 0.25)) + UV) * vec2(0.25, 0.0498047);
+	UV = (vec2(mod(nr, 4.0), floor(nr * 0.25)) + UV) * vec2(0.25, 0.0332031);
 	farbe = vec4(COLOR.rgb, INSTANCE_CUSTOM.w * ferne);
 }
 void fragment() {

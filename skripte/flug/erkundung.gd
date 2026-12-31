@@ -156,6 +156,9 @@ var _koerper_an := true
 ## Beim Warp aus dem Fernflug heraus: Das Ziel ist schon als Kugel zu sehen und bleibt vor dem Schiff stehen.
 var _fern_halt := false
 var _warp_weit := ""
+## Entfernung zu Beginn des Warps und was davon noch uebrig ist, in Kilometern
+var _warp_km := 0.0
+var _rest_km := 0.0
 ## Mehrere Ziele dicht beieinander, zum Beispiel die inneren Planeten von Neptun aus. Dann fragt OK lieber nach.
 var _mehrere := false
 var _streckung := 1.0
@@ -237,7 +240,7 @@ func _system_setzen(id: String) -> void:
 		return
 	system = neu
 	_nachbarn.clear()
-	for s: String in ["sonne"] + Sterne.STERNE.keys():
+	for s: String in ["sonne"] + Sterne.alle():
 		if s != system.stern:
 			_nachbarn[s] = (Sterne.platz(s) - Sterne.platz(system.stern)).normalized()
 
@@ -357,7 +360,7 @@ func _warp_bauen() -> void:
 
 ## Jeden Shader, der spaeter irgendwo vorkommt, schon beim Laden uebersetzen lassen.
 func _shader_vorwaermen() -> void:
-	for s: String in ["boden", "dom", "planet", "luft", "erde", "mond", "saturn", "saturnringe", "saturnringe_fern", "kartenring", "stern", "fontaene", "netz", "brocken", "milchstrasse", "sterne"]:
+	for s: String in ["boden", "dom", "planet", "luft", "erde", "mond", "saturn", "saturnringe", "saturnringe_fern", "kartenring", "stern", "nebel", "loch", "sterne_loch", "fontaene", "netz", "brocken", "milchstrasse", "sterne"]:
 		var k := Himmel._koerper(QuadMesh.new(), s, {}, Vector3.ZERO, self)
 		k.visible = false
 		_spaeter_dabei(k)
@@ -371,7 +374,9 @@ func _ankunftslage(id: String, liste: Array[Dictionary]) -> Dictionary:
 	var zu: Vector3 = (k["ort"] as Vector3).normalized()
 	var r: float = k["radius"]
 	var wo := Vector3.ZERO
-	if orts_werte(id)["himmel"] == "saturn" and r > 1000.0:
+	if Sterne.wunder(id) != "":
+		wo = zu * (-1900.0 if Sterne.wunder(id) == "nebel" else -900.0) # So passt das Ganze ins Bild.
+	elif orts_werte(id)["himmel"] == "saturn" and r > 1000.0:
 		wo = Vector3(0, 420, 260)
 	elif r <= 1000.0:
 		# Kleine Koerper: naeher heran. Beim Enceladus steht dann der Saturn dahinter.
@@ -430,7 +435,7 @@ func _koerper_lesen(id: String) -> Array[Dictionary]:
 	var art: String = orts_werte(id)["himmel"]
 	var o: Dictionary = Himmel.werte(art)
 	for k: Array in orts_werte(id)["koerper"]:
-		var d := {"name": k[0], "km": k[2], "ebenen": k[3], "platt": 1.0}
+		var d := {"name": k[0], "km": k[2], "ebenen": k[3], "platt": 1.0, "durch": o.get("wunder", "") == "nebel"}
 		if art == "erde":
 			d["ort"] = Himmel.ERDE.normalized() * Himmel.ERDE_WEIT if k[1] is String else Himmel.MOND.normalized() * 3000.0
 			d["radius"] = 1650.0 if k[1] is String else 115.0
@@ -550,7 +555,8 @@ func _ort_vorladen(id: String) -> void:
 ## Baut hoechstens einen Boden je Bild auf. Er bleibt unsichtbar, bis das Schiff dort ankommt.
 func _bauen_schritt() -> void:
 	for k in _aufwaermen_boden:
-		k.visible = false
+		# Was erst im letzten Augenblick fertig wurde, ist jetzt vielleicht schon in Gebrauch und muss sichtbar bleiben.
+		k.visible = k == gelaende or k == himmel
 	_aufwaermen_boden.clear()
 	if _zu_bauen.is_empty():
 		return
@@ -582,6 +588,11 @@ func _bilder(art: String) -> Array[String]:
 	var p: Array[String] = []
 	for n: String in BILDER.get(art, [o["karte"]] if o.has("karte") else []):
 		p.append("res://grafik/%s.jpg" % n)
+	if o.get("wunder", "") == "nebel":
+		p.append(Himmel.bilddatei("nebel_" + o["bild"]))
+		p.append("res://netze/nebel_%s.res" % o["bild"])
+	elif o.get("wunder", "") == "loch":
+		p.append_array(["res://grafik/lichtbahnen.res", "res://grafik/gasscheibe.jpg"])
 	if o.get("system", "sonne") != "sonne" and not o.has("dom"):
 		p.append("res://netze/sterne_%s.res" % o["system"])
 	for m: Array in o.get("monde", []):
@@ -618,23 +629,30 @@ func wahl() -> Array[Array]:
 		w.append(["warp:" + system.stern, "Warp:  %s" % orts_werte(system.stern)["name"], "%s     %s" % [Sonnensystem.worte(entfernung(system.stern)), orts_werte(system.stern)["art"]]])
 	if system.stern != "sonne":
 		w.append(["warp:erde", "Nach Hause:  Erde", _lichtjahre(Sterne.lichtjahre(system.stern, "sonne"))])
-	w.append(["sterne", "Andere Sterne", "%d Sterne, manche mit eigenen Planeten" % Sterne.STERNE.size()])
+	w.append(["sterne", "Sternkarte", "%d Sterne, %d Nebel und ein Schwarzes Loch" % [Sterne.STERNE.size(), Sterne.WUNDER.size() - 1]])
 	return w
 
 
-## Alle anderen Sterne, die naechsten zuerst.
+## Alle anderen Sterne, Nebel und das Schwarze Loch, die naechsten zuerst.
 func _wahl_sterne() -> Array[Array]:
 	var w: Array[Array] = []
 	var namen: Array = _nachbarn.keys()
 	namen.sort_custom(func(a: String, b: String) -> bool: return Sterne.lichtjahre(system.stern, a) < Sterne.lichtjahre(system.stern, b))
 	for s: String in namen:
 		w.append(["warp:" + s, "Warp:  %s" % orts_werte(s)["name"], "%s     %s%s" % [_lichtjahre(Sterne.lichtjahre(system.stern, s)), orts_werte(s)["art"], Sterne.planetenzahl(s)]])
-	w.append(["zurueck", "Zurück zur ersten Liste", "Ziele hier in der Nähe"])
 	return w
 
 
+## Dieselbe Reihenfolge wie _wahl_sterne, nur die Kennungen.
+func wahl_kennungen() -> Array[String]:
+	var l: Array[String] = []
+	for x in _wahl_sterne():
+		l.append((x[0] as String).trim_prefix("warp:"))
+	return l
+
+
 static func _lichtjahre(lj: float) -> String:
-	return ("%.1f Lichtjahre" % lj if lj < 100.0 else "%d Lichtjahre" % roundi(lj)).replace(".", ",")
+	return Sonnensystem.lichtjahre(lj)
 
 
 ## Aendert sich, sobald eine schon geoeffnete Auswahl nicht mehr passt.
@@ -646,7 +664,7 @@ func lage_kurz() -> String:
 func vorauswahl() -> int:
 	var w := wahl()
 	if sternliste:
-		return 0
+		return maxi(w.find_custom(func(x: Array) -> bool: return x[0] == "warp:" + _stern_an), 0)
 	if ebene < 0 and phase == FLUG:
 		var n := "warp:" + system.ziele[(system.ziele.find(platz) + 1) % system.ziele.size()] if not system.ziele.is_empty() else "sterne"
 		if _anvisiert != "":
@@ -730,7 +748,7 @@ func _stern_suchen() -> void:
 			if c > best:
 				best = c
 				neu = s
-		for k in koerper: # Hinter einem Planeten oder dicht daneben waere der Name nicht zu lesen.
+		for k in (koerper if Sterne.wunder(platz) != "nebel" else [] as Array[Dictionary]): # Hinter einem Planeten oder dicht daneben waere der Name nicht zu lesen.
 			var zu: Vector3 = (k["ort"] as Vector3) - wo()
 			if neu != "" and zu.angle_to(_sternrichtung(neu)) < asin(clampf(float(k["radius"]) / zu.length(), 0.0, 1.0)) + 0.06:
 				neu = ""
@@ -742,7 +760,7 @@ func _stern_suchen() -> void:
 func _im_weg(von: Vector3, hin: Vector3, weit: float, ausser := -1, platz_ := 1.0) -> int:
 	var best := -1
 	for i in koerper.size():
-		if i == ausser:
+		if i == ausser or koerper[i].get("durch", false):
 			continue
 		var zu: Vector3 = (koerper[i]["ort"] as Vector3) - von
 		var vor := zu.dot(hin)
@@ -759,7 +777,7 @@ func waehlen(id: String) -> void:
 		"hinauf": _wechseln(_hinauf)
 		"tiefer": _hinab(unter, ebene + 1)
 		"hinab": _hinab(int(t[1]), 0)
-		"sterne", "zurueck": sternliste = t[0] == "sterne"
+		"sterne": sternliste = true
 		"warp":
 			ziel_id = t[1]
 			if ebene >= 0:
@@ -780,6 +798,9 @@ func _hinab(i: int, tiefe: int) -> void:
 	if ebene < 0:
 		_ab = (ort - (k["ort"] as Vector3)).normalized()
 	_warten_auf = k["ebenen"][tiefe]
+	if _warten_auf in _zu_bauen: # Vordraengeln: Laedt noch etwas von einem anderen Ort, soll das hier nicht darauf warten.
+		_zu_bauen.erase(_warten_auf)
+		_zu_bauen.push_front(_warten_auf)
 	Klang.effekt("schub", 0.7)
 	_wechseln(func() -> void: _unten_ankommen(i, tiefe))
 
@@ -1016,7 +1037,7 @@ func _werte_nachfuehren(delta: float) -> void:
 	var mehr := 1.5
 	if ebene < 0:
 		mehr = 3.0
-		f = 4.2 if fern and not am_stern else 1.0 + 3.2 * smoothstep(120.0, 1500.0, _ueber(koerper[naechster()], wo()))
+		f = 4.2 if fern and not am_stern else 3.0 if koerper[0].get("durch", false) else 1.0 + 3.2 * smoothstep(120.0, 1500.0, _ueber(koerper[naechster()], wo()))
 		if not fern and (_im_ring and orts_werte(platz)["himmel"] == "saturn" and absf(ort.y) < 120.0 or orts_werte(platz)["himmel"] == "guertel" and felder.hoechstens > 0):
 			f = minf(f, 1.5) # Zwischen Brocken braucht es Zeit zum Ausweichen.
 			mehr = 1.3
@@ -1100,6 +1121,12 @@ func tempo_text() -> String:
 func tempo_jetzt() -> String:
 	if phase in [WENDE, SPRUNG, REISE, ANKUNFT, HUEPFER]:
 		return "Warp 9"
+	if Sterne.wunder(platz) != "":
+		# Ein Nebel ist viele Lichtjahre gross. Mit km/h kaeme man nie voran, darum steht hier, wie schnell es wirklich geht.
+		var licht := tempo * _massstab() / 299792.458
+		if Sterne.wunder(platz) == "nebel":
+			return ("%.2f Lichtjahre/s" % (licht / 31557600.0)).replace(".", ",")
+		return ("%.1f × Lichttempo" % licht).replace(".", ",")
 	var stufe := 1000 if absf(kmh_ist) < 100000.0 else (10000 if absf(kmh_ist) < 1000000.0 else 100000)
 	return punkte_zahl(snappedi(roundi(kmh_ist), stufe)) + " km/h"
 
@@ -1155,6 +1182,8 @@ func _ablauf(delta: float) -> void:
 	if not _gehoert and _seit_ankunft > 1.2 and ebene < 0 and phase == FLUG:
 		_gehoert = true
 		funk.emit("BORDCOMPUTER", orts_werte(platz)["fakt"])
+		if orts_werte(platz).has("ehrlich"):
+			funk.emit("BORDCOMPUTER", orts_werte(platz)["ehrlich"])
 	match phase:
 		WENDE: _wende_schritt(delta)
 		SPRUNG: _sprung_schritt(delta)
@@ -1224,7 +1253,7 @@ func _scheinbar() -> float:
 ## Wie weit es vom Schiff bis zur Oberflaeche eines Ziels ist, in echten Kilometern.
 func entfernung(id: String) -> float:
 	if fern:
-		return maxf(_strecke(_p, _sternort(id)) - _radius_km(id), 0.0)
+		return maxf(_strecke(_p, _sternort(id)) - float(orts_werte(id).get("rand", _radius_km(id))), 0.0)
 	var nr := _koerper_nr(id)
 	if nr >= 0:
 		return _km_bis(nr)
@@ -1287,7 +1316,7 @@ func _fern_schritt(delta: float) -> void:
 	var weg := _strecke(_p, _fern_von)
 	_fern_weit = maxf(_fern_weit, weg)
 	var ganz := weg + _strecke(_p, _sternort(_anvisiert)) if _anvisiert != "" else maxf(weg * 2.0, FERN_KM)
-	var soll := sqrt(ganz * FERN_KM) / FERN_DAUER
+	var soll := ganz / minf(FERN_DAUER * sqrt(ganz / FERN_KM), 480.0) # laenger als 8 Minuten dauert mit vollem Schub kein Weg
 	_raffung = soll if _raffung <= 0.0 else _raffung * pow(soll / _raffung, 1.0 - exp(-1.5 * delta))
 	# Nah an einem Planeten laeuft alles langsamer, bis es am Rand zu dem Tempo passt, mit dem man dort fliegt.
 	var v := _raffung * q
@@ -1304,9 +1333,10 @@ func _fern_schritt(delta: float) -> void:
 	_abstand_halten(system.stern, 0.0, system.rand)
 	if Sterne.ist_stern(platz):
 		_heiss_rest -= delta
-		if _abstand_halten(platz, _radius_km(platz) * 1.35, 1e30) and _heiss_rest <= 0.0:
+		var wunder := Sterne.wunder(platz)
+		if _abstand_halten(platz, _radius_km(platz) * (1.35 if wunder != "nebel" else 0.03), 1e30) and _heiss_rest <= 0.0 and wunder != "nebel":
 			_heiss_rest = 25.0
-			funk.emit("BORDCOMPUTER", "Näher geht es nicht. Hier würde das Schiff schmelzen.")
+			funk.emit("BORDCOMPUTER", "Näher geht es nicht. Hier würde das Schiff schmelzen." if wunder == "" else "Näher geht es nicht. Von dort drinnen kommt nichts mehr zurück.")
 	var gross := _fern_wo()
 	if gross != platz:
 		_fern_umsteigen(gross)
@@ -1466,6 +1496,8 @@ func _fern_bild(delta: float) -> void:
 ## So gross ist die Sonne an den bekannten Orten gezeichnet, dazwischen gleitend. Ganz nah zaehlt ihre echte Groesse.
 func _sonnenkern(km: float) -> float:
 	var r := _radius_km(system.stern)
+	if Sterne.wunder(system.stern) != "":
+		return 0.012 # Mitten im Nebel steht nur ein kleiner Stern.
 	var echt := r / sqrt(maxf(km * km - r * r, r * r * 0.1)) / 0.2
 	return maxf(echt, _sonnenkern_gemalt(km / Sonnensystem.AE) if system.stern == "sonne" else 0.012)
 
@@ -1492,7 +1524,7 @@ func warpdauer(a: String, b: String) -> float:
 
 ## Zu anderen Sternen: der naechste 10 Sekunden, der fernste 15.
 static func sternwarpdauer(lj: float) -> float:
-	return clampf(lerpf(10.0, WARP_LANG, log(maxf(lj, 0.1) / 4.0) / log(863.0 / 4.0)), 10.0, WARP_LANG)
+	return clampf(lerpf(10.0, WARP_LANG, log(maxf(lj, 0.1) / 4.0) / log(26700.0 / 4.0)), 10.0, WARP_LANG)
 
 
 func _dauer_fuer(km: float) -> float:
@@ -1543,6 +1575,8 @@ func _warp_beginnen() -> void:
 		_winkel = maxf(_winkel, _scheinbar())
 	wegweiser.markieren(_schild_von(ziel_id))
 	_warp_weit = Sonnensystem.worte(entfernung(ziel_id)) if not woanders else _lichtjahre(Sterne.lichtjahre(system.stern, Sterne.stern_von(ziel_id)))
+	_warp_km = entfernung(ziel_id) if not woanders else Sterne.lichtjahre(system.stern, Sterne.stern_von(ziel_id)) * Sterne.LJ_KM
+	_rest_km = _warp_km
 	print("WARP %s  %s  %.1f s" % [ziel_id, _warp_weit, ganz])
 
 
@@ -1729,8 +1763,9 @@ func _ankunft_schritt(delta: float) -> void:
 	himmel.warp(_hin, 0.75 * (1.0 - smoothstep(0.34, 0.80, a)), 0.0, smoothstep(0.34, 0.65, a), smoothstep(0.40, 0.85, a))
 	var w := asin(clampf(float(koerper[0]["radius"]) / d, 0.0, 1.0))
 	if beim_stern:
-		himmel.sonne_setzen(_hin, tan(w) / 0.2)
-		wegweiser.sonne_w = w
+		var klein := Sterne.wunder(platz) != ""
+		himmel.sonne_setzen(_hin, tan(w) / 0.2 if not klein else 0.012)
+		wegweiser.sonne_w = w if not klein else 0.0024
 	else:
 		himmel.sonnenfleck.scale = Vector3.ONE * 2600.0 * maxf(smoothstep(0.34, 0.75, a), 0.01) * himmel.sonnenmass
 	himmel.stern_nah(w)
@@ -1781,7 +1816,7 @@ func _aufraeumen() -> void:
 			_boden_lager.erase(id)
 	_zu_bauen = _zu_bauen.filter(func(id: String) -> bool: return Sterne.stern_von(id) in ["sonne", system.stern])
 	for p: String in _vorrat.keys():
-		if p.contains("sterne_") and not p.ends_with("sterne_%s.res" % system.stern):
+		if p.contains("sterne_") and not p.ends_with("sterne_%s.res" % system.stern) or p.contains("nebel_") and not p.contains("nebel_" + system.stern):
 			_vorrat.erase(p)
 
 
@@ -2050,7 +2085,9 @@ static func zu(id: String) -> String:
 
 func anzeige() -> Array[String]:
 	if phase in [WENDE, SPRUNG, REISE, HUEPFER]:
-		return [_warp_weit, "bis %s" % orts_werte(ziel_id)["name"]]
+		return [_warp_rest(), "bis %s" % orts_werte(ziel_id)["name"]]
+	if phase == ANKUNFT:
+		return [_warp_rest(), "bis %s" % orts_werte(ziel_id)["name"]]
 	if phase != FLUG or _wechsel >= 0.0:
 		return ["", ""]
 	if ebene >= 0:
@@ -2068,8 +2105,49 @@ func anzeige() -> Array[String]:
 	return [_weit_text(_km_bis(i)), "über %s" % koerper[i]["name"]]
 
 
+## Waehrend des Warps zaehlt die Entfernung herunter, vom Sprung an bis zur Ankunft. Beim Ende passt sie zu der Zahl, die danach dort steht.
+func _warp_rest() -> String:
+	if phase == ANKUNFT:
+		# So, wie das Bild waechst, bis zu der Zahl, die gleich nach der Ankunft dort steht.
+		var bis := maxf(koerper[0]["ort"].distance_to(_ende["ort"]) * _massstab() - float(orts_werte(platz).get("rand", _radius_km(platz))), 1.0)
+		var e := 1.0 - pow(1.0 - clampf(_t / DAUER_ANKUNFT, 0.0, 1.0), 2.3)
+		return _rund(minf(exp(lerpf(log(maxf(_rest_km, bis)), log(bis), e)), _rest_km))
+	if phase == HUEPFER:
+		var a := clampf(_t / _dauer_reise, 0.0, 1.0)
+		return _rund(_warp_km * (1.0 - a * a * a * (a * (a * 6.0 - 15.0) + 10.0)))
+	var t := 0.0 if phase == WENDE else (_t if phase == SPRUNG else DAUER_SPRUNG + _t)
+	var s := clampf(t / (DAUER_SPRUNG + _dauer_reise), 0.0, 1.0)
+	_rest_km = maxf(_warp_km * (1.0 - 0.985 * s * s * (3.0 - 2.0 * s)), 0.0)
+	return _rund(_rest_km)
+
+
+## Sinnvoll gerundet: hoechstens drei Ziffern, die etwas sagen.
+static func _rund(km: float) -> String:
+	if km >= 0.1 * Sterne.LJ_KM:
+		var lj := km / Sterne.LJ_KM
+		if lj < 1.0:
+			return ("%.2f Lichtjahre" % lj).replace(".", ",")
+		return Sonnensystem.lichtjahre(snappedf(lj, 0.1) if lj < 100.0 else float(_ziffern(lj)))
+	if km >= 1e9:
+		return ("%.1f" % (km / 1e9)).replace(".", ",") + " Mrd. km" if km < 1e10 else "%s Mrd. km" % punkte_zahl(_ziffern(km / 1e9))
+	if km >= 1e7:
+		return "%s Mio. km" % punkte_zahl(_ziffern(km / 1e6))
+	if km >= 1e6:
+		return ("%.1f" % (km / 1e6)).replace(".", ",") + " Mio. km"
+	return "%s km" % punkte_zahl(_ziffern(km))
+
+
+static func _ziffern(w: float) -> int:
+	var stufe := 1
+	while w / stufe >= 1000.0:
+		stufe *= 10
+	return snappedi(roundi(w), stufe)
+
+
 ## So genau, dass die Zahl beim Fliegen staendig weiterlaeuft.
 static func _weit_text(km: float) -> String:
+	if km >= 0.1 * Sterne.LJ_KM:
+		return ("%.2f Lichtjahre" % (km / Sterne.LJ_KM)).replace(".", ",")
 	if km >= 1e6:
 		var stellen := 3 if km < 1e9 else 2
 		var ganz := floori(km / 1e6)
