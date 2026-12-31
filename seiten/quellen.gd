@@ -8,7 +8,7 @@ func start() -> void:
 	var z := [
 		["Erde, Wolken, Nacht", "NASA Earth Observatory, Blue Marble (R. Stöckli), Black Marble 2012 (mit NOAA)"],
 		["Mond", "NASA Scientific Visualization Studio, CGI Moon Kit (LRO)"],
-		["Sterne, Milchstraße", "NASA/Goddard SVS (Gaia DR2: ESA/Gaia/DPAC).  Von außen: NASA/JPL-Caltech/R. Hurt (SSC)"],
+		["Sterne, Milchstraße", "NASA/Goddard SVS, ESA/Gaia/DPAC.  Von außen: NASA/JPL-Caltech/R. Hurt"],
 		["Merkur", "MESSENGER: NASA/JHUAPL/Carnegie Institution of Washington"],
 		["Venus, Mars", "Mariner 10: NASA/JPL-Caltech.  Viking: NASA/JPL-Caltech/USGS"],
 		["Jupiter, Saturn, Ringe", "Cassini: NASA/JPL/Space Science Institute"],
