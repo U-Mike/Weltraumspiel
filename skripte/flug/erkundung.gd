@@ -1432,6 +1432,11 @@ func _da_sein() -> void:
 	angekommen.emit(platz)
 
 
+## Abstand zum naechsten Planeten. 1 = dort beginnt und endet der Fernflug.
+func weg_vom_planeten() -> float:
+	return _strecke(_p, _sternort(platz)) / (LEINE * _massstab())
+
+
 ## Zeigt den Planeten dieses Orts in seiner echten Groesse und alle anderen Punkte dort, wo sie von hier aus stehen.
 func _fern_bild(delta: float) -> void:
 	var zu := wo()
@@ -1440,7 +1445,9 @@ func _fern_bild(delta: float) -> void:
 	var w := _scheinbar()
 	var sonne := _nach(_sternort(system.stern))
 	var kern := _sonnenkern(sonne.length())
-	himmel.sonne_setzen(sonne.normalized(), kern)
+	# Im Orbit steht die Sonne so, wie man sie von der Mitte des Planeten aus sieht. Dicht am Stern ist das bis zu 1 Grad anders, darum sanft hinueber.
+	var frei := 1.0 if Sterne.ist_stern(platz) else smoothstep(1.0, 2.0, weg_vom_planeten())
+	himmel.sonne_setzen(himmel.sonne.lerp(sonne.normalized(), frei).normalized(), kern)
 	himmel.stern_nah(w)
 	wegweiser.sonne_w = atan(kern * 0.2)
 	# Ein Stern in der Mitte ist von weitem nur sein Lichtschein.

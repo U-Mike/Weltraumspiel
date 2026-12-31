@@ -210,6 +210,8 @@ Andere Sterne:
   beide Werkzeuge und `schilder_malen.tscn` laufen lassen (höchstens 80 Namen im Bild).
 - Echt sind Ort, Entfernung, Helligkeit, Farbe, Bahnabstand und Umlaufzeit. Geschätzt ist, wo ein Planet auf seiner Bahn gerade steht, ebenso die Radien der Planeten
   ohne gemessene Größe. Erfunden sind Aussehen und Landschaft, das sagt der Bordcomputer bei jedem Sinkflug.
+- Planeten eines Systems stehen von dort oft nur 1 bis 3 Grad auseinander (TRAPPIST-1). Angesteuert wird immer der Name, der an der Nase leuchtet. Die Prüfung muss darum
+  wirklich auf ihr Ziel zeigen. Im Orbit gilt die Sonnenrichtung der Planetenmitte, im Fernflug die des Schiffs, `_fern_bild` blendet dazwischen über.
 - Prüfung: `sterne[:STERN,…]` (alle Sterne und Planeten samt Landung, Speicher), `sternfotos:ORT,…`, `fernflug` geht auch zu Sternen, `texte`.
 
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):

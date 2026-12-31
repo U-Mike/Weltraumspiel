@@ -1410,7 +1410,13 @@ func _fernflug(x: PackedStringArray, bilder: bool) -> void:
 				hin = w._nach(w._sternort(nach)).normalized()
 			else:
 				w.ort = dort
-		w.lage = Erkundung._blick(hin) * Basis(Vector3.UP, 0.04)
+		# Etwas daneben zielen wie ein Mensch, aber nicht so, dass ein anderer Planet naeher an der Nase steht.
+		for daneben: float in [0.04, -0.04, 0.01, 0.0]:
+			w.lage = Erkundung._blick(hin) * Basis(Vector3.UP, daneben)
+			w._anvisiert = ""
+			w._ziel_suchen()
+			if w._anvisiert == w._schild_von(nach):
+				break
 		w._kamera_lage = w.lage
 		w._nick = asin(clampf(-w.lage.z.y, -1.0, 1.0))
 		w._gier = Erkundung._gier_aus(w.lage)
@@ -1451,7 +1457,7 @@ func _fernflug(x: PackedStringArray, bilder: bool) -> void:
 				await _foto("fern_%s_%s_9%d" % [von, nach, i], false)
 		_soll(da, "%s -> %s mit LT %.1f: angekommen nach %.0f s, %d verschiedene Zahlen" % [von, nach, lt, t, texte.size()])
 		_soll(hoch == 0 and verloren < 5, "Entfernung sinkt immer (%d-mal gestiegen, Ziel %d Bilder verloren)" % [hoch, verloren])
-		_soll(sprung < (2.0 if Sterne.ist_stern(nach) or Sterne.ist_stern(von) else 1.0) and w.lage.is_finite() and w.ort.is_finite(), "Himmel springt nicht: hoechstens %.2f Grad je Bild, teuerstes Bild %.0f ms" % [sprung, teuer])
+		_soll(sprung < 1.0 and w.lage.is_finite() and w.ort.is_finite(), "Himmel springt nicht: hoechstens %.2f Grad je Bild, teuerstes Bild %.0f ms" % [sprung, teuer])
 		if Sterne.ist_stern(nach):
 			_haupt.menue()
 			continue
