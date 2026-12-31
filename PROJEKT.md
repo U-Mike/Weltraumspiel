@@ -194,7 +194,7 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - **Neuer Wunsch:** „wäre es möglich, die komplette Milchstraße zu bereisen?“ Vorgeschlagen in drei Schritten: 1. etwa 20 bis 30 bekannte Nachbarsterne, einige mit
   Planeten, 2. Sternkarte, Nebel und das Schwarze Loch, 3. die ganze Milchstraße mit erzeugten Sternen und Blick von außen. Antwort: „brich den bau ab und beginne gleich“.
   Der Bau 45 (0.1.45) wurde darum abgebrochen, seine Neuerungen kommen mit der nächsten Version. Erfundenes wird im Spiel als erfunden gekennzeichnet.
-- **Schritt 1 der Milchstraße (gebaut am 31.12.2026, wartet auf den Test des Nutzers):** die Sonne, 24 andere Sterne (4 bis 863 Lichtjahre), 5 Begleitsterne und
+- **Schritt 1 der Milchstraße (0.1.47 vom 31.12.2026, wartet auf den Test des Nutzers):** die Sonne, 24 andere Sterne (4 bis 863 Lichtjahre), 5 Begleitsterne und
   26 Planeten. Auf den Planeten mit festem Boden kann man landen, auf Sternen nicht. Schritt 2 und 3 erst nach der Rückmeldung.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
