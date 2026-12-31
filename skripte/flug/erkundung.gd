@@ -1155,7 +1155,8 @@ func _hoechst_bei(id: String, d: float) -> float:
 	var m := r / _radius_spiel(id)
 	if Sterne.wunder(id) in ["nebel", "galaxie"]:
 		return m * (260.0 + 0.6 * maxf(d - r, 0.0) / m)
-	return m * _erlaubt((d - r) / m)
+	# Vor Sternen haelt das Schiff schon weiter draussen an, siehe _fern_schritt.
+	return m * _erlaubt((d - r * (1.35 if Sterne.ist_stern(id) else 1.0)) / m)
 
 
 ## Eine Stufe mehr (1) oder weniger (-1) Gas, nur ohne Controller. false: es geht nicht weiter.
@@ -1422,9 +1423,11 @@ func _fern_schritt(delta: float) -> void:
 	if Sterne.ist_stern(platz):
 		_heiss_rest -= delta
 		var wunder := Sterne.wunder(platz)
-		if _abstand_halten(platz, _radius_km(platz) * (1.35 if not wunder in ["nebel", "galaxie"] else 0.0), 1e30) and _heiss_rest <= 0.0:
-			_heiss_rest = 25.0
-			funk.emit("BORDCOMPUTER", "Näher geht es nicht. Hier würde das Schiff schmelzen." if wunder == "" else "Näher geht es nicht. Von dort drinnen kommt nichts mehr zurück.")
+		if _abstand_halten(platz, _radius_km(platz) * (1.35 if not wunder in ["nebel", "galaxie"] else 0.0), 1e30):
+			tempo_echt = 0.0 # Weiter geht es nicht, dann steht oben links auch kein Tempo.
+			if _heiss_rest <= 0.0:
+				_heiss_rest = 25.0
+				funk.emit("BORDCOMPUTER", "Näher geht es nicht. Hier würde das Schiff schmelzen." if wunder == "" else "Näher geht es nicht. Von dort drinnen kommt nichts mehr zurück.")
 	var gross := _fern_wo()
 	if gross != platz:
 		_fern_umsteigen(gross)

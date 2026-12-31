@@ -54,7 +54,7 @@ func _ready() -> void:
 			_spielstand()
 			_frei(["mars", "jupiter"])
 			_tempo()
-			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "erde", "0"]), false)
+			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "erde", "0.6"]), false)
 			await _fernwarp(false)
 			await _sterne(PackedStringArray(["proxima", "capella"]))
 			await _galaxie()
