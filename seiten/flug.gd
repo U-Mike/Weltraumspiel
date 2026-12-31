@@ -62,6 +62,8 @@ var _erkunden: Erkundung
 var _auswahl: Control
 var _auswahl_name: Label
 var _auswahl_zeile: Label
+var _auswahl_satz: Label
+var _liste: Zielliste
 var _auswahl_nr := 0
 ## Statt der einfachen Auswahl liegt die Sternkarte ueber dem ganzen Bild.
 var _karte: Sternkarte
@@ -206,10 +208,8 @@ func _streifen_melden() -> void:
 			s.append(Vector2(0.200, 0.362))
 		elif _nachricht.text != "":
 			s.append(Vector2(0.220, 0.330))
-		if _karte != null or _galaxie != null:
+		if _auswahl != null:
 			s = [Vector2(0.0, 1.0)]
-		elif _auswahl != null:
-			s.append(Vector2(0.680, 0.960))
 		elif _regler != null:
 			s.append(Vector2(0.735, 0.945))
 		elif not Einstellungen.cockpit and _erkunden == null:
@@ -292,6 +292,10 @@ func _process(delta: float) -> void:
 		return
 	if _auswahl != null and _auswahl_lage != _erkunden.lage_kurz():
 		_auswahl_aus() # Das Schiff ist inzwischen woanders, zum Beispiel im Sinkflug. Die Liste gilt nicht mehr.
+	if _auswahl != null:
+		var b: Bildfeld = _liste.bild if _liste != null else (_karte.bild if _karte != null else _galaxie.bild)
+		if b.nachsehen():
+			haupt.stereo.ui_neu()
 	if _regler != null:
 		_regler_rest = 3.0 if Eingabe.gehalten("ok") else _regler_rest - delta
 		if _regler_rest <= 0.0 or _erkunden.phase != Erkundung.FLUG:
@@ -569,12 +573,8 @@ func aktion(n: String) -> void:
 		elif _galaxie != null:
 			_galaxie.schritt(n)
 			haupt.stereo.ui_neu(1)
-		elif n == "links" or n == "rechts":
-			_auswahl_nr = _karte.nachbar(_auswahl_nr, n) if _karte != null else _auswahl_nr + (1 if n == "rechts" else -1)
-			Klang.effekt("klick")
-			_auswahl_zeichnen()
-		elif _karte != null and n in ["hoch", "runter"]:
-			_auswahl_nr = _karte.nachbar(_auswahl_nr, n)
+		elif n in Eingabe.RICHTUNGEN:
+			_auswahl_nr = _karte.nachbar(_auswahl_nr, n) if _karte != null else _auswahl_nr + (1 if n in ["rechts", "runter"] else -1)
 			Klang.effekt("klick")
 			_auswahl_zeichnen()
 	elif _regler != null and n in ["hoch", "runter", "zurueck"]:
@@ -662,20 +662,18 @@ func _auswahl_an() -> void:
 		haupt.stereo.ui_neu()
 		print("GALAXIE-AN")
 		return
-	if _erkunden.sternliste:
+	if not _erkunden.sternliste:
+		_liste = Zielliste.new()
+		_auswahl.add_child(_liste)
+		_liste.fuellen(_erkunden)
+	else:
 		_karte = Sternkarte.new()
 		_auswahl.add_child(_karte)
 		_karte.fuellen(_erkunden.wahl_kennungen(), _erkunden.system.stern)
-	var grund := ColorRect.new()
-	grund.color = Color(0.01, 0.025, 0.06, 0.86)
-	grund.position = Vector2(260, 745)
-	grund.size = Vector2(1400, 270)
-	_auswahl.add_child(grund)
-	_auswahl_name = _auf_tafel(_auswahl, "", Vector2(280, 765), 62, Color.WHITE, 1360)
-	_auswahl_zeile = _auf_tafel(_auswahl, "", Vector2(280, 858), 38, AKZENT, 1360)
-	var hilfe := _auf_tafel(_auswahl, "Links und Rechts: wählen     OK: los     Zurück: schließen" if _karte == null else "Steuerkreuz: Ziel wählen     OK: Warp     Zurück: schließen", Vector2(280, 940), 34, BLASS, 1360)
-	for l: Label in [_auswahl_name, _auswahl_zeile, hilfe]:
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_auswahl_name = _auf_tafel(_auswahl, "", Vector2(690, 756), 54, Color.WHITE, 1140)
+		_auswahl_zeile = _auf_tafel(_auswahl, "", Vector2(690, 826), 34, AKZENT, 1140)
+		_auswahl_satz = _auf_tafel(_auswahl, "", Vector2(690, 880), 31, TEXT, 1140)
+		_auf_tafel(_auswahl, "Steuerkreuz: Ziel ansehen     OK: Warp dorthin     Zurück: schließen", Vector2(690, 984), 31, BLASS, 1140)
 	_auswahl_nr = _erkunden.vorauswahl()
 	_auswahl_lage = _erkunden.lage_kurz()
 	Klang.effekt("klick", 1.3)
@@ -689,10 +687,13 @@ func _auswahl_zeichnen() -> void:
 		_auswahl_aus()
 		return
 	_auswahl_nr = posmod(_auswahl_nr, w.size())
-	_auswahl_name.text = "‹   %s   ›" % w[_auswahl_nr][1] if _karte == null else w[_auswahl_nr][1]
-	if _karte != null:
+	if _liste != null:
+		_liste.zeigen(_auswahl_nr)
+	else:
 		_karte.zeigen(_auswahl_nr)
-	_auswahl_zeile.text = w[_auswahl_nr][2]
+		_auswahl_name.text = (w[_auswahl_nr][1] as String).trim_prefix("Warp:  ")
+		_auswahl_zeile.text = w[_auswahl_nr][2]
+		_auswahl_satz.text = Erkundung.orts_werte(_karte.ziele[_auswahl_nr][0])["fakt"]
 	haupt.stereo.ui_neu()
 
 
@@ -735,6 +736,7 @@ func _auswahl_aus() -> void:
 	_auswahl = null
 	_karte = null
 	_galaxie = null
+	_liste = null
 	_erkunden.sternliste = false
 	_erkunden.galaxiekarte = false
 	_erkunden.gas_sperre = true

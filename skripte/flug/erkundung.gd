@@ -1673,6 +1673,20 @@ func warpdauer(a: String, b: String) -> float:
 	return _dauer_fuer(system.km(a, b))
 
 
+## So lange dauert der Warp von hier aus.
+func warp_sekunden(id: String) -> float:
+	if _woanders(id):
+		return sternwarpdauer(_lj_bis(Sterne.stern_von(id)))
+	return warpdauer(platz, id) if not fern else _dauer_fuer(entfernung(id))
+
+
+## Entfernung eines Ziels fuer die Zielliste
+func weite_worte(id: String) -> String:
+	if _woanders(id):
+		return _lichtjahre(_lj_bis(Sterne.stern_von(id)))
+	return system.weit(platz, id) if not fern and id != system.stern else Sonnensystem.worte(entfernung(id))
+
+
 ## Zu anderen Sternen: der naechste 10 Sekunden, der fernste 15.
 static func sternwarpdauer(lj: float) -> float:
 	return clampf(lerpf(10.0, WARP_LANG, log(maxf(lj, 0.1) / 4.0) / log(26700.0 / 4.0)), 10.0, WARP_LANG)
@@ -1706,11 +1720,7 @@ func _warp_beginnen() -> void:
 	_hin = _bogen["hin"]
 	_dauer_wende = DAUER_WENDE + 1.6 * minf(float(_bogen["laenge"]) / 1800.0, 1.0)
 	_klang_in = _dauer_wende - DAUER_WENDE
-	var ganz := 0.0
-	if woanders:
-		ganz = sternwarpdauer(_lj_bis(Sterne.stern_von(ziel_id)))
-	else:
-		ganz = warpdauer(platz, ziel_id) if not fern else _dauer_fuer(entfernung(ziel_id))
+	var ganz := warp_sekunden(ziel_id)
 	if huepfen:
 		_dauer_reise = maxf(ganz - _dauer_wende, 2.6)
 	else:

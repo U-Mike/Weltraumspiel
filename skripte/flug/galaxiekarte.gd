@@ -11,6 +11,7 @@ const FANG := 13.0
 
 ## Worauf das Fadenkreuz zeigt
 var ziel := ""
+var bild := Bildfeld.new(Rect2(RECHTS, 196, 560, 315))
 var _punkt := Vector2.ZERO
 var _schiff := Vector2.ZERO
 var _echte := {}
@@ -22,6 +23,9 @@ var _text: Array[String] = []
 
 func fuellen(flug: Erkundung) -> void:
 	_flug = flug
+	add_child(bild)
+	for a: String in Zielbild.ARTEN:
+		bild.vorladen("art_" + a)
 	for id in ECHTE:
 		if id != flug.system.stern:
 			_echte[id] = _im_bild(Sterne.platz(id))
@@ -98,6 +102,7 @@ func _beschreiben() -> void:
 	else:
 		var o := Sterne.ort(ziel)
 		_text = [o["name"], o["art"], "Acht Planeten, einer davon ist unsere Erde" if ziel == "sonne" else "", Milchstrasse.gegend(_stelle(_echte[ziel])), Sonnensystem.lichtjahre(lj), "Gibt es wirklich"]
+	bild.zeigen(Zielbild.name_fuer(ziel), "Vom Spiel erfunden" if Milchstrasse.ist(ziel) else "")
 
 
 func _draw() -> void:
@@ -121,18 +126,16 @@ func _draw() -> void:
 		draw_line(z + w * 13.0, z + w * 33.0, Seite.AKZENT, 4.0)
 	# Rechts steht, was dort ist.
 	draw_string(schrift, Vector2(RECHTS, 110), "KARTE DER MILCHSTRASSE", HORIZONTAL_ALIGNMENT_LEFT, 780, 46, Seite.AKZENT)
-	draw_multiline_string(schrift, Vector2(RECHTS, 165), "Jeder Punkt auf dieser Karte ist ein Ziel. 100.000 Lichtjahre von Rand zu Rand.", HORIZONTAL_ALIGNMENT_LEFT, 760, 30, -1, Seite.BLASS)
-	var y := 340.0
-	draw_string(schrift, Vector2(RECHTS, y), _text[0], HORIZONTAL_ALIGNMENT_LEFT, 780, 74 if _text[0].length() < 16 else 54, Color.WHITE)
+	draw_multiline_string(schrift, Vector2(RECHTS, 165), "Jeder Punkt ist ein Ziel. Breite: 100.000 Lichtjahre", HORIZONTAL_ALIGNMENT_LEFT, 760, 30, -1, Seite.BLASS)
+	var y := 590.0
+	draw_string(schrift, Vector2(RECHTS, y), _text[0], HORIZONTAL_ALIGNMENT_LEFT, 780, 66 if _text[0].length() < 16 else 50, Color.WHITE)
 	var f := Sterne.farbe(float(Milchstrasse.zeile(ziel)[5])) if Milchstrasse.ist(ziel) else (Sterne.farbe(5772.0) if ziel == "sonne" else Color(0.8, 0.8, 0.9))
-	draw_circle(Vector2(RECHTS + 16, y + 56), 14.0, f)
-	draw_string(schrift, Vector2(RECHTS + 48, y + 70), _text[1], HORIZONTAL_ALIGNMENT_LEFT, 730, 40, Seite.TEXT)
-	draw_string(schrift, Vector2(RECHTS, y + 134), _text[2], HORIZONTAL_ALIGNMENT_LEFT, 780, 36, Seite.TEXT)
-	draw_string(schrift, Vector2(RECHTS, y + 232), "Entfernung", HORIZONTAL_ALIGNMENT_LEFT, 780, 30, Seite.BLASS)
-	draw_string(schrift, Vector2(RECHTS, y + 284), _text[4], HORIZONTAL_ALIGNMENT_LEFT, 780, 46, Seite.AKZENT)
-	draw_string(schrift, Vector2(RECHTS, y + 350), "Gegend", HORIZONTAL_ALIGNMENT_LEFT, 780, 30, Seite.BLASS)
-	draw_string(schrift, Vector2(RECHTS, y + 398), _text[3], HORIZONTAL_ALIGNMENT_LEFT, 780, 40, Seite.TEXT)
-	draw_string(schrift, Vector2(RECHTS, y + 462), _text[5], HORIZONTAL_ALIGNMENT_LEFT, 780, 32, Seite.WARNUNG if Milchstrasse.ist(ziel) else Seite.GUT)
+	draw_circle(Vector2(RECHTS + 16, y + 44), 14.0, f)
+	draw_string(schrift, Vector2(RECHTS + 48, y + 57), _text[1], HORIZONTAL_ALIGNMENT_LEFT, 730, 36, Seite.TEXT)
+	draw_string(schrift, Vector2(RECHTS, y + 108), _text[2], HORIZONTAL_ALIGNMENT_LEFT, 780, 34, Seite.TEXT)
+	draw_string(schrift, Vector2(RECHTS, y + 170), _text[4], HORIZONTAL_ALIGNMENT_LEFT, 780, 46, Seite.AKZENT)
+	draw_string(schrift, Vector2(RECHTS, y + 222), _text[3], HORIZONTAL_ALIGNMENT_LEFT, 780, 36, Seite.TEXT)
+	draw_string(schrift, Vector2(RECHTS, y + 270), _text[5], HORIZONTAL_ALIGNMENT_LEFT, 780, 32, Seite.WARNUNG if Milchstrasse.ist(ziel) else Seite.GUT)
 	draw_circle(Vector2(RECHTS + 12, 903), 5.0, Seite.GUT)
 	draw_arc(Vector2(RECHTS + 12, 903), 12.0, 0.0, TAU, 24, Seite.GUT, 3.0)
 	draw_string(schrift, Vector2(RECHTS + 40, 914), "Hier ist dein Schiff" if _schiff.x > 0.0 else "Dein Schiff ist außerhalb der Milchstraße", HORIZONTAL_ALIGNMENT_LEFT, 740, 30, Seite.TEXT)

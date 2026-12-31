@@ -75,8 +75,8 @@ laeuft() { adb shell pidof "$paket" > /dev/null || { echo "FEHLER: App laeuft ni
 # Blaettert in der offenen Auswahl des freien Flugs zum Eintrag Nummer $1 (0 = erster) und nimmt ihn. Was vorgewaehlt ist, haengt vom Ort des Schiffs ab.
 nimm() {
 	local d; d=$(($1 - $(adb logcat -d -s godot:V | grep -o "AUSWAHL-AN [0-9]*" | tail -n 1 | cut -d" " -f2)))
-	for ((; d > 0; d--)); do taste 22; done
-	for ((; d < 0; d++)); do taste 21; done
+	for ((; d > 0; d--)); do taste 20; done
+	for ((; d < 0; d++)); do taste 19; done
 	taste 23
 }
 taste() { for t in "$@"; do adb shell input keyevent "$t"; sleep 0.4; done; }

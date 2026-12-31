@@ -44,6 +44,8 @@ func _ready() -> void:
 		"galaxiefotos": await _galaxiefotos()
 		"ansichten": await _ansichten(was[1].split(","))
 		"pfeile": await _pfeile(was[1].split(","), was.size() > 2)
+		"zielbilder": await _zielbilder(int(was[1]), int(was[2]))
+		"zielliste": await _zielliste(was[1].split(","), was.size() > 2)
 		"linien": await _linien(was[1].split(","))
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "cockpit")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
@@ -1673,6 +1675,161 @@ func _pfeile(orte: PackedStringArray, bilder: bool) -> void:
 		Einstellungen.ansicht = 0
 		_soll(falsch.is_empty() and eng == 0 and viele >= 3, "%s: bis zu %d Pfeile, %d verdeckt %s" % [id, viele, eng, falsch.slice(0, 4)])
 		_haupt.menue()
+
+
+## Nimmt die Bilder fuer die Zielliste auf (werkzeuge/zielbilder.sh). teil: jedes wievielte Bild dieser Lauf macht.
+func _zielbilder(teil: int, von: int) -> void:
+	Einstellungen.ansicht = 2
+	var alle := Zielbild.alle()
+	var boden := {}
+	for id: String in Erkundung.ORTE:
+		for i in (Erkundung.ORTE[id]["koerper"] as Array).size():
+			var ebenen: Array = Erkundung.ORTE[id]["koerper"][i][3]
+			for e in ebenen.size():
+				if not boden.has(ebenen[e]):
+					boden[ebenen[e]] = [id, i, e]
+	for nr in range(teil, alle.size(), von):
+		var n := alle[nr]
+		print("ZIELBILD %d %s" % [nr, n])
+		var ort := n
+		if n.begins_with("boden_"):
+			ort = boden[n.trim_prefix("boden_")][0]
+		elif n.begins_with("art_") or n.begins_with("welt_"):
+			ort = _beispiel(n)
+		elif n in ["milchstrasse", "schiff"]:
+			ort = "erde"
+		if n == "milchstrasse":
+			continue # Das ist ein Ausschnitt aus der Karte (zielbilder_packen.py).
+		var f := _frei_neu(ort)
+		var w: Erkundung = f._erkunden
+		if n == "schiff":
+			Einstellungen.ansicht = 0
+		_frei_bis(f, func() -> bool: return false, 7.0)
+		if n.begins_with("boden_"):
+			var b: Array = boden[n.trim_prefix("boden_")]
+			_frei_waehlen(f, "hinab:%d" % b[1])
+			_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 20.0)
+			if b[2] > 0:
+				_frei_waehlen(f, "tiefer")
+				_frei_bis(f, func() -> bool: return w.ebene == b[2] and w._wechsel < 0.0, 20.0)
+			_soll(w.ebene == b[2], n)
+			_frei_bis(f, func() -> bool: return false, 1.5)
+		elif not n in ["schiff", "enceladus"] and Sterne.wunder(ort) == "":
+			# Von der Sonnenseite, ein wenig schraeg, damit die Kugel rund wirkt
+			var k: Vector3 = w.koerper[0]["ort"]
+			var her := (w.himmel.sonne * 0.9 + w.himmel.sonne.cross(Vector3.UP).normalized() * 0.75 + Vector3.UP * (0.30 if ort != "saturn" else 0.42)).normalized()
+			if Sterne.ist_stern(ort):
+				her = -(k - w.ort).normalized()
+			var gross: float = w.koerper[0]["radius"] if not Sterne.ist_stern(ort) else Sterne.himmel("s_" + ort)["radius"]
+			w.ort = k + her * (gross / sin(deg_to_rad(11.5 if ort == "saturn" else 20.0)))
+			w.lage = Erkundung._blick(-her)
+			w._kamera_lage = w.lage
+		else:
+			if ort == "sgra":
+				w.ort = w.ort.lerp(w.koerper[0]["ort"], 0.42)
+			w.lage = Erkundung._blick(((w.koerper[0]["ort"] as Vector3) - w.ort).normalized()) if n != "schiff" else w.lage
+			w._kamera_lage = w.lage
+		w._darstellen(0.0)
+		w.wegweiser.visible = false
+		w._kreuz.visible = false
+		f._hud.visible = false
+		_haupt.stereo.stufe = 4
+		_haupt.stereo.ui_neu(3)
+		RenderingServer.render_loop_enabled = true
+		await _bilder(5)
+		await RenderingServer.frame_post_draw
+		var bild := get_viewport().get_texture().get_image()
+		RenderingServer.render_loop_enabled = false
+		_zielbild_sichern(bild, n)
+		Einstellungen.ansicht = 2
+		_haupt.menue()
+	Einstellungen.ansicht = 0
+
+
+func _zielbild_sichern(b: Image, n: String) -> void:
+	b.convert(Image.FORMAT_RGB8)
+	b.resize(768, 432, Image.INTERPOLATE_LANCZOS)
+	b.save_png("%s/%s.png" % [_ordner, n])
+
+
+## Ein ausgedachter Stern dieser Art oder ein Planet dieser Sorte
+func _beispiel(n: String) -> String:
+	var z := RandomNumberGenerator.new()
+	z.seed = 11
+	while true:
+		var s := Milchstrasse.stern_bei(Vector2(z.randf_range(-40000, 40000), z.randf_range(-40000, 40000)))
+		if n == "art_" + str(Milchstrasse.zeile(s)[9]):
+			return s
+		if n.begins_with("welt_"):
+			for p: String in Sterne.planeten(s):
+				if n == "welt_" + str(Sterne.planeten(s)[p][8]):
+					return p
+	return ""
+
+
+## Hat jedes Ziel Bild und Angaben, passen die Texte, und fliegt das Schiff erst nach OK los?
+func _zielliste(orte: PackedStringArray, bilder: bool) -> void:
+	print("Zielliste")
+	var fehlt := PackedStringArray()
+	for n in Zielbild.alle():
+		if not ResourceLoader.exists(Zielbild.pfad(n)):
+			fehlt.append(n)
+	_soll(fehlt.is_empty() and Vector2((load("res://grafik/ziele.webp") as Texture2D).get_size()) == Vector2(Zielbild.SPALTEN, ceili(Zielbild.alle().size() / float(Zielbild.SPALTEN))) * Zielbild.KLEIN, "%d Bilder, es fehlen: %s" % [Zielbild.alle().size(), fehlt])
+	var schrift := ThemeDB.fallback_font
+	for z: String in orte:
+		var ort := z.get_slice("+", 0)
+		var f := _frei_neu(ort)
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 7.0)
+		if z.contains("+"): # Vom Boden aus
+			_frei_waehlen(f, "hinab:0")
+			_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 20.0)
+		f._auswahl_an()
+		var l: Zielliste = f._liste
+		var schlecht := PackedStringArray()
+		var schiffe := 0
+		for i in l.eintraege.size():
+			f._auswahl_nr = i
+			f._auswahl_zeichnen()
+			var e := l.eintraege[i]
+			schiffe += 1 if e["bild"] == "schiff" else 0
+			var breit := 0.0
+			for a: Array in e["angaben"]:
+				breit += maxf(schrift.get_string_size(a[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x, schrift.get_string_size(a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 29).x) + 34.0
+			for x: Array in [["Angaben", breit, 1134.0], ["klein", schrift.get_string_size(e["klein"], HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x, 440.0], ["art", schrift.get_string_size(e["art"], HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x, 1100.0],
+				["name", schrift.get_string_size(e["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 60).x, 1100.0], ["text", schrift.get_multiline_string_size(e["text"], HORIZONTAL_ALIGNMENT_LEFT, 1100, 32).y, 100.0]]:
+				if x[1] > x[2]:
+					schlecht.append("%s: %s zu lang (%d)" % [e["name"], x[0], x[1]])
+			if bilder and i in [0, 1, 2, l.eintraege.size() - 3]:
+				for k in 60:
+					if l.bild.nachsehen() or l.bild.fertig():
+						break
+					OS.delay_msec(10)
+				_anzeige_neu(f)
+				await _foto("zl_%s_%02d" % [z.replace("+", "_"), i], false)
+		_soll(schlecht.is_empty() and schiffe <= 2 and w.phase == Erkundung.FLUG, "%s: %d Eintraege, %d ohne eigenes Bild %s" % [z, l.eintraege.size(), schiffe, schlecht])
+		f.aktion("zurueck")
+		_soll(f._auswahl == null and f._liste == null and w.phase == Erkundung.FLUG, "Zurueck schliesst die Liste, das Schiff bleibt")
+		if bilder and not z.contains("+"):
+			for karte: String in ["sterne", "milchstrasse"]:
+				w.waehlen(karte)
+				f._auswahl_an()
+				if karte == "milchstrasse":
+					for k in 14:
+						f.aktion("hoch")
+				for k in 60:
+					f._process(0.0)
+					OS.delay_msec(5)
+				if f._auswahl != null:
+					_anzeige_neu(f)
+					await _foto("zl_%s_%s" % [z, karte], false)
+				f._auswahl_aus()
+		_haupt.menue()
+
+
+func _anzeige_neu(f: Seite) -> void:
+	f._streifen_melden()
+	_haupt.stereo.ui_neu(3)
 
 
 ## Laufen die Linien im Cockpit glatt? In jeder Schaerfe, 2D und 3D, das Schiff ein wenig in der Kurve.

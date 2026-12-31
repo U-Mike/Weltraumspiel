@@ -14,7 +14,7 @@
 | Saturnringe | Raumsonde Cassini, „Expanse of Ice“, PIA11142: https://photojournal.jpl.nasa.gov/catalog/PIA11142 | NASA/JPL/Space Science Institute, frei verwendbar mit Nennung |
 | Saturnmond Enceladus | Weltkarte aus Cassini-Bildern, Dezember 2011, auf science.nasa.gov | NASA/JPL-Caltech/Space Science Institute, frei verwendbar mit Nennung |
 | Merkur | Raumsonde MESSENGER, PIA17386: https://photojournal.jpl.nasa.gov/catalog/PIA17386 | NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington, frei verwendbar mit Nennung |
-| Venus | Raumsonde Mariner 10, PIA23791: https://photojournal.jpl.nasa.gov/catalog/PIA23791 | NASA/JPL-Caltech, frei verwendbar mit Nennung |
+| Venus (Ränder des Fotos mit `werkzeuge/karten_flicken.py` ergänzt) | Raumsonde Mariner 10, PIA23791: https://photojournal.jpl.nasa.gov/catalog/PIA23791 | NASA/JPL-Caltech, frei verwendbar mit Nennung |
 | Mars | Viking-Orbiter, „Valles Marineris enhanced“, auf science.nasa.gov | NASA/JPL-Caltech/USGS, frei verwendbar mit Nennung |
 | Jupiter | Raumsonde Cassini, PIA07782: https://photojournal.jpl.nasa.gov/catalog/PIA07782 | NASA/JPL/Space Science Institute, frei verwendbar mit Nennung |
 | Jupitermond Io | Raumsonde Galileo, PIA02308: https://photojournal.jpl.nasa.gov/catalog/PIA02308 | NASA/JPL/University of Arizona, frei verwendbar mit Nennung |
@@ -24,6 +24,7 @@
 | Neptun | Raumsonde Voyager 2, NASA Scientific Visualization Studio: https://svs.gsfc.nasa.gov/30343/ | NASA, gemeinfrei |
 | Pluto | Raumsonde New Horizons, PIA11707: https://photojournal.jpl.nasa.gov/catalog/PIA11707 | NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute, frei verwendbar mit Nennung |
 | Landschaften von Erde, Mond, Mars, Merkur, Venus, Enceladus und Pluto, Wolkenmeere von Venus, Jupiter und Neptun, Eistunnel | selbst erzeugt mit `werkzeuge/gelaende_backen.py`, frei gestaltet | eigenes Werk |
+| Bilder in der Zielliste und auf den Karten | im Spiel selbst aufgenommen (`werkzeuge/pruefung.gd`, Teil `zielbilder`, gepackt mit `werkzeuge/zielbilder_packen.py`) | eigenes Werk, enthält die Karten und Fotos aus dieser Liste |
 | Alle Schiffe, Stationen, Ballonstadt, Rover, Drohne, Messgeräte, Kapseln, Asteroiden, Eisbrocken, Daphnis, Komet, Sonde, Ringe, Kristalle, Diamanten | selbst erzeugt mit `werkzeuge/netze_erzeugen.py` und `werkzeuge/oberflaeche_erzeugen.py` | eigenes Werk |
 | Orte der Planeten im freien Flug | Bahnelemente „Approximate Positions of the Planets“, JPL: https://ssd.jpl.nasa.gov/planets/approx_pos.html | NASA/JPL-Caltech, Zahlenwerte; eigene Rechnung in `skripte/flug/sonnensystem.gd` |
 | Andere Sterne: Orte, Entfernungen, Helligkeiten; Sternenhimmel bei anderen Sternen (`netze/sterne_*.res`) | HYG-Datenbank v4.1 von David Nash (Hipparcos, Yale Bright Star, Gliese): https://github.com/astronexus/HYG-Database, umgerechnet mit `werkzeuge/sternhimmel_rechnen.py` | CC BY-SA 4.0, das gilt auch für die Dateien `netze/sterne_*.res` |

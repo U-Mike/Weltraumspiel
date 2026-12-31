@@ -15,12 +15,14 @@ const KERN := Milchstrasse.KERN
 ## Je Ziel: [Kennung, Name, Punkt im Bild, Fusspunkt auf der Ebene]
 var ziele: Array[Array] = []
 var gewaehlt := 0
+var bild := Bildfeld.new(Rect2(200, 752, 460, 258.75))
 var _hier := MITTE
 var _namen := {}
 
 
 ## kennungen: Ziele in der Reihenfolge der Auswahl. hier: der Stern, bei dem das Schiff ist. Er gehoert nicht zu den Zielen.
 func fuellen(kennungen: Array[String], hier: String) -> void:
+	add_child(bild)
 	var norden := (KERN - POL * KERN.dot(POL)).normalized()
 	var osten := norden.cross(POL)
 	for k: String in kennungen + ([hier] as Array[String]):
@@ -110,6 +112,7 @@ func nachbar(i: int, richtung: String) -> int:
 
 func zeigen(i: int) -> void:
 	gewaehlt = i
+	bild.zeigen(Zielbild.name_fuer(ziele[i][0]), "Echtes Foto" if Sterne.wunder(ziele[i][0]) == "nebel" else "")
 	queue_redraw()
 
 
