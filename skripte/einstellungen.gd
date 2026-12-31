@@ -35,7 +35,14 @@ var freier_flug := true
 var lenkhilfe := true
 ## 0 leicht, 1 mittel, 2 schwer
 var schwierigkeit := 1
-var cockpit := false
+## 0 = hinter dem Schiff, 1 = Cockpit, 2 = freier Blick ohne Schiff und ohne Cockpit
+const ANSICHTEN: Array[String] = ["hinter dem Schiff", "Cockpit", "freier Blick"]
+var ansicht := 0
+var cockpit: bool:
+	get:
+		return ansicht == 1
+	set(w):
+		ansicht = 1 if w else 0
 var ruhige_kamera := false
 var randabdunklung := true
 var musik := 6
@@ -45,14 +52,15 @@ var effekte := 7
 const _FELDER := {
 	"stereo": "anzeige", "tiefe": "anzeige", "augen_tauschen": "anzeige", "qualitaet": "anzeige", "bildrate_zeigen": "anzeige", "schnelle_ausgabe": "anzeige",
 	"empfindlichkeit": "steuerung", "hoch_umkehren": "steuerung", "autofeuer": "steuerung", "freier_flug": "steuerung", "stick_mode": "steuerung", "stick_ziehen": "steuerung", "stick_aufrichten": "steuerung", "lenkhilfe": "steuerung", "schwierigkeit": "spiel",
-	"cockpit": "komfort", "ruhige_kamera": "komfort", "randabdunklung": "komfort", "musik": "ton", "effekte": "ton",
+	"ansicht": "komfort", "ruhige_kamera": "komfort", "randabdunklung": "komfort", "musik": "ton", "effekte": "ton",
 }
-const _GRENZEN := {"stick_mode": [1, 4], "schwierigkeit": [0, 2], "tiefe": [0, TIEFE_MAX], "qualitaet": [0, 3], "empfindlichkeit": [1, 10], "musik": [0, 10], "effekte": [0, 10]}
+const _GRENZEN := {"stick_mode": [1, 4], "schwierigkeit": [0, 2], "ansicht": [0, 2], "tiefe": [0, TIEFE_MAX], "qualitaet": [0, 3], "empfindlichkeit": [1, 10], "musik": [0, 10], "effekte": [0, 10]}
 
 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(DATEI) == OK:
+		cockpit = cfg.get_value("komfort", "cockpit", false) == true # So hiess die Ansicht bis 0.1.48.
 		for n: String in _FELDER:
 			var w: Variant = cfg.get_value(_FELDER[n], n, get(n))
 			if typeof(w) == typeof(get(n)):
@@ -65,6 +73,8 @@ func verstellen(n: String, schritt: int) -> void:
 		set(n, not get(n))
 	elif n == "schwierigkeit":
 		schwierigkeit = posmod(schwierigkeit + schritt, SCHWIERIGKEITEN.size())
+	elif n == "ansicht":
+		ansicht = posmod(ansicht + schritt, ANSICHTEN.size())
 	elif n == "stick_mode":
 		stick_mode = posmod(stick_mode - 1 + schritt, 4) + 1
 	elif n == "qualitaet":

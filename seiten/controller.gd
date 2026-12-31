@@ -44,7 +44,7 @@ func start() -> void:
 			var l := text("", MITTEN[i] + Vector2(-240, -RADIUS - 58 if k == 0 else RADIUS + 8), 34, TEXT, 480)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_texte.append(l)
-	text("LT halten: Boost\nRT halten: Laser\nRB oder X: Impulswelle\nLB oder Y: Ansicht wechseln\nA: wie OK          B, Menü: Pause", Vector2(1140, 565), 38, TEXT, 720)
+	text("LT: Boost     RT: Laser\nRB oder X: Impulswelle\nLB oder Y: Ansicht wechseln\nA: wie OK          B, Menü: Pause\nFreier Flug, Menü: Ziel wählen", Vector2(1140, 565), 38, TEXT, 720)
 	_knoepfe = text("", Vector2(1140, 880), 36, GUT, 720)
 	_zeichnen()
 

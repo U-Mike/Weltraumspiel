@@ -88,3 +88,21 @@ for n, ort in [(x[0], x[1]) for x in neu] + [(x[0], richtung(float(x[1]), float(
     o = np.argsort(m)[:ZAHL + (300 if n == "sgra" else 0)]
     np.concatenate([v[o], m[o, None] + 1.44, farbe(c[o])], 1).astype("<f4").tofile(f"{sys.argv[3]}/sterne_{n}.bin")
     print(f"{n:11s} hellster {m[o[0]]:.2f}, letzter {m[o[-1]]:.2f}, {zahl} erfunden")
+
+# Vier ganz erfundene Himmel fuer die ausgedachten Sterne: im Balken, draussen in der Scheibe, am Rand und beim Blick von aussen.
+for n in ["innen", "fern", "rand", "aussen"]:
+    r = np.random.default_rng(len(n) * 31 + 4)
+    if n == "aussen": # Fast nichts als Schwaerze: ein paar matte Punkte, jeder eine andere Galaxie
+        zahl = 260
+        v = r.standard_normal((zahl, 3))
+        v, m, c = v / np.linalg.norm(v, axis=1, keepdims=True), r.uniform(3.4, 5.4, zahl), r.normal(.9, .3, zahl)
+    elif n == "innen":
+        v, m, c = erfunden("sgra", ZAHL + 200, r)
+        m = np.maximum(m + .9, -.2)
+    else:
+        v, m, c = erfunden(n, ZAHL, r)
+        if n == "rand": # Zur Mitte hin stehen viel mehr Sterne als nach draussen.
+            weg = (v @ mitte < -.1) & (r.random(ZAHL) < .7)
+            m = np.where(weg, m + 3, m)
+    o = np.argsort(m)
+    np.concatenate([v[o], m[o, None] + 1.44, farbe(c[o])], 1).astype("<f4").tofile(f"{sys.argv[3]}/sterne_{n}.bin")

@@ -198,15 +198,26 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   26 Planeten. Auf den Planeten mit festem Boden kann man landen, auf Sternen nicht. Schritt 2 und 3 erst nach der Rückmeldung.
 - **Rückmeldung zu 0.1.47:** „passt, aber während des Warp auch die Entfernung runter zählen. die entfernung kann sinnvoll gerundet werden. beginn mit schritt 2“.
   Schritt 1 ist damit abgenommen.
-- **Schritt 2 der Milchstraße (0.1.48 vom 31.12.2026, wartet auf den Test des Nutzers):** Sternkarte, sechs Nebel (Orion, Ring, Krebs, Helix, Säulen der Schöpfung, Carina),
-  das Schwarze Loch Sagittarius A* mit dem Stern S2, Entfernung zählt im Warp gerundet herunter. Schritt 3 erst nach der Rückmeldung.
+- **Schritt 2 der Milchstraße (0.1.48 vom 31.12.2026, vom Nutzer bestätigt):** Sternkarte, sechs Nebel (Orion, Ring, Krebs, Helix, Säulen der Schöpfung, Carina),
+  das Schwarze Loch Sagittarius A* mit dem Stern S2, Entfernung zählt im Warp gerundet herunter.
+- **Rückmeldung zu 0.1.48:** „passt, beginn mit schritt 3“. Schritt 3: die ganze Milchstraße mit erzeugten Sternen und Blick von außen.
+- **Neuer Wunsch zur Steuerung (31.12.2026, wörtlich):** „und die fluggeschwindigkeit wird ja mit dem linken stick geregelt. sie soll je weiter ich den Stick nach vorn Schiebe
+  schneller werden. In neutral Position soll die Geschwindigkeit null sein. Und wenn ich ihn zurückziehe soll das Raumschiff rückwärts fliegen maximale Fluggeschwindigkeit nach vorn
+  zehn Lichtjahre pro Sekunde. Maximale Fluggeschwindigkeit nach hinten ein Lichtjahr pro Sekunde, je weiter ich den Stick in die jeweilige Richtung schiebe das so schneller soll das
+  Raumschiff fliegen. Die aktuelle Fluggeschwindigkeit soll synchron oben links angezeigt werden natürlich gerundet mit der entsprechenden Anzeige ob Kilometer pro Sekunde oder
+  Lichtjahre pro Sekunde. wähle ich ein neues Ziel aus mit okay soll sich der Bildschirm nicht vorher gerade drehen, sondern so wie das Raumschiff steht in Richtung des neuen Ziels mit
+  Lichtgeschwindigkeit hinfliegen. Ist man am Ziel angekommen solche Geschwindigkeit automatisch bei null sein um nicht noch weiter auf das Ziel zuzuschicken. Es soll nicht automatisch
+  in den Planeten eintauchen, um auf der Oberfläche zu fliegen, sondern erst bei einer Bestätigung mit okay soll das passieren. Das Menü soll sich auch erst öffnen beim Drücken der
+  Menütaste vom Xbox Controller. Das ist die Taste mit den drei Strichen.“
+- **Neuer Wunsch zur Ansicht (31.12.2026, wörtlich):** „auch das cockpit soll echt aussehen und eine 3. ansicht mit dem freien Blick ohne Raumschiff oder Cockpit“
+- **Schritt 3 der Milchstraße, neue Steuerung, neue Cockpits und dritte Ansicht: gebaut mit 0.1.49, warten auf den Test des Nutzers.**
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
 - `skripte/flug/sterne.gd`: Tabellen `STERNE`, `BEGLEITER`, `PLANETEN`, `REZEPTE` (Landschaft und Himmel je Bodenart). Daraus entstehen beim ersten Zugriff dieselben
   Angaben wie in `Erkundung.ORTE`/`BODEN`, `Himmel.ORTE`, `Gelaende.WERTE`. Nachschlagen immer über `orts_werte`, `boden_werte`, `Himmel.werte`, `Gelaende.werte_fuer`.
 - Jeder Stern ist ein eigenes `Sonnensystem` (`Sonnensystem.new(zeit, stern)`, Stern in der Mitte, Kreisbahnen). `Erkundung.system` wechselt nur beim Warp zu einem anderen
-  Stern, ohne Warp geht das nicht. Danach räumt `_aufraeumen` Himmel und Böden des alten Sterns weg.
+  Stern oder wenn man selbst hinfliegt. Danach räumt `_aufraeumen` Himmel und Böden des alten Sterns weg.
 - Bei einem Stern bleibt der Fernflug immer an (`am_stern`), das Schiff hält 1,35 Radien Abstand. Von weitem ist der Hauptstern nur der Sonnenfleck (`_fern_wo`, `_sonnenkern`).
 - Warp zu Sternen: 10 bis 15 s, je nach Lichtjahren (`sternwarpdauer`). Name eines Sterns erscheint nur, wenn die Nase auf ihn zeigt (4 Grad, `_stern_suchen`).
 - Auswahl: Die neuen Einträge stehen hinter den Planeten („Sonne“, „Sternkarte“), damit der Emulatortest weiter passt.
@@ -226,18 +237,33 @@ Andere Sterne:
   `_abholen` testweise sofort zurückkehren lässt. Der gebrauchte Boden wird jetzt außerdem zuerst gebaut.
 - Prüfung: `sterne[:STERN,…]` (alle Sterne und Planeten samt Landung, Speicher, Sternkarte, Zählen im Warp), `sternfotos:ORT,…`, `fernflug` geht auch zu Sternen, `texte`.
 
+Ganze Milchstraße und Ansichten:
+- `skripte/flug/milchstrasse.gd`: Zu jeder Stelle der Karte entsteht aus festen Zufallszahlen immer derselbe Stern (`g_<a>_<b>_<k>`) mit denselben Planeten (`…_p<n>`). Nichts wird gespeichert.
+  Alles darin ist erfunden, das steht auf der Karte und sagt der Bordcomputer. Koordinaten der Karte: Lichtjahre von der Mitte, rechts und unten, Sonne bei (0, 26.700).
+- `skripte/flug/galaxiekarte.gd`: Karte mit Fadenkreuz, rastet auf fünf echten Orten ein. `aussen` ist ein eigener „Stern“ über der Scheibe (`AUSSICHT`), gezeichnet von `shader/galaxie.gdshader`,
+  `galaxiekern.gdshader` und 3600 Lichtpunkten (`galaxie_backen.py`, danach `netze_bauen.gd`).
+- Namen ausgedachter Sterne stehen nicht in `schilder.png`. `wegweiser.gd` schreibt sie im Flug in 20 Felder (Nummern ab 200), das älteste wird überschrieben.
+- **Ansichten:** `Einstellungen.ansicht` 0 hinter dem Schiff, 1 Cockpit, 2 freier Blick (`cockpit` gibt es weiter als Abkürzung). LB oder Y wechselt. Beim freien Blick fehlt das Schiff auch am Boden.
+- **Cockpits:** `werkzeuge/cockpit_rechnen.py` baut sie in Blender (`pip install bpy`, eigenes Python) und rechnet ein Bild vom Platz des Piloten. Im Spiel liegt es auf einem groben Relief
+  (`netze/cockpit*_fest.res`, Ränder mit Durchblick `_rand.res`). `_licht.webp` sagt je Stelle, wie hell die Sonne von links, rechts, oben scheint, `shader/cockpit.gdshaderinc` mischt nach dem echten
+  Sonnenstand. Die Zeiger der runden Uhren sind gemalt, nur die drei Bildschirme leben. Ein Cockpit rechnet etwa 6 bis 15 Minuten, zum Ausprobieren Breite 640 und 10 Proben.
+- Prüfung: `galaxie`, `sternflug:VON,NACH[:b]`, `galaxiefotos`, `ansichten:SCHIFF,…`.
+
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
 
 - Hauptmenü, erster Eintrag. Zeigt die Nase auf einen beschrifteten Planeten (`anvisiert()`, höchstens 6,5 Grad daneben), startet OK kurz **sofort** den Warp dorthin.
   Sonst öffnet OK kurz (am Controller A, X oder RB) die Auswahl unten im Bild: Links/Rechts wählt, OK führt aus, Zurück schließt. Stehen mehrere Planeten
   dichter als 2,5 Grad beieinander, fragt immer die Auswahl. Kein Schaden, keine Punkte, kein Zielrahmen. Alle 12 Orte offen, der letzte wird gespeichert (`frei_ort`).
-- **Tempo −500.000 bis 1.000.000 km/h** (`kmh`, `tempo_stufe`), Anfang 350.000: OK halten öffnet den Regler (`_regler` in `seiten/flug.gd`). Er bleibt offen, weil die
-  Fernbedienung nur eine Taste zugleich meldet, Hoch/Runter stellt, OK/Zurück oder 3 s Ruhe schließt. Bei 0 hält er an, erst ein neuer Druck geht in den Rückwärtsgang
-  (Gas-Stick: erst loslassen). LT geht stufenlos vom eingestellten Tempo bis 10.000.000 km/h (`Eingabe.boost_tiefe`). `kmh_ist` ist das echte Tempo und steht immer oben links.
-  Nah am Planeten: 1 Mio. km/h = 118 Einheiten/s (weit weg bis 4-mal so viel), im Boost gestaucht auf höchstens das 3-Fache, am Boden 1,5 (`_welttempo`).
-- **Fernflug ohne Warp** (`fern`, Abschnitt „Fernflug“ in `erkundung.gd`): Ab 5600 Einheiten vom Planeten rechnet das Schiff in echten Kilometern (`_p`). Die Zeit ist gerafft:
-  60 s für 150 Mio. km bei vollem LT, für weitere Wege wächst sie mit der Wurzel, bei 1 Mio. km/h dauert alles 10-mal so lang. Nah an Planeten lässt die Raffung nach.
+- **Tempo** (`gas_stick`, `gas`, `tempo_echt` in km/s): Der Gas-Stick bestimmt es allein, Mitte = 0, vorn bis 10, hinten bis 1 Lichtjahr/s (`GAS_VOR`, `GAS_ZURUECK`).
+  Weil 1 Lichtjahr/s jeden Planeten in einem Bild überspringen würde, ist die Höchstgeschwindigkeit nahe an Körpern kleiner (`_hoechst_nah`, `_hoechst_fern`, wächst mit dem Abstand),
+  der Stick teilt sie im Quadrat ein. Nur beim Blick von außen geht es schneller als 10 Lichtjahre/s, sonst käme man dort nie voran. LT wirkt wie Vollgas.
+  Mit der Fernbedienung: OK halten öffnet den Regler (−10 bis 10, `gas_fest`). Nach Warp, Karte und Auswahl wirkt ein noch gedrückter Stick erst nach dem Loslassen (`gas_sperre`).
+- **Menütaste** (drei Striche, Android-Code 108, bei Fernbedienungen 82) öffnet im freien Flug die Auswahl, `Eingabe.menuetaste`. Mit dem Controller tut A nur, was oben in der Mitte steht
+  (`ok_tat`), B öffnet kein Menü, die Pause steht in der Auswahl. Ohne Controller bleibt es beim alten Weg: OK öffnet die Auswahl.
+- **Kein Geradedrehen, kein Eintauchen von allein:** `_kurs_auf` dreht auf dem kürzesten Weg und behält die Schräglage. Vor Planeten hält das Schiff an, hinab geht es erst mit OK.
+- **Fernflug ohne Warp** (`fern`, Abschnitt „Fernflug“ in `erkundung.gd`): Ab 5600 Einheiten vom Planeten rechnet das Schiff in echten Kilometern (`_p`).
   Wer auf einen Namen zeigt, fliegt genau dorthin. Der Himmel wechselt unbemerkt, wenn der neue Planet noch ein Punkt ist (`_fern_umsteigen`). `entfernung()` gilt überall.
+  Man kann auch von Stern zu Stern fliegen (`_stern_vorladen`, `_stern_wechseln`), Erde bis Proxima dauert rund 24 s.
 - **Staub:** zieht höchstens mit 70 Einheiten/s vorbei. Schneller kam jedes Korn mehrmals je Sekunde an derselben Stelle wieder, daher das Muster.
 - Prüfungen dazu: `fernflug:VON,NACH,LT[:b]`, `fernwarp[:b]`, `tempofotos:ORT`, `tempo`.
 - `ORTE` = Stück Weltraum mit Körpern, die stillstehen (`Himmel.festmachen`) und zu denen man wirklich hinfliegt. Nah genug am Körper blendet das Bild in die

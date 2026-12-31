@@ -8,7 +8,7 @@ func start() -> void:
 	var z := [
 		["Erde, Wolken, Nacht", "NASA Earth Observatory, Blue Marble (R. Stöckli), Black Marble 2012 (mit NOAA)"],
 		["Mond", "NASA Scientific Visualization Studio, CGI Moon Kit (LRO)"],
-		["Sterne, Milchstraße", "NASA/Goddard SVS, Deep Star Maps 2020. Gaia DR2: ESA/Gaia/DPAC"],
+		["Sterne, Milchstraße", "NASA/Goddard SVS (Gaia DR2: ESA/Gaia/DPAC).  Von außen: NASA/JPL-Caltech/R. Hurt (SSC)"],
 		["Merkur", "MESSENGER: NASA/JHUAPL/Carnegie Institution of Washington"],
 		["Venus, Mars", "Mariner 10: NASA/JPL-Caltech.  Viking: NASA/JPL-Caltech/USGS"],
 		["Jupiter, Saturn, Ringe", "Cassini: NASA/JPL/Space Science Institute"],
@@ -20,7 +20,7 @@ func start() -> void:
 		["Nebel (Hubble)", "NASA, ESA, Hubble Heritage, Robberto, Hester, Loll, O'Dell, Meixner, McCullough"],
 		["Nebel (Webb)", "NASA, ESA, CSA, STScI; Bild: J. DePasquale, A. Koekemoer, A. Pagan"],
 		["Technik, Schrift", "Godot Engine, MIT-Lizenz, © Godot-Mitwirkende.  Open Sans, SIL Open Font License"],
-		["Schiffe, Musik, Klänge", "eigenes Werk, aus Formeln erzeugt"],
+		["Schiffe, Musik, Klänge", "eigenes Werk, aus Formeln erzeugt.  Cockpits: gerechnet mit Blender"],
 	]
 	for i in z.size():
 		text(z[i][0], Vector2(RAND, 152 + i * 48), 33, BLASS, 460)

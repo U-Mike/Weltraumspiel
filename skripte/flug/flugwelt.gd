@@ -177,8 +177,11 @@ func _ready() -> void:
 			_schiff.add_child(f)
 			_flammen.append(f)
 	add_child(_cockpit)
-	_netz(schiff["cockpit"], {"oberflaeche": platten, "streulicht": 0.22}, _cockpit)
-	var sch := _netz("cockpit_schirme", {}, _cockpit, "schirme")
+	# Das Cockpit ist ein fertig ausgeleuchtetes Bild auf einem groben Relief (werkzeuge/cockpit_rechnen.py).
+	var bilder := {"farbe": load("res://grafik/%s_farbe.webp" % schiff["cockpit"]), "licht": load("res://grafik/%s_licht.webp" % schiff["cockpit"])}
+	_netz(schiff["cockpit"] + "_fest", bilder, _cockpit, "cockpit")
+	_netz(schiff["cockpit"] + "_rand", bilder, _cockpit, "cockpit_rand")
+	var sch := _netz("cockpit_schirme", {"bild": load("res://grafik/schirme.png")}, _cockpit, "schirme")
 	_schirme = sch.material_override
 	_staub_bauen()
 	_welle = MeshInstance3D.new()
@@ -663,7 +666,7 @@ func _schuss() -> void:
 	_rohr = -_rohr
 	var gekippt := lage * Basis(Vector3.BACK, _roll)
 	var von := ort + gekippt * (schiff["rohr"] as Vector3) * Vector3(_rohr, 1, 1)
-	if Einstellungen.cockpit:
+	if Einstellungen.ansicht > 0:
 		von = ort + lage * Vector3(3.2 * _rohr, -2.4, -4.0)
 	var nach := ort - lage.z * 150.0
 	if not ziel.is_empty():
@@ -755,14 +758,15 @@ func _meteore(anzahl := 9) -> void:
 
 func _darstellen(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("spielzeit", zeit)
-	var innen := Einstellungen.cockpit and not im_vorspann and not im_abspann and _cockpit_erlaubt()
+	var innen := Einstellungen.ansicht > 0 and not im_vorspann and not im_abspann and _cockpit_erlaubt()
 	_ruetteln = maxf(0.0, _ruetteln - delta * 2.2)
 	_treffer_licht = maxf(0.0, _treffer_licht - delta * 2.5)
 	var ruhig := Einstellungen.ruhige_kamera
 	var zittern := Vector3(sin(zeit * 61.0), cos(zeit * 53.0), 0) * _ruetteln * _ruetteln * (0.05 if ruhig else 0.22)
 	_schiff.transform = Transform3D(lage * Basis.from_euler(Vector3(_rate.y * 0.22, -_rate.x * 0.16, _roll)), ort)
-	_schiff.visible = not innen and not _ohne_schiff
-	_cockpit.visible = innen and not _ohne_schiff
+	# Beim freien Blick fehlt das Schiff auch beim Landen. Nur im Vor- und Abspann spielt es mit.
+	_schiff.visible = not innen and not _ohne_schiff and (Einstellungen.ansicht < 2 or im_vorspann or im_abspann)
+	_cockpit.visible = innen and Einstellungen.cockpit and not _ohne_schiff
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("treffer", _treffer_licht)
 	var glut := 0.75 + 0.75 * _antrieb() + 0.06 * sin(zeit * 47.0)
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("glut", 1.0 + maxf(glut, 0.0))

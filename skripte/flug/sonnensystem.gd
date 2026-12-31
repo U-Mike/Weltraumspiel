@@ -55,10 +55,10 @@ func _init(unix := Time.get_unix_time_from_system(), stern_ := "sonne") -> void:
 
 ## Kreisbahnen mit echtem Abstand und echter Umlaufzeit. Wo auf ihrer Bahn die Planeten gerade stehen, ist geschaetzt.
 func _anderer_stern() -> void:
-	var weit_ := 4.0 * Erkundung.LEINE * float(Sterne.STERNE[stern][6]) * Sterne.SONNE_KM / Sterne.GROSS if Sterne.STERNE.has(stern) else 0.0
-	if weit_ == 0.0: # Nebel oder Schwarzes Loch
+	var weit_ := 4.0 * Erkundung.LEINE * float(Sterne.zeile(stern)[6]) * Sterne.SONNE_KM / Sterne.GROSS if Sterne.wunder(stern) == "" else 0.0
+	if weit_ == 0.0: # Nebel, Schwarzes Loch oder die ganze Milchstrasse
 		weit_ = 4.0 * Erkundung.LEINE * float(Sterne.ort(stern)["koerper"][0][2]) / float(Sterne.himmel("s_" + stern)["radius"])
-	for tafel: Dictionary in [Sterne.PLANETEN, Sterne.BEGLEITER]:
+	for tafel: Dictionary in [Sterne.planeten(stern), Sterne.BEGLEITER]:
 		for id: String in tafel:
 			var p: Array = tafel[id]
 			if p[0] != stern:
@@ -157,6 +157,8 @@ static func lichtjahre(lj: float) -> String:
 ## Die Bahnebene liegt dabei so waagerecht wie moeglich. Alle Winkel zwischen Sonne, Planeten und Sternen bleiben echt.
 func lage(von: String, sonne: Vector3) -> Basis:
 	var s := richtung(von, stern)
+	if von == "aussen": # Von schraeg oben auf die Scheibe, die Sonne auf der nahen Seite
+		return _achsen(sonne.normalized(), Vector3.UP) * _achsen((sterne() * (Sterne.mitte(von) - Sterne.platz(von))).normalized(), sterne() * Milchstrasse.POL).transposed()
 	if von == stern: # Beim Stern selbst kommt das Schiff von der Sonne her an.
 		s = (sterne() * Sterne.platz(stern)).normalized() if stern != "sonne" else Vector3(0.8, 0.6, 0.0)
 	return _achsen(sonne.normalized(), Vector3.UP) * _achsen(s, Vector3(0, 0, 1)).transposed()

@@ -9,8 +9,8 @@ const MITTE := Vector2(960, 420)
 const BREIT := Vector2(850.0, 300.0)
 const HOCH := 190.0
 const RINGE: Array[int] = [10, 100, 1000, 10000]
-const POL := Vector3(-0.8676661, 0.4559838, 0.1980764)
-const KERN := Vector3(-0.0548756, -0.4838350, 0.8734371)
+const POL := Milchstrasse.POL
+const KERN := Milchstrasse.KERN
 
 ## Je Ziel: [Kennung, Name, Punkt im Bild, Fusspunkt auf der Ebene]
 var ziele: Array[Array] = []

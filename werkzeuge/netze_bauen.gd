@@ -6,7 +6,7 @@ extends SceneTree
 func _init() -> void:
 	var quelle: String = OS.get_cmdline_user_args()[0]
 	for n in DirAccess.get_files_at(quelle):
-		if not n.ends_with(".bin") or n.begins_with("sterne"):
+		if not n.ends_with(".bin") or n.begins_with("sterne") or n.begins_with("cockpit"):
 			continue
 		var d := FileAccess.open(quelle.path_join(n), FileAccess.READ)
 		var np := d.get_32()
@@ -46,21 +46,39 @@ func _init() -> void:
 	for n in DirAccess.get_files_at(quelle):
 		if n.begins_with("sterne") and n.ends_with(".bin"):
 			_sterne(quelle.path_join(n))
+	if FileAccess.file_exists(quelle.path_join("galaxie.punkte")):
+		_sterne(quelle.path_join("galaxie.punkte"), 1.0, 6000, "galaxie_sterne")
+	for n in DirAccess.get_files_at(quelle):
+		if n.begins_with("cockpit") and n.ends_with(".bin"):
+			_relief(quelle.path_join(n))
 	quit()
 
 
+## Relief aus cockpit_rechnen.py: Ort und Bildstelle, je drei Ecken ein Dreieck
+func _relief(datei: String) -> void:
+	var w := FileAccess.get_file_as_bytes(datei).to_float32_array()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, w.size(), 5):
+		st.set_uv(Vector2(w[i + 3], w[i + 4]))
+		st.add_vertex(Vector3(w[i], w[i + 1], w[i + 2]))
+	st.index()
+	var ziel := "res://netze/%s.res" % datei.get_file().get_basename()
+	print(ziel, " ", error_string(ResourceSaver.save(st.commit(), ziel, ResourceSaver.FLAG_COMPRESS)))
+
+
 ## Sterne aus himmel_erzeugen.py und sternhimmel_rechnen.py: Richtung, Groessenklasse, Farbe.
-func _sterne(datei: String) -> void:
+func _sterne(datei: String, weit := 7000.0, hoechstens := 1800, name_ := "") -> void:
 	var w := FileAccess.get_file_as_bytes(datei).to_float32_array()
 	var p := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var gr := PackedVector2Array()
 	var f := PackedColorArray()
 	var idx := PackedInt32Array()
-	for i in mini(w.size() / 7, 1800):
+	for i in mini(w.size() / 7, hoechstens):
 		var hell := pow(10.0, -0.4 * w[i * 7 + 3])
 		for e: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-			p.append(Vector3(w[i * 7], w[i * 7 + 1], w[i * 7 + 2]) * 7000.0)
+			p.append(Vector3(w[i * 7], w[i * 7 + 1], w[i * 7 + 2]) * weit)
 			uv.append(e)
 			gr.append(Vector2(minf(1.0 + 1.9 * hell, 5.0), 0))
 			f.append(Color(w[i * 7 + 4], w[i * 7 + 5], w[i * 7 + 6], clampf(0.22 + hell, 0.0, 1.0)))
@@ -75,5 +93,5 @@ func _sterne(datei: String) -> void:
 	a[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	var ziel := "res://netze/%s.res" % datei.get_file().get_basename()
+	var ziel := "res://netze/%s.res" % (name_ if name_ != "" else datei.get_file().get_basename())
 	print(ziel, " ", error_string(ResourceSaver.save(m, ziel, ResourceSaver.FLAG_COMPRESS)))

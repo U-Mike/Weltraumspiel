@@ -1,34 +1,42 @@
 shader_type spatial;
-render_mode unshaded, fog_disabled;
-// Anzeigen im Cockpit: links Schild, Mitte Kurs, rechts Antrieb und Impuls.
+render_mode unshaded, fog_disabled, blend_add, depth_draw_never, cull_disabled;
+// Anzeigen im Cockpit: links Schild und Impuls, Mitte Kurs, rechts Tempo und Boost. Das Feste steht im Bild (werkzeuge/schirme_malen.py):
+// R Linien, G Schrift, B Warnfarbe. Alles leuchtet und liegt darum einfach auf dem schwarzen Glas.
 #include "res://shader/licht.gdshaderinc"
+uniform sampler2D bild : filter_linear_mipmap, repeat_disable;
 uniform vec4 werte = vec4(1.0, 1.0, 1.0, 0.0); // Schild, Boost, Impuls, Tempo (0 bis 1)
 uniform vec2 kurs = vec2(0.0);
-varying vec2 uv;
-varying float nr;
-void vertex() { uv = UV; nr = COLOR.r * 2.0; }
-float balken(vec2 p, float y, float w) {
-	float drin = step(0.10, p.x) * step(p.x, 0.90) * step(abs(p.y - y), 0.075);
-	float kasten = step(0.25, fract((p.x - 0.10) * 15.0));
-	return drin * kasten * (step((p.x - 0.10) / 0.80, w) * 0.9 + 0.10);
+
+float balken(vec2 p, vec2 von, vec2 gr, float w) {
+	vec2 q = (p - von) / gr;
+	float drin = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+	return drin * step(0.22, fract(q.x * 16.0)) * (step(q.x, w) * 0.88 + 0.12);
 }
+
 void fragment() {
-	vec3 cyan = vec3(0.10, 0.65, 0.95);
-	vec3 f = vec3(0.004, 0.014, 0.024);
-	vec2 k = abs(uv - 0.5) * 2.0;
-	f += cyan * 0.35 * step(0.94, max(k.x, k.y));
+	float nr = floor(UV.x);
+	vec2 uv = vec2(fract(UV.x), UV.y);
+	mediump vec3 b = texture(bild, vec2(UV.x / 3.0, UV.y)).rgb;
+	vec3 cyan = vec3(0.07, 0.48, 0.78);
+	vec3 f = cyan * 0.75 * b.r + vec3(0.62, 0.80, 0.86) * b.g + vec3(0.95, 0.42, 0.06) * b.b;
+	vec2 p = (uv - 0.5) * vec2(2.7, 1.0) * 2.0;
 	if (nr < 0.5) {
-		vec3 s = mix(vec3(1.0, 0.15, 0.05), vec3(0.15, 0.95, 0.45), smoothstep(0.2, 0.6, werte.x));
-		f += s * balken(uv, 0.36, werte.x) + cyan * 0.5 * balken(uv, 0.68, 0.5 + 0.4 * sin(spielzeit * 1.3));
+		vec3 s = mix(vec3(1.0, 0.12, 0.04), vec3(0.10, 0.80, 0.38), smoothstep(0.2, 0.6, werte.x));
+		f += s * balken(uv, vec2(0.40, 0.30), vec2(0.52, 0.13), werte.x) + cyan * balken(uv, vec2(0.40, 0.66), vec2(0.52, 0.13), werte.z);
+		vec2 q = (uv - vec2(0.20, 0.54)) * vec2(2.7, 1.0);
+		f += s * 0.55 * werte.x * smoothstep(0.035, 0.0, abs(length(q) - 0.36)) * (0.7 + 0.3 * sin(spielzeit * 2.0));
 	} else if (nr < 1.5) {
-		vec2 p = (uv - 0.5) * vec2(1.93, 1.0) * 2.0;
 		float r = length(p);
-		f += cyan * 0.4 * (smoothstep(0.035, 0.01, abs(r - 0.75)) + smoothstep(0.03, 0.01, abs(r - 0.38)));
-		f += cyan * 0.25 * smoothstep(0.02, 0.0, min(abs(p.x), abs(p.y))) * step(r, 0.75);
-		f += cyan * 0.35 * step(r, 0.75) * pow(fract((atan(p.y, p.x) + spielzeit * 1.8) / 6.2832), 5.0);
-		f += vec3(1.0, 0.6, 0.15) * 1.4 * smoothstep(0.12, 0.05, length(p - kurs * 0.7));
+		f += cyan * 0.45 * step(r, 0.80) * pow(fract((atan(p.y, p.x) + spielzeit * 1.6) / 6.2832), 6.0);
+		f += vec3(1.0, 0.55, 0.12) * 1.3 * smoothstep(0.11, 0.05, length(p - kurs * 0.72));
 	} else {
-		f += vec3(1.0, 0.55, 0.12) * balken(uv, 0.36, werte.y) + cyan * balken(uv, 0.68, werte.z);
+		vec2 q = (uv - vec2(0.24, 0.60)) * vec2(2.7, 1.0);
+		float r = length(q);
+		float w = (atan(q.x, -q.y) + 3.14159) / 6.28318; // 0 unten, im Uhrzeigersinn
+		w = (w - 0.125) / 0.75;
+		float ring_ = smoothstep(0.045, 0.03, abs(r - 0.37)) * step(0.0, w) * step(w, 1.0);
+		f += mix(cyan, vec3(1.0, 0.5, 0.1), smoothstep(0.6, 1.0, w)) * ring_ * (0.12 + 0.95 * step(w, werte.w));
+		f += vec3(1.0, 0.5, 0.1) * balken(uv, vec2(0.55, 0.30), vec2(0.38, 0.13), werte.y);
 	}
-	ALBEDO = f;
+	ALBEDO = f * (0.93 + 0.07 * sin(UV.y * 420.0)) * 0.85;
 }

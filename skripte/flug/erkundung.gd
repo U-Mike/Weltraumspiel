@@ -80,16 +80,12 @@ const DAUER_SPRUNG := 1.1
 const DAUER_ANKUNFT := 2.6
 ## So nah muss ein Planet am Fadenkreuz sein, damit OK sofort dorthin fliegt (Grad).
 const ANVISIERT := 6.5
-## Das Tempo stellt der Nutzer selbst ein, unter 0 fliegt das Schiff rueckwaerts. LT geht stufenlos bis KMH_BOOST.
-## Nah am Planeten passen die Zahlen ungefaehr zu den gezeigten Groessen: 1 Million km/h sind am Mars rund 100 Spielmeter je Sekunde.
-const KMH_MAX := 1000000
-const KMH_MIN := -500000
-const KMH_ANFANG := 350000
-const KMH_BOOST := 10000000
-## Zwischen den Planeten laeuft die Zeit schneller, sonst dauerte es selbst mit vollem Boost 14 Stunden bis zum Mars.
-## Mit vollem Boost sind es fuer FERN_KM so viele Sekunden, fuer weitere Wege waechst die Zeit mit der Wurzel.
-const FERN_KM := 1.5e8
-const FERN_DAUER := 60.0
+## Das Tempo haengt nur daran, wie weit der Gas-Stick gedrueckt ist. In der Mitte steht das Schiff. Ganz vorn sind es hoechstens
+## 10 Lichtjahre je Sekunde, ganz hinten 1. Nah an einem Himmelskoerper ist das Hoechsttempo kleiner, sonst waere man sofort vorbei.
+const GAS_VOR := 10.0
+const GAS_ZURUECK := 1.0
+## Weiter weg von seinem Stern (Lichtjahre) ist das Schiff zwischen den Sternen. Planeten sind dann nicht mehr zu unterscheiden.
+const DRAUSSEN := 0.05
 ## So weit sind die Monde wirklich von ihrem Planeten weg (Kilometer).
 const ABSTAND := {"Mond": 384400.0, "Phobos": 9376.0, "Io": 421700.0, "Europa": 671000.0, "Ganymed": 1070400.0, "Enceladus": 238000.0, "Titan": 1221900.0, "Charon": 19600.0}
 const ZU := {"merkur": "zum Merkur", "venus": "zur Venus", "erde": "zur Erde", "mond": "zum Mond", "mars": "zum Mars", "guertel": "zu Ceres", "jupiter": "zum Jupiter",
@@ -124,24 +120,33 @@ var _ab := Vector3.UP
 ## Der Stern samt Planeten, bei dem das Schiff gerade ist. Jedes System wird nur einmal gerechnet.
 var system: Sonnensystem
 var _systeme := {}
-## Andere Sterne: Kennung -> Richtung im Himmelsnetz
+## Andere Sterne: Kennung -> Weg dorthin vom Stern dieses Systems aus, in Lichtjahren im Himmelsnetz
 var _nachbarn := {}
+## Welche davon ihren Namen zeigen, wenn die Nase auf sie zeigt
+var _namhafte: Array[String] = []
+## Wo das Schiff gegenueber dem Stern dieses Systems steht, in Lichtjahren im Himmelsnetz
+var _draussen := Vector3.ZERO
+var _unbekannt := ""
+var _sternblende := 1.0
 var _stern_an := ""
 ## Das Schiff ist nah bei einem Stern. Dort bleibt der Fernflug an, denn landen kann man nicht.
 var am_stern := false
 var _heiss_rest := 0.0
 ## Die Auswahl zeigt gerade die Liste der anderen Sterne.
 var sternliste := false
+## Stattdessen die Karte der ganzen Milchstrasse
+var galaxiekarte := false
 var wegweiser: Wegweiser
 var _anvisiert := ""
-## Eingestelltes Tempo, KMH_MIN bis KMH_MAX
-var kmh := KMH_ANFANG
-## Tempo in diesem Augenblick, auch im Boost
-var kmh_ist := float(KMH_ANFANG)
-## Wie tief LT gedrueckt ist, 0 bis 1
-var boost_tiefe := 0.0
-var _null_zeit := -9.0
-var _enge := 1.0
+## Gas-Stick, -1 bis 1. Ohne Controller stellt der Temporegler gas_fest ein, in Zehnteln.
+var gas_stick := 0.0
+var gas_fest := 0
+## Was davon gerade wirkt, weich nachgefuehrt
+var gas := 0.0
+## Nach einem Warp steht das Schiff. Erst wenn der Stick einmal losgelassen war, wirkt er wieder.
+var gas_sperre := false
+## Echtes Tempo in diesem Augenblick, in Kilometern je Sekunde
+var tempo_echt := 0.0
 var _ton_alt := -1.0
 ## Fernflug: Das Schiff ist zwischen den Planeten. _p ist sein Ort in Kilometern (wie in sonnensystem.gd), _dreh dreht von dort in
 ## den Raum des Spiels. platz ist der Ort, dessen Himmel gerade gezeigt wird. ort treibt nur noch fuer Staub und Kamera mit.
@@ -150,7 +155,6 @@ var _p := PackedFloat64Array([0.0, 0.0, 0.0])
 var _fern_von := PackedFloat64Array([0.0, 0.0, 0.0])
 var _fern_start := ""
 var _fern_weit := 0.0
-var _raffung := 0.0
 var _dreh := Basis.IDENTITY
 var _koerper_an := true
 ## Beim Warp aus dem Fernflug heraus: Das Ziel ist schon als Kugel zu sehen und bleibt vor dem Schiff stehen.
@@ -240,9 +244,19 @@ func _system_setzen(id: String) -> void:
 		return
 	system = neu
 	_nachbarn.clear()
+	_draussen = Vector3.ZERO
+	_unbekannt = ""
+	_namhafte.clear()
 	for s: String in ["sonne"] + Sterne.alle():
 		if s != system.stern:
-			_nachbarn[s] = (Sterne.platz(s) - Sterne.platz(system.stern)).normalized()
+			_nachbarn[s] = Sterne.platz(s) - Sterne.mitte(system.stern)
+	# Weit weg von der Sonne liegen ihre Nachbarn alle in derselben Richtung. Dort tragen nur wenige Ziele Namen.
+	if system.stern == "aussen" or (_nachbarn.get("sonne", Vector3.ZERO) as Vector3).length() > 3000.0 and Milchstrasse.ist(system.stern):
+		_namhafte.assign(["sonne", "sgra"])
+	else:
+		_namhafte.assign(_nachbarn.keys())
+	if Milchstrasse.ist(system.stern):
+		_namhafte.append(Milchstrasse.naechster(system.stern))
 
 
 ## Liegt dieser Ort bei einem anderen Stern?
@@ -252,7 +266,18 @@ func _woanders(id: String) -> bool:
 
 ## Richtung zu einem anderen Stern im Raum des Spiels.
 func _sternrichtung(s: String) -> Vector3:
-	return _dreh * Sonnensystem.sterne() * (_nachbarn[s] as Vector3)
+	return _dreh * Sonnensystem.sterne() * _sternweg(s).normalized()
+
+
+## Vom Schiff zu einem anderen Stern, in Lichtjahren im Himmelsnetz
+func _sternweg(s: String) -> Vector3:
+	if not _nachbarn.has(s):
+		return Sterne.platz(s) - Sterne.mitte(system.stern) - _draussen
+	return (_nachbarn[s] as Vector3) - _draussen
+
+
+func _lj_bis(s: String) -> float:
+	return _sternweg(s).length()
 
 
 func _richtung_zu(id: String) -> Vector3:
@@ -360,7 +385,7 @@ func _warp_bauen() -> void:
 
 ## Jeden Shader, der spaeter irgendwo vorkommt, schon beim Laden uebersetzen lassen.
 func _shader_vorwaermen() -> void:
-	for s: String in ["boden", "dom", "planet", "luft", "erde", "mond", "saturn", "saturnringe", "saturnringe_fern", "kartenring", "stern", "nebel", "loch", "sterne_loch", "fontaene", "netz", "brocken", "milchstrasse", "sterne"]:
+	for s: String in ["boden", "dom", "planet", "luft", "erde", "mond", "saturn", "saturnringe", "saturnringe_fern", "kartenring", "stern", "nebel", "loch", "galaxie", "galaxiekern", "sterne_loch", "fontaene", "netz", "brocken", "milchstrasse", "sterne"]:
 		var k := Himmel._koerper(QuadMesh.new(), s, {}, Vector3.ZERO, self)
 		k.visible = false
 		_spaeter_dabei(k)
@@ -376,6 +401,8 @@ func _ankunftslage(id: String, liste: Array[Dictionary]) -> Dictionary:
 	var wo := Vector3.ZERO
 	if Sterne.wunder(id) != "":
 		wo = zu * (-1900.0 if Sterne.wunder(id) == "nebel" else -900.0) # So passt das Ganze ins Bild.
+		if id == "aussen":
+			wo = (k["ort"] as Vector3) - zu * Milchstrasse.AUSSICHT.length() * Milchstrasse.MASS
 	elif orts_werte(id)["himmel"] == "saturn" and r > 1000.0:
 		wo = Vector3(0, 420, 260)
 	elif r <= 1000.0:
@@ -435,7 +462,7 @@ func _koerper_lesen(id: String) -> Array[Dictionary]:
 	var art: String = orts_werte(id)["himmel"]
 	var o: Dictionary = Himmel.werte(art)
 	for k: Array in orts_werte(id)["koerper"]:
-		var d := {"name": k[0], "km": k[2], "ebenen": k[3], "platt": 1.0, "durch": o.get("wunder", "") == "nebel"}
+		var d := {"name": k[0], "km": k[2], "ebenen": k[3], "platt": 1.0, "durch": o.get("wunder", "") in ["nebel", "galaxie"]}
 		if art == "erde":
 			d["ort"] = Himmel.ERDE.normalized() * Himmel.ERDE_WEIT if k[1] is String else Himmel.MOND.normalized() * 3000.0
 			d["radius"] = 1650.0 if k[1] is String else 115.0
@@ -588,13 +615,15 @@ func _bilder(art: String) -> Array[String]:
 	var p: Array[String] = []
 	for n: String in BILDER.get(art, [o["karte"]] if o.has("karte") else []):
 		p.append("res://grafik/%s.jpg" % n)
-	if o.get("wunder", "") == "nebel":
+	if o.get("wunder", "") == "galaxie":
+		p.append_array(["res://grafik/galaxie.jpg", "res://netze/galaxie_sterne.res"])
+	elif o.get("wunder", "") == "nebel":
 		p.append(Himmel.bilddatei("nebel_" + o["bild"]))
 		p.append("res://netze/nebel_%s.res" % o["bild"])
 	elif o.get("wunder", "") == "loch":
 		p.append_array(["res://grafik/lichtbahnen.res", "res://grafik/gasscheibe.jpg"])
 	if o.get("system", "sonne") != "sonne" and not o.has("dom"):
-		p.append("res://netze/sterne_%s.res" % o["system"])
+		p.append("res://netze/sterne_%s.res" % Sterne.sternbild(o["system"]))
 	for m: Array in o.get("monde", []):
 		if m[0] != "oberflaeche":
 			p.append("res://grafik/%s.jpg" % m[0])
@@ -628,8 +657,16 @@ func wahl() -> Array[Array]:
 	if system.stern != platz or not am_stern:
 		w.append(["warp:" + system.stern, "Warp:  %s" % orts_werte(system.stern)["name"], "%s     %s" % [Sonnensystem.worte(entfernung(system.stern)), orts_werte(system.stern)["art"]]])
 	if system.stern != "sonne":
-		w.append(["warp:erde", "Nach Hause:  Erde", _lichtjahre(Sterne.lichtjahre(system.stern, "sonne"))])
-	w.append(["sterne", "Sternkarte", "%d Sterne, %d Nebel und ein Schwarzes Loch" % [Sterne.STERNE.size(), Sterne.WUNDER.size() - 1]])
+		w.append(["warp:erde", "Nach Hause:  Erde", _lichtjahre(_lj_bis("sonne"))])
+	if Milchstrasse.ist(system.stern):
+		var s := Milchstrasse.naechster(system.stern)
+		w.append(["warp:" + s, "Nächster Stern:  %s" % orts_werte(s)["name"], "%s     %s%s" % [_lichtjahre(_lj_bis(s)), orts_werte(s)["art"], Sterne.planetenzahl(s)]])
+	if system.stern != "aussen":
+		w.append(["warp:aussen", "Milchstraße von außen", "Blick auf unsere ganze Galaxie"])
+	w.append(["milchstrasse", "Karte der Milchstraße", "Hunderttausende Sterne zum Entdecken"])
+	w.append(["sterne", "Sternkarte", "%d echte Sterne, %d Nebel und ein Schwarzes Loch" % [Sterne.STERNE.size(), Sterne.WUNDER.size() - 1]])
+	if Eingabe.controller: # B oeffnet hier keine Pause, darum steht sie in dieser Liste.
+		w.append(["pause", "Pause und Einstellungen", "Ansicht wechseln, Einstellungen, Flug verlassen"])
 	return w
 
 
@@ -637,9 +674,9 @@ func wahl() -> Array[Array]:
 func _wahl_sterne() -> Array[Array]:
 	var w: Array[Array] = []
 	var namen: Array = _nachbarn.keys()
-	namen.sort_custom(func(a: String, b: String) -> bool: return Sterne.lichtjahre(system.stern, a) < Sterne.lichtjahre(system.stern, b))
+	namen.sort_custom(func(a: String, b: String) -> bool: return _lj_bis(a) < _lj_bis(b))
 	for s: String in namen:
-		w.append(["warp:" + s, "Warp:  %s" % orts_werte(s)["name"], "%s     %s%s" % [_lichtjahre(Sterne.lichtjahre(system.stern, s)), orts_werte(s)["art"], Sterne.planetenzahl(s)]])
+		w.append(["warp:" + s, "Warp:  %s" % orts_werte(s)["name"], "%s     %s%s" % [_lichtjahre(_lj_bis(s)), orts_werte(s)["art"], Sterne.planetenzahl(s)]])
 	return w
 
 
@@ -657,7 +694,7 @@ static func _lichtjahre(lj: float) -> String:
 
 ## Aendert sich, sobald eine schon geoeffnete Auswahl nicht mehr passt.
 func lage_kurz() -> String:
-	return "%s %d %d %d %s %s %s" % [platz, unter, ebene, phase, _wechsel >= 0.0, fern, sternliste]
+	return "%s %d %d %d %s %s %s %s" % [platz, unter, ebene, phase, _wechsel >= 0.0, fern, sternliste, galaxiekarte]
 
 
 ## Welcher Eintrag beim Oeffnen vorgewaehlt ist: was vor der Nase liegt, sonst das naechste Warpziel oder das Naheliegende.
@@ -704,7 +741,10 @@ func _ziel_suchen() -> void:
 	var neu := ""
 	if phase == FLUG and ebene < 0 and _wechsel < 0.0:
 		var best := deg_to_rad(ANVISIERT)
+		var allein := zwischen_sternen()
 		for n: String in wegweiser.richtungen:
+			if system.stern == "aussen" or allein and n != system.stern:
+				continue
 			var w := vorn.angle_to(wegweiser.richtungen[n])
 			if n == _anvisiert:
 				w -= deg_to_rad(1.0) # Nicht staendig zwischen zwei Nachbarn wechseln.
@@ -726,14 +766,14 @@ func _ziel_suchen() -> void:
 				neu = id
 	_anvisiert = neu
 	_mehrere = false
-	if wegweiser.richtungen.has(neu):
+	if wegweiser.richtungen.has(neu) and not zwischen_sternen():
 		for n: String in wegweiser.richtungen:
 			if n != neu and n != system.stern and (wegweiser.richtungen[n] as Vector3).angle_to(wegweiser.richtungen[neu]) < deg_to_rad(2.5):
 				_mehrere = true
 	if phase == FLUG:
 		_stern_suchen()
 	wegweiser.markieren(_schild_von(ziel_id) if phase in [WENDE, SPRUNG, REISE] else neu)
-	if fern and neu != "" and _raffung > 0.0:
+	if fern and neu != "" and tempo_echt != 0.0:
 		_ort_vorladen(neu) # Unterwegs ist Zeit genug, die Boeden des Ziels zu laden.
 
 
@@ -743,12 +783,14 @@ func _stern_suchen() -> void:
 	if _anvisiert == "" and ebene < 0 and _wechsel < 0.0:
 		var vorn := (_dreh * Sonnensystem.sterne()).transposed() * -lage.z
 		var best := cos(deg_to_rad(4.0))
-		for s: String in _nachbarn:
-			var c := vorn.dot(_nachbarn[s]) + (0.0006 if s == _stern_an else 0.0)
+		if system.stern == "aussen":
+			neu = "sonne" # Von aussen soll man immer sehen, wo wir zu Hause sind.
+		for s: String in _namhafte if _unbekannt == "" else _namhafte + ([_unbekannt] as Array[String]):
+			var c := vorn.dot(_sternweg(s).normalized()) + (0.0006 if s == _stern_an else 0.0)
 			if c > best:
 				best = c
 				neu = s
-		for k in (koerper if Sterne.wunder(platz) != "nebel" else [] as Array[Dictionary]): # Hinter einem Planeten oder dicht daneben waere der Name nicht zu lesen.
+		for k in (koerper if not Sterne.wunder(platz) in ["nebel", "galaxie"] else [] as Array[Dictionary]): # Hinter einem Planeten oder dicht daneben waere der Name nicht zu lesen.
 			var zu: Vector3 = (k["ort"] as Vector3) - wo()
 			if neu != "" and zu.angle_to(_sternrichtung(neu)) < asin(clampf(float(k["radius"]) / zu.length(), 0.0, 1.0)) + 0.06:
 				neu = ""
@@ -778,6 +820,7 @@ func waehlen(id: String) -> void:
 		"tiefer": _hinab(unter, ebene + 1)
 		"hinab": _hinab(int(t[1]), 0)
 		"sterne": sternliste = true
+		"milchstrasse": galaxiekarte = true
 		"warp":
 			ziel_id = t[1]
 			if ebene >= 0:
@@ -844,7 +887,7 @@ func _unten_ankommen(i: int, tiefe: int) -> void:
 	_funde = l["funde"]
 	boden_weich = b.get("weich", false)
 	var wo: Vector2 = b.get("wo", Vector2(1240, 1500))
-	_versetzen(Vector3(wo.x, maxf(EINFLUG, gelaende.gipfel(wo.x, wo.y, 60.0) + 90.0), wo.y), 0.0, -0.16 if kmh_ist >= 0.0 else 0.10)
+	_versetzen(Vector3(wo.x, maxf(EINFLUG, gelaende.gipfel(wo.x, wo.y, 60.0) + 90.0), wo.y), 0.0, -0.16 if gas >= 0.0 else 0.10)
 	phase = FLUG
 	_tief_gesagt = false
 	if b["fakt"] != "":
@@ -949,9 +992,7 @@ func _umgebung(delta: float) -> float:
 				Klang.effekt("schub")
 				_wechseln(_hinauf)
 			elif boden_weich and ort.y < gelaende.hoehe(ort.x, ort.z) + 7.0:
-				if ebene + 1 < (koerper[unter]["ebenen"] as Array).size():
-					_hinab(unter, ebene + 1)
-				elif not _tief_gesagt:
+				if not _tief_gesagt and ebene + 1 == (koerper[unter]["ebenen"] as Array).size():
 					_tief_gesagt = true
 					funk.emit("BORDCOMPUTER", "Tiefer geht es nicht. Der Druck dort unten würde jedes Schiff zerquetschen.")
 		return super(delta)
@@ -964,9 +1005,7 @@ func _umgebung(delta: float) -> float:
 	for i in koerper.size():
 		var k := koerper[i]
 		var h := _ueber(k, ort)
-		if h < _eintritt(k) and _wechsel < 0.0:
-			_hinab(i, 0)
-		var rand := _eintritt(k) * 0.35
+		var rand := _eintritt(k) * 0.98 # Von allein taucht das Schiff nirgends ein, erst nach OK.
 		if h < rand:
 			ort += (ort - (k["ort"] as Vector3)).normalized() * (rand - h)
 	var mitte: Vector3 = _hauptkoerper()
@@ -1032,44 +1071,41 @@ func _lenken(delta: float) -> void:
 
 
 func _werte_nachfuehren(delta: float) -> void:
-	# Im Weltraum sind die Wege weit: Je weiter weg vom naechsten Koerper, desto schneller fliegt das Schiff.
+	# renn sagt nur noch, was hier schnell wirkt: fuer Staub, Kamera und den Flug ueber dem Boden.
 	var f := 1.0
-	var mehr := 1.5
 	if ebene < 0:
-		mehr = 3.0
-		f = 4.2 if fern and not am_stern else 3.0 if koerper[0].get("durch", false) else 1.0 + 3.2 * smoothstep(120.0, 1500.0, _ueber(koerper[naechster()], wo()))
-		if not fern and (_im_ring and orts_werte(platz)["himmel"] == "saturn" and absf(ort.y) < 120.0 or orts_werte(platz)["himmel"] == "guertel" and felder.hoechstens > 0):
-			f = minf(f, 1.5) # Zwischen Brocken braucht es Zeit zum Ausweichen.
-			mehr = 1.3
-	_enge = lerpf(_enge, mehr, 1.0 - exp(-3.0 * delta))
+		f = 4.2 if fern and not am_stern else 1.0 + 3.2 * smoothstep(120.0, 1500.0, _ueber(koerper[naechster()], wo()))
 	var davor := renn
 	renn = TEMPO_BOOST * float(schiff["tempo"]) * f
 	if davor > 0.0 and absf(renn - davor) < davor:
 		renn = lerpf(davor, renn, 1.0 - exp(-6.0 * delta))
-	reise = _welttempo(kmh)
-	var tiefe := 0.0
-	if boost_wunsch and phase == FLUG:
-		tiefe = boost_tiefe if boost_tiefe > 0.0 else 1.0
-	if tiefe > 0.0 and not _boost_an:
-		Klang.effekt("schub")
-	_boost_an = tiefe > 0.0
-	var soll := lerpf(kmh, KMH_BOOST, tiefe)
-	if phase in [LANDUNG, GELANDET]:
+	reise = TEMPO * float(schiff["tempo"])
+	if absf(gas_stick) < 0.02:
+		gas_sperre = false
+	var soll := gas_fest / 10.0 if gas_stick == 0.0 or gas_sperre else gas_stick
+	if boost_wunsch and not gas_sperre:
+		soll = 1.0
+	if phase != FLUG:
 		soll = 0.0
-	elif phase == START:
-		soll = TEMPO / renn * KMH_MAX
-	kmh_ist = lerpf(kmh_ist, soll, 1.0 - exp(-2.4 * delta))
-	if absf(kmh_ist - soll) < maxf(500.0, absf(soll) * 0.002):
-		kmh_ist = soll
-	tempo = _welttempo(kmh_ist) if phase == FLUG else 0.0
-	if _wechsel >= 0.0 and ebene < 0 and not fern:
-		# Waehrend das Bild dunkel wird, nicht in den Planeten hineinfliegen, sondern sanft langsamer werden.
-		for k in koerper:
-			var h := _ueber(k, ort)
-			if h < _eintritt(k):
-				var hoechstens := maxf((h - _eintritt(k) * 0.35) * 2.5, 3.0)
-				tempo = clampf(tempo, -hoechstens, hoechstens)
-	if phase == FLUG and absf(ton() - _ton_alt) > 0.04:
+	gas = lerpf(gas, soll, 1.0 - exp(-5.0 * delta))
+	if absf(gas - soll) < 0.004:
+		gas = soll
+	if absf(gas) > 0.85 and not _boost_an and phase == FLUG:
+		Klang.effekt("schub")
+	_boost_an = absf(gas) > (0.75 if _boost_an else 0.85)
+	var kraft := signf(gas) * gas * gas
+	if phase != FLUG:
+		tempo = 0.0
+		tempo_echt = 0.0
+	elif ebene >= 0:
+		tempo = kraft * renn * (1.5 if gas > 0.0 else 0.6)
+		tempo_echt = tempo / 1000.0
+	elif fern:
+		tempo = kraft * renn # Das echte Tempo rechnet _fern_schritt aus.
+	else:
+		tempo = kraft * _hoechst_nah(-lage.z * signf(gas)) * (1.0 if gas > 0.0 else 0.5)
+		tempo_echt = tempo * _massstab()
+	if absf(ton() - _ton_alt) > 0.04 and phase == FLUG:
 		_ton_alt = ton()
 		Klang.triebwerk(_ton_alt)
 	impuls = 1.0
@@ -1078,28 +1114,66 @@ func _werte_nachfuehren(delta: float) -> void:
 	_seit_treffer += delta
 
 
-## Spielmeter je Sekunde. Bis 1 Million km/h waechst das Tempo gleichmaessig, im Boost darueber gestaucht: Zehnmal so schnell
-## waere man am Planeten vorbei, bevor man lenken kann. Zwischen den Planeten zaehlt die Zahl dagegen voll.
-func _welttempo(k: float) -> float:
-	var q := absf(k) / KMH_MAX
-	return renn * (q if q <= 1.0 else 1.0 + (_enge - 1.0) * log(q) / log(10.0)) * signf(k)
+## So viele Spielmeter je Sekunde sind in dieser Hoehe ueber einem Himmelskoerper erlaubt. Mit jeder Sekunde Vollgas vervielfacht
+## sich der Abstand, darum kommt man schnell hinaus und beim Naehern von allein sanft zum Stehen.
+static func _erlaubt(h: float) -> float:
+	h = maxf(h, 0.0)
+	return 40.0 + h * (0.6 + 1.4 * smoothstep(0.0, 1.0, log(maxf(h, 2e3) / 2e3) / log(1000.0)) + 2.0 * smoothstep(0.0, 1.0, log(maxf(h, 2e6) / 2e6) / log(1000.0)))
 
 
-## Eine Stufe schneller (1) oder langsamer (-1). Unter 100.000 km/h sind die Stufen feiner. false: es geht nicht weiter.
-## Bei 0 haelt der Regler an, solange die Taste gehalten wird. Erst ein neuer Druck geht hinueber in den Rueckwaertsgang.
-func tempo_stufe(r: int, sperre := true) -> bool:
-	if kmh == 0 and sperre and zeit - _null_zeit < 0.25:
-		_null_zeit = zeit
+## Hoechsttempo in Spielmetern je Sekunde rund um einen Planeten, in Richtung hin.
+func _hoechst_nah(hin: Vector3) -> float:
+	var v := INF
+	for k in koerper:
+		var h := _ueber(k, ort)
+		var g := _erlaubt(h)
+		var c := ((k["ort"] as Vector3) - ort).normalized().dot(hin)
+		if c > 0.05:
+			g = minf(g, maxf(h - _eintritt(k), 0.0) * 1.2 / c)
+		v = minf(v, g)
+	if _im_ring and orts_werte(platz)["himmel"] == "saturn" and absf(ort.y) < 120.0 or orts_werte(platz)["himmel"] == "guertel" and felder.hoechstens > 0:
+		v = minf(v, TEMPO_BOOST * 1.8) # Zwischen Brocken braucht es Zeit zum Ausweichen.
+	return v
+
+
+## Dasselbe weiter draussen, in Kilometern je Sekunde.
+func _hoechst_fern(vor: bool) -> float:
+	var v := (GAS_VOR if vor else GAS_ZURUECK) * Sterne.LJ_KM
+	if system.stern == "aussen":
+		v = INF # Hier passt die ganze Milchstrasse ins Bild. Mit 10 Lichtjahren je Sekunde braeuchte man zwei Stunden hinein.
+	for id: String in system.orte:
+		if id == "enceladus" or (id == "mond" and platz != "mond"):
+			continue
+		v = minf(v, _hoechst_bei(id, _strecke(_p, _sternort(id))) * (1.0 if vor else 0.5))
+	if _stern_an != "" and vor:
+		v = minf(v, _hoechst_bei(_stern_an, _lj_bis(_stern_an) * Sterne.LJ_KM))
+	return v
+
+
+func _hoechst_bei(id: String, d: float) -> float:
+	var r := _radius_km(id)
+	var m := r / _radius_spiel(id)
+	if Sterne.wunder(id) in ["nebel", "galaxie"]:
+		return m * (260.0 + 0.6 * maxf(d - r, 0.0) / m)
+	return m * _erlaubt((d - r) / m)
+
+
+## Eine Stufe mehr (1) oder weniger (-1) Gas, nur ohne Controller. false: es geht nicht weiter.
+func tempo_stufe(r: int) -> bool:
+	var neu := clampi(gas_fest + r, -10, 10)
+	if neu == gas_fest:
 		return false
-	var weg := absi(kmh)
-	var stufe := 10000 if weg < 100000 or (weg == 100000 and r * kmh < 0) else 50000
-	var neu := clampi(kmh + r * stufe, KMH_MIN, KMH_MAX)
-	if neu == kmh:
-		return false
-	kmh = neu
-	if kmh == 0:
-		_null_zeit = zeit
+	gas_fest = neu
 	return true
+
+
+## Ohne Gas bleibt das Schiff stehen, auch wenn der Stick noch nach vorn zeigt.
+func anhalten() -> void:
+	gas_fest = 0
+	gas = 0.0
+	gas_sperre = true
+	tempo = 0.0
+	tempo_echt = 0.0
 
 
 ## Zahl mit Punkten, zum Beispiel 1.250.000
@@ -1112,37 +1186,54 @@ static func punkte_zahl(n: int) -> String:
 	return ("\u2212" if n < 0 else "") + t
 
 
-## Das eingestellte Tempo.
+## Wie viel Gas der Temporegler gibt (ohne Controller).
 func tempo_text() -> String:
-	return ("Rückwärts  " if kmh < 0 else "") + punkte_zahl(absi(kmh)) + " km/h"
+	return "Halt" if gas_fest == 0 else "%s  %d %%" % ["Rückwärts" if gas_fest < 0 else "Vorwärts", absi(gas_fest) * 10]
 
 
 ## Das Tempo in diesem Augenblick.
 func tempo_jetzt() -> String:
 	if phase in [WENDE, SPRUNG, REISE, ANKUNFT, HUEPFER]:
 		return "Warp 9"
-	if Sterne.wunder(platz) != "":
-		# Ein Nebel ist viele Lichtjahre gross. Mit km/h kaeme man nie voran, darum steht hier, wie schnell es wirklich geht.
-		var licht := tempo * _massstab() / 299792.458
-		if Sterne.wunder(platz) == "nebel":
-			return ("%.2f Lichtjahre/s" % (licht / 31557600.0)).replace(".", ",")
-		return ("%.1f × Lichttempo" % licht).replace(".", ",")
-	var stufe := 1000 if absf(kmh_ist) < 100000.0 else (10000 if absf(kmh_ist) < 1000000.0 else 100000)
-	return punkte_zahl(snappedi(roundi(kmh_ist), stufe)) + " km/h"
+	return tempo_worte(tempo_echt)
+
+
+## Gerundet, in Kilometern oder Lichtjahren je Sekunde
+static func tempo_worte(v: float) -> String:
+	var minus := "\u2212" if v < 0.0 else ""
+	v = absf(v)
+	var lj := v / Sterne.LJ_KM
+	if lj >= 100.0:
+		return "%s%s Lichtjahre/s" % [minus, punkte_zahl(_zwei(lj))]
+	if lj >= 0.01:
+		return minus + ("%.2f Lichtjahre/s" % lj if lj < 0.995 else ("%.1f Lichtjahre/s" % lj if lj < 9.95 else "%d Lichtjahre/s" % roundi(lj))).replace(".", ",")
+	if v < 0.005:
+		return "0 km/s"
+	for x: Array in [[1e9, "Mrd. "], [1e6, "Mio. "]]:
+		if v >= x[0] * 0.995:
+			v /= x[0]
+			return minus + (("%.1f" % v).replace(".", ",") if v < 9.95 else punkte_zahl(_zwei(v))) + " %skm/s" % x[1]
+	return minus + (("%.2f" % v).replace(".", ",") if v < 0.995 else (("%.1f" % v).replace(".", ",") if v < 9.95 else punkte_zahl(_zwei(v)))) + " km/s"
+
+
+## Auf zwei Ziffern gerundet
+static func _zwei(w: float) -> int:
+	var stufe := 1
+	while w / stufe >= 100.0:
+		stufe *= 10
+	return roundi(w / stufe) * stufe
 
 
 func ton() -> float:
-	var q := absf(kmh_ist) / KMH_MAX
-	return 0.35 + 1.25 * q if q <= 1.0 else 1.6 + 0.7 * log(q) / log(10.0)
+	return 0.35 + 1.75 * absf(gas)
 
 
 func _antrieb() -> float:
-	var q := kmh_ist / KMH_MAX
-	return minf(q, 1.0) * 1.5 - 0.5 + (0.6 * log(q) / log(10.0) if q > 1.0 else 0.0)
+	return absf(gas) * 1.9 - 0.4 if gas != 0.0 else -0.5
 
 
 func _tempo_anteil() -> float:
-	return clampf(absf(kmh_ist) / KMH_MAX, 0.0, 1.0)
+	return absf(gas)
 
 
 ## Der Laser feuert hier nie von allein, nur mit RT am Controller.
@@ -1288,9 +1379,9 @@ func _fern_beginnen() -> void:
 	_fern_von = _p.duplicate()
 	_fern_start = platz
 	_fern_weit = 0.0
-	_raffung = 0.0
 	_koerper_an = true
 	am_stern = Sterne.ist_stern(platz)
+	_sternblende = 1.0
 	felder.visible = false
 	felder.hoechstens = 0
 	wegweiser.fern_an(platz)
@@ -1302,6 +1393,8 @@ func _fern_aus() -> void:
 	if not fern:
 		return
 	fern = false
+	if _sternblende < 1.0:
+		himmel.warp(-lage.z, 0.0, 0.0, 1.0, 1.0)
 	himmel.transform = Transform3D.IDENTITY
 	himmel.sonne_setzen(Vector3.ZERO)
 	himmel.koerper_zeigen(true)
@@ -1309,32 +1402,27 @@ func _fern_aus() -> void:
 
 func _fern_schritt(delta: float) -> void:
 	var bahn := -lage.z
-	if _anvisiert != "" and not (am_stern and _anvisiert == platz):
-		bahn = _nach(_sternort(_anvisiert)).normalized() # Wer auf einen Namen zeigt, kommt dort auch genau an.
-	var q := absf(kmh_ist) / KMH_BOOST
-	# Ein weiter Weg wird staerker gerafft als ein kurzer. Beim Zielwechsel aendert sich das sanft.
-	var weg := _strecke(_p, _fern_von)
-	_fern_weit = maxf(_fern_weit, weg)
-	var ganz := weg + _strecke(_p, _sternort(_anvisiert)) if _anvisiert != "" else maxf(weg * 2.0, FERN_KM)
-	var soll := ganz / minf(FERN_DAUER * sqrt(ganz / FERN_KM), 480.0) # laenger als 8 Minuten dauert mit vollem Schub kein Weg
-	_raffung = soll if _raffung <= 0.0 else _raffung * pow(soll / _raffung, 1.0 - exp(-1.5 * delta))
-	# Nah an einem Planeten laeuft alles langsamer, bis es am Rand zu dem Tempo passt, mit dem man dort fliegt.
-	var v := _raffung * q
-	if Sterne.ist_stern(platz):
-		v = maxf(v, absf(tempo) * _massstab()) # Ein Riesenstern ist so gross, dass es sonst nicht voranginge.
-	for id: String in system.orte:
-		if id == "enceladus" or (id == "mond" and platz != "mond"):
-			continue
-		var m := _radius_km(id) / _radius_spiel(id)
-		var d := _strecke(_p, _sternort(id))
-		v = minf(v, absf(tempo) * m + sqrt(q) * maxf(d - LEINE * m, 0.0))
-	_ruecken(bahn * v * delta * signf(tempo))
-	# Nicht aus dem Sonnensystem hinaus und in keinen Stern hinein.
-	_abstand_halten(system.stern, 0.0, system.rand)
+	if gas > 0.0:
+		# Wer auf einen Namen zeigt, kommt dort auch genau an.
+		if _anvisiert != "" and not (am_stern and _anvisiert == platz):
+			bahn = _nach(_sternort(_anvisiert)).normalized()
+		elif _stern_an != "" and (-lage.z).angle_to(_sternrichtung(_stern_an)) < deg_to_rad(5.0):
+			bahn = _sternrichtung(_stern_an)
+	_fern_weit = maxf(_fern_weit, _strecke(_p, _fern_von))
+	tempo_echt = signf(gas) * gas * gas * _hoechst_fern(gas >= 0.0)
+	_ruecken(bahn * tempo_echt * delta)
+	_wo_draussen()
+	if _stern_an != "" and gas > 0.0:
+		if _lj_bis(_stern_an) / maxf(tempo_echt / Sterne.LJ_KM, 1e-9) < 5.0:
+			_stern_vorladen(_stern_an)
+		if _lj_bis(_stern_an) < _sternrand(_stern_an):
+			_stern_wechseln(_stern_an)
+	if system.stern == "aussen":
+		_abstand_halten(system.stern, 0.0, system.rand)
 	if Sterne.ist_stern(platz):
 		_heiss_rest -= delta
 		var wunder := Sterne.wunder(platz)
-		if _abstand_halten(platz, _radius_km(platz) * (1.35 if wunder != "nebel" else 0.03), 1e30) and _heiss_rest <= 0.0 and wunder != "nebel":
+		if _abstand_halten(platz, _radius_km(platz) * (1.35 if not wunder in ["nebel", "galaxie"] else 0.0), 1e30) and _heiss_rest <= 0.0:
 			_heiss_rest = 25.0
 			funk.emit("BORDCOMPUTER", "Näher geht es nicht. Hier würde das Schiff schmelzen." if wunder == "" else "Näher geht es nicht. Von dort drinnen kommt nichts mehr zurück.")
 	var gross := _fern_wo()
@@ -1353,6 +1441,51 @@ func _fern_schritt(delta: float) -> void:
 		am_stern = true
 		if platz != _fern_start or _fern_weit > 3e6:
 			_da_sein()
+
+
+## Wo das Schiff zwischen den Sternen steht.
+func _wo_draussen() -> void:
+	_draussen = Sonnensystem.sterne().transposed() * Vector3(_p[0] / Sterne.LJ_KM, _p[1] / Sterne.LJ_KM, _p[2] / Sterne.LJ_KM)
+	var o := _draussen + Sterne.mitte(system.stern)
+	_unbekannt = ""
+	if system.stern != "aussen" and _draussen.length() > 1.0 and o.length() > 1500.0:
+		var b := Milchstrasse.in_bild(o)
+		var s := Milchstrasse.stern_bei(Vector2(b.x, b.y))
+		if s != system.stern:
+			_unbekannt = s
+
+
+## Unterwegs von einem Stern zum anderen, mit dem eigenen Antrieb
+func zwischen_sternen() -> bool:
+	return fern and system.stern != "aussen" and _draussen.length() > maxf(DRAUSSEN, _sternrand(system.stern))
+
+
+## Ab diesem Abstand (Lichtjahre) gehoert das Schiff zu diesem Stern.
+func _sternrand(s: String) -> float:
+	return float(Sterne.zeile(s)[6]) * 50.0 if s != "sonne" and Sterne.wunder(s) == "nebel" else 0.06
+
+
+func _stern_vorladen(s: String) -> void:
+	_ort_vorladen(s)
+	for id: String in _system_fuer(s).orte:
+		_anfragen(_bilder(orts_werte(id)["himmel"]))
+
+
+## Das Schiff kommt mit eigenem Antrieb bei einem anderen Stern an. Er bleibt im Bild genau dort, wo er war. Die uebrigen Sterne
+## stehen von hier aus etwas anders, darum blenden sie kurz aus und wieder ein.
+func _stern_wechseln(s: String) -> void:
+	var weg := _sternweg(s)
+	_fern_aus()
+	_system_setzen(s)
+	var v := Sonnensystem.sterne() * weg
+	_p = PackedFloat64Array([-v.x * Sterne.LJ_KM, -v.y * Sterne.LJ_KM, -v.z * Sterne.LJ_KM])
+	_wo_draussen()
+	_fern_start = ""
+	_stern_an = ""
+	_fern_umsteigen(s)
+	_sternblende = 0.0
+	_aufraeumen()
+	print("STERN %s" % s)
 
 
 ## Schiebt das Schiff zurueck, wenn es einem Stern zu nah oder von ihm zu weit weg ist. true: zu nah.
@@ -1472,6 +1605,19 @@ func _fern_bild(delta: float) -> void:
 	var zu := wo()
 	var d := zu.distance_to(_hauptkoerper())
 	himmel.ziehen(ort, zu, minf(1.0, 6000.0 / d))
+	if _sternblende < 1.0 and phase == FLUG:
+		_sternblende = minf(_sternblende + delta * 1.6, 1.0)
+		himmel.warp(-lage.z, 0.0, 0.0, _sternblende, _sternblende)
+	if phase == FLUG:
+		# Zwischen den Sternen zoege sonst nichts vorbei, und man saehe nicht, dass das Schiff fliegt.
+		var lj := absf(tempo_echt) / Sterne.LJ_KM
+		var eile := clampf((log(maxf(lj, 1e-6)) / log(10.0) + 2.5) / 3.5, 0.0, 1.0) if system.stern != "aussen" else 0.0
+		_striche.visible = eile > 0.0
+		if eile > 0.0:
+			_fahrt = lage
+			_lauf += delta * lerpf(60.0, 420.0, eile) * signf(tempo_echt)
+			_striche_zeigen(lerpf(2.0, 26.0, eile), 0.6 * eile)
+		wegweiser.nur(system.stern if zwischen_sternen() else "")
 	var w := _scheinbar()
 	var sonne := _nach(_sternort(system.stern))
 	var kern := _sonnenkern(sonne.length())
@@ -1497,7 +1643,7 @@ func _fern_bild(delta: float) -> void:
 func _sonnenkern(km: float) -> float:
 	var r := _radius_km(system.stern)
 	if Sterne.wunder(system.stern) != "":
-		return 0.012 # Mitten im Nebel steht nur ein kleiner Stern.
+		return 0.0121 # Mitten im Nebel steht nur ein kleiner Stern.
 	var echt := r / sqrt(maxf(km * km - r * r, r * r * 0.1)) / 0.2
 	return maxf(echt, _sonnenkern_gemalt(km / Sonnensystem.AE) if system.stern == "sonne" else 0.012)
 
@@ -1535,9 +1681,9 @@ func _warp_beginnen() -> void:
 	phase = WENDE
 	_t = 0.0
 	_lage_von = lage
-	_tempo_von = tempo
-	if kmh < 0:
-		kmh = KMH_ANFANG # Rueckwaerts im Warp anzukommen waere verwirrend.
+	_tempo_von = clampf(tempo, -60.0, 150.0)
+	anhalten()
+	_striche.visible = false
 	_ort_vorladen(ziel_id)
 	var liste := _koerper_lesen(ziel_id)
 	_ende = _ankunftslage(ziel_id, liste)
@@ -1550,15 +1696,14 @@ func _warp_beginnen() -> void:
 	if woanders:
 		var s := Sterne.stern_von(ziel_id)
 		wegweiser.anderer_stern(s, _sternrichtung(s))
-		for id: String in _system_fuer(ziel_id).orte:
-			_anfragen(_bilder(orts_werte(id)["himmel"]))
+		_stern_vorladen(s)
 	_bogen = _bogen_suchen(hier, huepfen)
 	_hin = _bogen["hin"]
 	_dauer_wende = DAUER_WENDE + 1.6 * minf(float(_bogen["laenge"]) / 1800.0, 1.0)
 	_klang_in = _dauer_wende - DAUER_WENDE
 	var ganz := 0.0
 	if woanders:
-		ganz = sternwarpdauer(Sterne.lichtjahre(system.stern, Sterne.stern_von(ziel_id)))
+		ganz = sternwarpdauer(_lj_bis(Sterne.stern_von(ziel_id)))
 	else:
 		ganz = warpdauer(platz, ziel_id) if not fern else _dauer_fuer(entfernung(ziel_id))
 	if huepfen:
@@ -1574,8 +1719,8 @@ func _warp_beginnen() -> void:
 	if _fern_halt:
 		_winkel = maxf(_winkel, _scheinbar())
 	wegweiser.markieren(_schild_von(ziel_id))
-	_warp_weit = Sonnensystem.worte(entfernung(ziel_id)) if not woanders else _lichtjahre(Sterne.lichtjahre(system.stern, Sterne.stern_von(ziel_id)))
-	_warp_km = entfernung(ziel_id) if not woanders else Sterne.lichtjahre(system.stern, Sterne.stern_von(ziel_id)) * Sterne.LJ_KM
+	_warp_weit = Sonnensystem.worte(entfernung(ziel_id)) if not woanders else _lichtjahre(_lj_bis(Sterne.stern_von(ziel_id)))
+	_warp_km = entfernung(ziel_id) if not woanders else _lj_bis(Sterne.stern_von(ziel_id)) * Sterne.LJ_KM
 	_rest_km = _warp_km
 	print("WARP %s  %s  %.1f s" % [ziel_id, _warp_weit, ganz])
 
@@ -1629,7 +1774,7 @@ func _bogen_suchen(hier: int, huepfen: bool) -> Dictionary:
 
 func _wende_schritt(delta: float) -> void:
 	var a := clampf(_t / _dauer_wende, 0.0, 1.0)
-	_fahrt = _blick(_hin)
+	_fahrt = _kurs_auf(_lage_von, _hin)
 	var zu := _fahrt.get_rotation_quaternion()
 	if _bogen["laenge"] > 0.0:
 		var e := smoothstep(0.0, 1.0, a)
@@ -1640,7 +1785,7 @@ func _wende_schritt(delta: float) -> void:
 			_fern_schieben(dort - wo())
 		else:
 			ort = dort
-		var laengs := _blick((_bogen["achse"] as Vector3).cross(p)).get_rotation_quaternion()
+		var laengs := _kurs_auf(_lage_von, (_bogen["achse"] as Vector3).cross(p).normalized()).get_rotation_quaternion()
 		zu = laengs.slerp(zu, smoothstep(0.45, 0.95, a))
 	else:
 		# Das Schiff fliegt weiter und wird vor dem Sprung etwas langsamer.
@@ -1654,6 +1799,13 @@ func _wende_schritt(delta: float) -> void:
 		lage = _fahrt
 		phase = HUEPFER if _ist_huepfer() else SPRUNG
 		Klang.triebwerk(2.6)
+
+
+## Dreht die Nase auf dem kuerzesten Weg in diese Richtung. Wie schraeg das Schiff dabei liegt, bleibt so.
+static func _kurs_auf(von: Basis, hin: Vector3) -> Basis:
+	if (-von.z).dot(hin) < -0.9995:
+		return Basis(von.y.normalized(), PI) * von
+	return (Basis(Quaternion((-von.z).normalized(), hin)) * von).orthonormalized()
 
 
 static func _blick(hin: Vector3) -> Basis:
@@ -1795,7 +1947,7 @@ func _warp_fertig() -> void:
 	_nick = _ende["nick"]
 	_kreis = 0.0
 	phase = FLUG
-	kmh_ist = minf(kmh, 14.0 / renn * KMH_MAX)
+	anhalten()
 	_seit_ankunft = 0.0
 	Klang.triebwerk(ton())
 	if Sterne.ist_stern(platz):
@@ -1816,7 +1968,7 @@ func _aufraeumen() -> void:
 			_boden_lager.erase(id)
 	_zu_bauen = _zu_bauen.filter(func(id: String) -> bool: return Sterne.stern_von(id) in ["sonne", system.stern])
 	for p: String in _vorrat.keys():
-		if p.contains("sterne_") and not p.ends_with("sterne_%s.res" % system.stern) or p.contains("nebel_") and not p.contains("nebel_" + system.stern):
+		if p.contains("sterne_") and not p.ends_with("sterne_%s.res" % Sterne.sternbild(system.stern)) or p.contains("nebel_") and not p.contains("nebel_" + system.stern):
 			_vorrat.erase(p)
 
 
@@ -1849,7 +2001,7 @@ static func _gier_aus(b: Basis) -> float:
 
 
 func _striche_zeigen(lang: float, staerke: float, scheibe := 0.0) -> void:
-	_lauf = fmod(_lauf, 900.0)
+	_lauf = fposmod(_lauf, 900.0)
 	_striche.visible = true
 	_striche.global_transform = Transform3D(_fahrt, ort)
 	_strich.set_shader_parameter("lauf", _lauf)
@@ -2035,7 +2187,7 @@ func _darstellen(delta: float) -> void:
 	if phase == FLUG:
 		# Bei wenig Tempo sind auch die Flammen klein.
 		for f in _flammen:
-			f.scale *= lerpf(0.25, 1.0, clampf(kmh_ist / KMH_MAX * 3.0, 0.0, 1.0))
+			f.scale *= lerpf(0.25, 1.0, clampf(absf(gas) * 3.0, 0.0, 1.0))
 	if glut != 1.0:
 		for f in _flammen:
 			f.scale = Vector3.ONE * maxf(2.4 * glut * float(schiff["flamme"]), 0.001)
@@ -2054,7 +2206,7 @@ func _marken(delta: float, blick: Transform3D) -> void:
 
 func begruessung() -> Array:
 	var t := "A" if Eingabe.controller else "OK"
-	return [["", "FREIER FLUG"], ["", "Auf einen Namen zufliegen, dann %s: Warp" % t], ["", "Sonst %s kurz: Ziel wählen" % t], ["", "OK halten: Tempo einstellen" if not Eingabe.controller else "Gas-Stick: Tempo   LT: Boost   LB: Ansicht"]]
+	return [["", "FREIER FLUG"], ["", "Auf einen Namen zufliegen, dann %s: Warp" % t], ["", "Sonst OK kurz: Ziel wählen" if not Eingabe.controller else "Menütaste: Ziel wählen"], ["", "OK halten: Tempo einstellen" if not Eingabe.controller else "Gas-Stick: Tempo   LB: Ansicht wechseln"]]
 
 
 func ortsname() -> String:
@@ -2070,31 +2222,56 @@ func auftrag() -> String:
 		return ""
 	match phase:
 		LANDUNG: return "Landeanflug"
-		GELANDET: return "Steuerkreuz: umsehen     OK: abheben oder Warp" if not Eingabe.controller else "Stick: umsehen     A: abheben oder Warp"
+		GELANDET: return "Steuerkreuz: umsehen     OK: abheben oder Warp" if not Eingabe.controller else "Stick: umsehen     A: Abheben     Menütaste: Auswahl"
 		FLUG:
-			var t := "A" if Eingabe.controller else "OK"
-			if ebene >= 0:
-				return "%s: Landen oder Warp" % t if fester_boden() else "%s: Warp" % t
-			return "%s: Warp %s" % [t, zu(anvisiert())] if anvisiert() != "" else "%s: Ziel wählen" % t
+			var tat := ok_tat()
+			if Eingabe.controller:
+				return "A: %s     Menütaste: Auswahl" % tat[1] if not tat.is_empty() else "Menütaste: Auswahl"
+			return "OK: %s" % (tat[1] if anvisiert() != "" else ("Landen oder Warp" if fester_boden() else ("Warp" if ebene >= 0 else "Ziel wählen")))
 	return ""
+
+
+## Was OK gerade sofort tut: [Kennung, Worte]. Leer = nichts.
+func ok_tat() -> Array:
+	if _wechsel >= 0.0:
+		return []
+	if phase == GELANDET:
+		return ["abheben", "Abheben"]
+	if phase != FLUG:
+		return []
+	if ebene >= 0:
+		if fester_boden():
+			return ["landen", "Landen"]
+		return ["tiefer", "Tiefer hinab"] if ebene + 1 < (koerper[unter]["ebenen"] as Array).size() else []
+	if anvisiert() != "":
+		return ["warp:" + anvisiert(), "Warp %s" % zu(anvisiert())]
+	var i := _davor() if not fern else -1
+	if i < 0 or (koerper[i]["ebenen"] as Array).is_empty():
+		return []
+	var fest: bool = not boden_werte(koerper[i]["ebenen"][0]).get("weich", false)
+	return ["hinab:%d" % i, "Hinab zum Boden" if fest else "Hinab in die Wolken"]
 
 
 static func zu(id: String) -> String:
 	return ZU[id] if ZU.has(id) else Sterne.zu(id)
 
 
+static func _bis(id: String) -> String:
+	return "bis %s" % (orts_werte(id)["name"] if id != "aussen" else "zum Aussichtspunkt")
+
+
 func anzeige() -> Array[String]:
 	if phase in [WENDE, SPRUNG, REISE, HUEPFER]:
-		return [_warp_rest(), "bis %s" % orts_werte(ziel_id)["name"]]
+		return [_warp_rest(), _bis(ziel_id)]
 	if phase == ANKUNFT:
-		return [_warp_rest(), "bis %s" % orts_werte(ziel_id)["name"]]
+		return [_warp_rest(), _bis(ziel_id)]
 	if phase != FLUG or _wechsel >= 0.0:
 		return ["", ""]
 	if ebene >= 0:
 		var h := maxf(ort.y - gelaende.hoehe(ort.x, ort.z), 0.0)
 		return ["Höhe  %d m" % (snappedi(roundi(h), 10) if h > 20.0 else snappedi(roundi(h), 5)), ""]
 	if _stern_an != "":
-		return [_lichtjahre(Sterne.lichtjahre(system.stern, _stern_an)), "bis %s" % orts_werte(_stern_an)["name"]]
+		return [_weit_text(_lj_bis(_stern_an) * Sterne.LJ_KM) if fern else _lichtjahre(_lj_bis(_stern_an)), "bis %s" % orts_werte(_stern_an)["name"]]
 	if _anvisiert != "" or fern:
 		var id := _anvisiert if _anvisiert != "" else platz
 		return [_weit_text(entfernung(id)), "bis %s" % orts_werte(id)["name"]]
@@ -2109,7 +2286,7 @@ func anzeige() -> Array[String]:
 func _warp_rest() -> String:
 	if phase == ANKUNFT:
 		# So, wie das Bild waechst, bis zu der Zahl, die gleich nach der Ankunft dort steht.
-		var bis := maxf(koerper[0]["ort"].distance_to(_ende["ort"]) * _massstab() - float(orts_werte(platz).get("rand", _radius_km(platz))), 1.0)
+		var bis := maxf(koerper[0]["ort"].distance_to(_ende["ort"]) * _massstab() - float(orts_werte(platz).get("rand", _radius_km(platz))), 1.0) if platz != "aussen" else Sterne.LJ_KM
 		var e := 1.0 - pow(1.0 - clampf(_t / DAUER_ANKUNFT, 0.0, 1.0), 2.3)
 		return _rund(minf(exp(lerpf(log(maxf(_rest_km, bis)), log(bis), e)), _rest_km))
 	if phase == HUEPFER:
@@ -2147,7 +2324,8 @@ static func _ziffern(w: float) -> int:
 ## So genau, dass die Zahl beim Fliegen staendig weiterlaeuft.
 static func _weit_text(km: float) -> String:
 	if km >= 0.1 * Sterne.LJ_KM:
-		return ("%.2f Lichtjahre" % (km / Sterne.LJ_KM)).replace(".", ",")
+		var lj := km / Sterne.LJ_KM
+		return ("%.2f Lichtjahre" % lj).replace(".", ",") if lj < 1000.0 else "%s Lichtjahre" % punkte_zahl(roundi(lj))
 	if km >= 1e6:
 		var stellen := 3 if km < 1e9 else 2
 		var ganz := floori(km / 1e6)

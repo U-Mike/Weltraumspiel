@@ -2,7 +2,7 @@ extends Seite
 ## Einstellungen. Aus dem Hauptmenue und aus der Pause erreichbar.
 
 const LISTE := [
-	["stereo", "Bild"], ["tiefe", "3D-Tiefe"], ["augen_tauschen", "Augen tauschen"], ["cockpit", "Ansicht"], ["schwierigkeit", "Schwierigkeit (ab nächstem Start)"],
+	["stereo", "Bild"], ["tiefe", "3D-Tiefe"], ["augen_tauschen", "Augen tauschen"], ["ansicht", "Ansicht"], ["schwierigkeit", "Schwierigkeit (ab nächstem Start)"],
 	["qualitaet", "Schärfe"], ["schnelle_ausgabe", "Schnelle Bildausgabe"], ["bildrate_zeigen", "Bildrate anzeigen"], ["empfindlichkeit", "Lenkung: Empfindlichkeit"],
 	["freier_flug", "Loopings und Rückenflug"], ["hoch_umkehren", "Oben und unten umkehren"], ["lenkhilfe", "Lenkhilfe zum Ziel"], ["autofeuer", "Laser feuert von allein"], ["controller", "Xbox-Controller"],
 	["ruhige_kamera", "Ruhige Kamera"], ["randabdunklung", "Rand abdunkeln bei Boost"], ["musik", "Musik"], ["effekte", "Effekte"], ["update", "Nach Update suchen"],
@@ -52,7 +52,7 @@ func _wert(n: String) -> String:
 	var w: Variant = Einstellungen.get(n)
 	match n:
 		"stereo": return "3D (zwei Bildhälften)" if w else "2D"
-		"cockpit": return "Cockpit" if w else "hinter dem Schiff"
+		"ansicht": return Einstellungen.ANSICHTEN[w]
 		"schwierigkeit": return Einstellungen.SCHWIERIGKEITEN[w]
 		"qualitaet": return Einstellungen.QUALITAETEN[w]
 		"tiefe": return "%d von 10%s" % [w, "   (Standard)" if w == 4 else ""]

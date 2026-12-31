@@ -43,6 +43,10 @@ var _anderer_name := ""
 var _reihe: Array[String] = []
 var _hoch := {}
 var _koerper: Array[Dictionary] = []
+## Namen ausgedachter Sterne stehen in keinem fertigen Bild. Sie werden bei Bedarf in 20 Felder geschrieben.
+var _neue := SubViewport.new()
+var _neue_felder: Array[Label] = []
+var _neue_zeit := PackedInt64Array()
 var _schilder := MultiMesh.new()
 var _punkte := MultiMesh.new()
 var _schild_mat: ShaderMaterial
@@ -75,7 +79,16 @@ func _init() -> void:
 			m.set_instance_color(i, Color.WHITE)
 			m.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	_punkt_mat = _knoten(_punkte, "punkt", {}, 24)
-	_schild_mat = _knoten(_schilder, "schild", {"tafel": load("res://grafik/schilder.png")}, 25)
+	_neue.size = Vector2i(1024, 256)
+	_neue.transparent_bg = true
+	_neue.disable_3d = true
+	_neue.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_neue)
+	for i in 20:
+		_neue_felder.append(schrift("", i))
+		_neue_zeit.append(0)
+		_neue.add_child(_neue_felder[i])
+	_schild_mat = _knoten(_schilder, "schild", {"tafel": load("res://grafik/schilder.png"), "neue": _neue.get_texture()}, 25)
 
 
 func _knoten(m: MultiMesh, shader: String, werte: Dictionary, rang: int) -> ShaderMaterial:
@@ -152,11 +165,48 @@ func anderer_stern(id: String, richtung: Vector3) -> void:
 	_punkte.set_instance_custom_data(22, Color(r, r, 0, 0))
 
 
-static func nummer(name_: String) -> int:
+func nummer(name_: String) -> int:
 	if _nummern.is_empty():
 		for n in alle_namen():
 			_nummern[n] = _nummern.size()
-	return _nummern.get(name_, 0)
+	if _nummern.has(name_):
+		return _nummern[name_]
+	var jetzt := Time.get_ticks_usec()
+	var alt := 0
+	for i in _neue_felder.size():
+		if _neue_felder[i].text == name_:
+			_neue_zeit[i] = jetzt
+			return 200 + i
+		if _neue_zeit[i] < _neue_zeit[alt]:
+			alt = i
+	# Das Feld, das am laengsten niemand gebraucht hat
+	_neue_felder[alt].text = name_
+	_passend(_neue_felder[alt])
+	_neue_zeit[alt] = jetzt
+	_neue.render_target_update_mode = SubViewport.UPDATE_ONCE
+	return 200 + alt
+
+
+## Weisse Schrift mit dunklem Rand im Feld nr, vier Felder nebeneinander
+static func schrift(t: String, nr: int) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_constant_override("outline_size", 9)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.position = Vector2(nr % 4 * 256, nr / 4 * 51)
+	l.size = Vector2(256, 51)
+	_passend(l)
+	return l
+
+
+## Lange Namen etwas kleiner, damit sie in ihr Feld passen
+static func _passend(l: Label) -> void:
+	var gross := 38
+	while l.get_theme_default_font().get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, gross).x > 240.0:
+		gross -= 1
+	l.add_theme_font_size_override("font_size", gross)
 
 
 static func alle_namen() -> Array[String]:

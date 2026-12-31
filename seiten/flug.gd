@@ -65,14 +65,14 @@ var _auswahl_zeile: Label
 var _auswahl_nr := 0
 ## Statt der einfachen Auswahl liegt die Sternkarte ueber dem ganzen Bild.
 var _karte: Sternkarte
+## Karte der ganzen Milchstrasse, statt der Sternkarte
+var _galaxie: Galaxiekarte
 var _auswahl_lage := ""
 ## Temporegler im freien Flug. Die Fernbedienung meldet nur eine Taste zur Zeit, darum bleibt er nach "OK halten" offen.
 var _regler: Control
 var _regler_zahl: Label
 var _regler_balken: ColorRect
-var _gas_sperre := false
 var _regler_rest := 0.0
-var _gas_rest := 0.0
 ## Im Weltraum und am Boden braucht das Bild unterschiedlich lange. Darum merkt sich der Flug fuer beide eine eigene Schaerfe
 ## und schaltet nur im Dunkeln um: "all" und "boden".
 var _schaerfen := {}
@@ -89,6 +89,7 @@ func start() -> void:
 	Einstellungen.geaendert.connect(_einstellungen)
 	haupt.stereo.msaa = Viewport.MSAA_2X
 	haupt.stereo.ui_klein = true
+	Eingabe.menuetaste = true
 	_starten()
 
 
@@ -101,6 +102,7 @@ func ende() -> void:
 		_optionen.ende()
 	Einstellungen.geaendert.disconnect(_einstellungen)
 	_protokoll()
+	Eingabe.menuetaste = false
 	Klang.triebwerk(0.0)
 	Klang.musik("")
 	welt.queue_free()
@@ -204,7 +206,7 @@ func _streifen_melden() -> void:
 			s.append(Vector2(0.200, 0.362))
 		elif _nachricht.text != "":
 			s.append(Vector2(0.220, 0.330))
-		if _karte != null:
+		if _karte != null or _galaxie != null:
 			s = [Vector2(0.0, 1.0)]
 		elif _auswahl != null:
 			s.append(Vector2(0.680, 0.960))
@@ -305,6 +307,8 @@ func _process(delta: float) -> void:
 		_gegend_wechseln()
 	if not welt.im_vorspann and not welt.im_abspann and (_erkunden == null or _erkunden._wechsel < 0.0):
 		_schaerfe.bild(delta)
+	if _galaxie != null and _galaxie.bewegen(delta):
+		haupt.stereo.ui_neu(1)
 	_streifen_melden()
 	var s := welt.himmel
 	var sonne := s.visible and s.sonnenfleck.visible
@@ -341,6 +345,9 @@ func _steuern(delta := 1.0 / 60.0) -> void:
 		welt.rollen = 0.0
 		welt.schub = 0.0
 		welt.boost_wunsch = false
+		if _erkunden != null:
+			_erkunden.gas_stick = 0.0
+			_erkunden.gas_sperre = true
 		return
 	welt.stick = Eingabe.stick_lenkt
 	if welt.stick:
@@ -351,22 +358,17 @@ func _steuern(delta := 1.0 / 60.0) -> void:
 	else:
 		welt.eingabe = Eingabe.richtung() * Vector2(1, -1 if Einstellungen.hoch_umkehren else 1)
 	if _erkunden != null:
-		# Hier stellen Gas-Stick und Temporegler das Tempo dauerhaft ein. LT gibt Vollgas, solange er gedrueckt ist.
+		# Hier bestimmt allein der Gas-Stick das Tempo: Mitte = Halt. LT wirkt wie der Stick ganz vorn.
 		if _regler != null and not welt.stick:
 			welt.eingabe.y = 0.0
-		_gas_rest = _gas_rest + welt.schub * 10.0 * delta if welt.stick and _erkunden.phase == Erkundung.FLUG else 0.0
-		# Im Stand haelt das Tempo an. Erst wer den Stick loslaesst und neu drueckt, faehrt rueckwaerts oder wieder vor.
-		if absf(welt.schub) < 0.05:
-			_gas_sperre = false
+		_erkunden.gas_stick = Eingabe.gas() if Eingabe.controller else 0.0
+		if _erkunden.gas_stick != 0.0:
+			_erkunden.gas_fest = 0
 		welt.schub = 0.0
-		if absf(_gas_rest) >= 1.0:
-			if not _gas_sperre:
-				_erkunden.tempo_stufe(signi(int(_gas_rest)), false)
-				_gas_sperre = _erkunden.kmh == 0
-			_gas_rest = 0.0
-			_regler_zeichnen()
-		_erkunden.boost_tiefe = Eingabe.boost_tiefe()
-		welt.boost_wunsch = _erkunden.boost_tiefe > 0.0
+		var tief := Eingabe.boost_tiefe()
+		if tief > absf(_erkunden.gas_stick) and _erkunden.gas_stick >= 0.0:
+			_erkunden.gas_stick = tief
+		welt.boost_wunsch = false
 	else:
 		welt.boost_wunsch = Eingabe.boost_gehalten()
 	if Eingabe.feuer_gehalten() and _ergebnis == null and not welt.im_abspann:
@@ -477,15 +479,25 @@ static func _tausend(n: int) -> String:
 
 
 func _knopf(n: String) -> void:
+	if n == "menue" and _pause != null:
+		_pause_aus()
+		return
 	if _pause != null or _ergebnis != null or _laedt or welt.im_vorspann or welt.im_abspann:
 		return
-	if _erkunden != null and (n == "rb" or n == "x"):
+	if n == "menue":
+		if _erkunden == null:
+			_pause_an()
+		elif _auswahl != null:
+			_auswahl_aus()
+		else:
+			_auswahl_an()
+	elif _erkunden != null and (n == "rb" or n == "x"):
 		_ok_kurz()
 	elif n == "rb" or n == "x":
 		if not welt.impuls_ausloesen():
 			Klang.effekt("klick", 0.6)
 	elif n in ["lb", "y", "ansicht"]:
-		Einstellungen.verstellen("cockpit", 1)
+		Einstellungen.verstellen("ansicht", 1)
 
 
 func _controller_weg() -> void:
@@ -502,12 +514,14 @@ func _ok_kurz() -> void:
 		if _regler != null:
 			Klang.effekt("klick", 1.6)
 			_regler_aus()
-		elif _auswahl == null and _erkunden.anvisiert() != "":
-			# Die Nase zeigt schon auf einen Planeten: sofort los.
+		elif _auswahl == null and not _erkunden.ok_tat().is_empty() and (Eingabe.controller or _erkunden.anvisiert() != ""):
+			# Oben in der Mitte steht, was OK gerade tut: Warp zum anvisierten Ziel, hinab, landen oder abheben.
 			Klang.effekt("klick", 1.6)
-			_ziel_nehmen("warp:" + _erkunden.anvisiert())
+			_ziel_nehmen(_erkunden.ok_tat()[0])
 		elif _auswahl == null:
-			_auswahl_an()
+			# Mit dem Controller oeffnet nur die Menuetaste die Auswahl. Die Fernbedienung hat keine.
+			if not Eingabe.controller:
+				_auswahl_an()
 		else:
 			_auswahl_nehmen()
 		return
@@ -550,6 +564,9 @@ func aktion(n: String) -> void:
 	elif _auswahl != null:
 		if n == "zurueck":
 			_auswahl_aus()
+		elif _galaxie != null:
+			_galaxie.schritt(n)
+			haupt.stereo.ui_neu(1)
 		elif n == "links" or n == "rechts":
 			_auswahl_nr = _karte.nachbar(_auswahl_nr, n) if _karte != null else _auswahl_nr + (1 if n == "rechts" else -1)
 			Klang.effekt("klick")
@@ -564,9 +581,9 @@ func aktion(n: String) -> void:
 		elif not Eingabe.stick_lenkt:
 			_regler_rest = 3.0
 			if _erkunden.tempo_stufe(1 if n == "hoch" else -1):
-				Klang.effekt("klick", 0.8 + 0.9 * absf(_erkunden.kmh) / Erkundung.KMH_MAX)
+				Klang.effekt("klick", 0.8 + 0.09 * absi(_erkunden.gas_fest))
 			_regler_zeichnen()
-	elif n == "zurueck":
+	elif n == "zurueck" and (_erkunden == null or Eingabe.letzte_taste != 97): # B am Controller oeffnet im freien Flug kein Menue.
 		_pause_an()
 
 
@@ -592,7 +609,7 @@ func _regler_an() -> void:
 	_regler.add_child(_regler_balken)
 	var strich := ColorRect.new()
 	strich.color = Color.WHITE
-	strich.position = Vector2(564.0 + 792.0 * -Erkundung.KMH_MIN / (Erkundung.KMH_MAX - Erkundung.KMH_MIN) - 2.0, 900)
+	strich.position = Vector2(958.0, 900)
 	strich.size = Vector2(4, 38)
 	_regler.add_child(strich)
 	var hilfe := _auf_tafel(_regler, "Hoch: schneller     Runter: langsamer     OK: fertig", Vector2(500, 948), 34, BLASS, 920)
@@ -609,11 +626,11 @@ func _regler_zeichnen() -> void:
 		return
 	_regler_zahl.text = _erkunden.tempo_text()
 	# Links vom Strich geht es rueckwaerts.
-	var null_ := 792.0 * -Erkundung.KMH_MIN / (Erkundung.KMH_MAX - Erkundung.KMH_MIN)
-	var bis := null_ + 792.0 * _erkunden.kmh / (Erkundung.KMH_MAX - Erkundung.KMH_MIN)
+	var null_ := 396.0
+	var bis := null_ + 39.6 * _erkunden.gas_fest
 	_regler_balken.position.x = 564.0 + minf(null_, bis)
 	_regler_balken.size = Vector2(absf(bis - null_), 18)
-	_regler_balken.color = AKZENT if _erkunden.kmh >= 0 else WARNUNG
+	_regler_balken.color = AKZENT if _erkunden.gas_fest >= 0 else WARNUNG
 	haupt.stereo.ui_neu()
 
 
@@ -623,7 +640,7 @@ func _regler_aus() -> void:
 	_regler.queue_free()
 	_regler = null
 	haupt.stereo.ui_neu()
-	print("TEMPO %d" % _erkunden.kmh)
+	print("TEMPO %d" % _erkunden.gas_fest)
 
 
 # ---------------------------------------------------------------- Freier Flug: Warp, Sinkflug, Landung
@@ -634,6 +651,15 @@ func _auswahl_an() -> void:
 	_regler_aus()
 	_auswahl = Control.new()
 	_hud.add_child(_auswahl)
+	if _erkunden.galaxiekarte:
+		_galaxie = Galaxiekarte.new()
+		_auswahl.add_child(_galaxie)
+		_galaxie.fuellen(_erkunden)
+		_auswahl_lage = _erkunden.lage_kurz()
+		Klang.effekt("klick", 1.3)
+		haupt.stereo.ui_neu()
+		print("GALAXIE-AN")
+		return
 	if _erkunden.sternliste:
 		_karte = Sternkarte.new()
 		_auswahl.add_child(_karte)
@@ -669,11 +695,21 @@ func _auswahl_zeichnen() -> void:
 
 
 func _auswahl_nehmen() -> void:
+	if _galaxie != null:
+		var ziel := "warp:" + _galaxie.ziel
+		_auswahl_aus()
+		if ziel != "warp:" + _erkunden.system.stern:
+			Klang.effekt("klick", 1.6)
+			_ziel_nehmen(ziel)
+		return
 	var w := _erkunden.wahl()
 	var nr := _auswahl_nr
 	_auswahl_aus()
 	if nr < w.size():
-		if w[nr][0] == "sterne": # Die Sternkarte geht auf
+		if w[nr][0] == "pause":
+			_pause_an()
+			return
+		if w[nr][0] in ["sterne", "milchstrasse"]: # Eine Karte geht auf
 			_erkunden.waehlen(w[nr][0])
 			_auswahl_an()
 			return
@@ -696,7 +732,10 @@ func _auswahl_aus() -> void:
 	_auswahl.queue_free()
 	_auswahl = null
 	_karte = null
+	_galaxie = null
 	_erkunden.sternliste = false
+	_erkunden.galaxiekarte = false
+	_erkunden.gas_sperre = true
 	# Eine noch gedrueckte Richtung soll nicht gleich lenken.
 	Eingabe.verwerfen()
 	haupt.stereo.ui_neu()
@@ -756,7 +795,7 @@ func _pause_an() -> void:
 
 
 func _pause_zeichnen() -> void:
-	var e := ["Weiter", "Ansicht:  %s" % ("Cockpit" if Einstellungen.cockpit else "hinter dem Schiff"), "Einstellungen", "Warp und Landung" if _erkunden != null else ("Ab hier neu versuchen" if not fortsetzen.is_empty() else "Neu starten"), "Flug verlassen" if mission in ["orbit", "frei"] else "Mission verlassen"]
+	var e := ["Weiter", "Ansicht:  %s" % Einstellungen.ANSICHTEN[Einstellungen.ansicht], "Einstellungen", "Warp und Landung" if _erkunden != null else ("Ab hier neu versuchen" if not fortsetzen.is_empty() else "Neu starten"), "Flug verlassen" if mission in ["orbit", "frei"] else "Mission verlassen"]
 	for i in e.size():
 		_pause_zeilen[i].text = ("›  " if i == _pause_wahl else "    ") + e[i]
 		_pause_zeilen[i].add_theme_color_override("font_color", Color.WHITE if i == _pause_wahl else BLASS)
@@ -789,7 +828,7 @@ func _pause_aktion(n: String) -> void:
 				_pause_aus()
 				return
 			1:
-				Einstellungen.verstellen("cockpit", 1)
+				Einstellungen.verstellen("ansicht", 1)
 				welt.schritt(0.0)
 			2:
 				_pause.visible = false
@@ -898,7 +937,7 @@ func _protokoll() -> void:
 			haupt.ergebnisse[_flug_stufe + ("" if g == "all" else "_" + g)] = (_schaerfen[g] as Schaerfe).merken()
 	var liste: Array = haupt.ergebnisse.get("fluege", [])
 	liste.append("%s  %s  %d s, %s, %s, Tiefe %d, Schaerfe %s, Verlauf %s | %.1f Bilder/s, zaeh %.1f | %d Punkte, Ringe %d, Asteroiden %d, Kristalle %d, Zusammenstoesse %d" % [
-		Time.get_time_string_from_system(), mission, roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", "Cockpit" if Einstellungen.cockpit else "Aussen",
+		Time.get_time_string_from_system(), mission, roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", ["Aussen", "Cockpit", "Frei"][Einstellungen.ansicht],
 		Einstellungen.tiefe, Einstellungen.QUALITAETEN[Einstellungen.qualitaet], _schaerfe.verlauf, _messung.schnitt(), _messung.ein_prozent(),
 		welt.punkte, welt.ringe_getroffen, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if welt.loopings == 0 else ", Loopings %d" % welt.loopings) + ("" if welt.notiz() == "" else " | " + welt.notiz()) + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
 	haupt.ergebnisse["fluege"] = liste.slice(-12)

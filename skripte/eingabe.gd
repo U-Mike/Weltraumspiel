@@ -36,6 +36,10 @@ var _wiederholung := {}
 var _ok_lang_an := false
 ## Aktionen, deren Loslassen nach einem Seitenwechsel nicht mehr zaehlt.
 var _verworfen := {}
+## Im freien Flug oeffnet die Menuetaste die Auswahl. Sonst wirkt sie wie Zurueck.
+var menuetaste := false
+## Zuletzt gedrueckte Taste. B am Controller und Zurueck an der Fernbedienung sind sonst nicht zu unterscheiden.
+var letzte_taste := 0
 
 ## Ein Controller wurde benutzt und ist noch da.
 var controller := false
@@ -90,7 +94,15 @@ func _jetzt() -> float:
 func _android_taste(gedrueckt: bool, code: int, _n: String, _s: int, _w: int, _g: String, _q: int) -> void:
 	if code >= 96 and code <= 109:
 		controller = true
-	if ANDROID.has(code):
+	if gedrueckt:
+		letzte_taste = code
+	if code == 82 or code == 108 and menuetaste:
+		if gedrueckt and not _knoepfe.has("menue"):
+			_knoepfe["menue"] = true
+			knopf.emit("menue")
+		elif not gedrueckt:
+			_knoepfe.erase("menue")
+	elif ANDROID.has(code):
 		_setzen(ANDROID[code], gedrueckt)
 	elif KNOEPFE.has(code):
 		var k: String = KNOEPFE[code]
@@ -117,6 +129,12 @@ func boost_tiefe() -> float:
 		_abzug_da = true
 		return clampf((abzug.x - 0.06) / 0.88, 0.01, 1.0)
 	return 1.0 if _knoepfe.has("lt") and not _abzug_da else 0.0
+
+
+## Wie weit der Gas-Stick nach vorn (+) oder hinten (-) gedrueckt ist, gleichmaessig von der Mitte bis zum Anschlag.
+func gas() -> float:
+	var w := links.y if Einstellungen.stick_mode in [2, 4] else rechts.y
+	return signf(w) * clampf((absf(w) - TOT) / (0.96 - TOT), 0.0, 1.0)
 
 
 func feuer_gehalten() -> bool:

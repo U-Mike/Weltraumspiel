@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt alle 3D-Koerper des Spiels aus Formeln: Schiff, Cockpit, Station, Felsen, Ring, Kristall.
+"""Erzeugt alle 3D-Koerper des Spiels aus Formeln: Schiff, Station, Felsen, Ring, Kristall.
 Ergebnis sind Rohdaten, die werkzeuge/netze_bauen.gd in Godot-Netze umwandelt.
 Aufruf: netze_erzeugen.py ZIELORDNER [NAME ...]   (braucht numpy). Vorn ist -Z, oben +Y."""
 import sys
@@ -225,73 +225,6 @@ def falke():
     n.rohr((3.6, -.10, -.4), (3.6, -.10, -1.9), .09, .05, DUNKEL, 8, .5); n.kasten((3.6, -.10, -1.95), (.05, .05, .12), (1., .25, .15), 1.)
     n.kasten((.50, .20, .5), (.03, .03, 1.7), (1., .25, .12), 1.)
     n.spiegeln(ab)
-    return n
-
-
-COCKPITS = {'cockpit': (ORANGE, DUNKEL, GRAU, CYAN), 'cockpit_albatros': ((.62, .62, .58), (.20, .21, .22), (.46, .47, .47), (.4, 1., .5)), 'cockpit_libelle': ((.04, .55, .50), (.09, .12, .14), (.52, .56, .58), (.3, 1., .85)),
-            'cockpit_bueffel': ((.75, .50, .05), (.13, .12, .10), (.30, .28, .24), (1., .6, .15)), 'cockpit_falke': ((.62, .05, .04), (.07, .07, .09), (.27, .27, .33), (1., .25, .2))}
-
-
-def cockpit(art='cockpit'):
-    """Sitzposition im Ursprung, Blick nach -Z. Nichts naeher als etwa 2.3, damit die Augen es bequem sehen."""
-    n = Netz(); ZIER, PULT, RAHMEN, LAMPE = COCKPITS[art]
-    kante = [(-3.9, -1.55, -3.1), (-2.9, -1.32, -3.9), (-1.5, -1.16, -4.4), (0, -1.10, -4.55), (1.5, -1.16, -4.4), (2.9, -1.32, -3.9), (3.9, -1.55, -3.1)]
-    if art == 'cockpit_falke': kante = [(-3.9, -1.75, -2.9), (-2.9, -1.50, -3.8), (-1.5, -1.20, -4.4), (0, -1.0, -4.9), (1.5, -1.20, -4.4), (2.9, -1.50, -3.8), (3.9, -1.75, -2.9)]
-    if art == 'cockpit_bueffel': kante = [(-3.9, -1.18, -3.3), (-2.9, -1.14, -4.2), (-1.5, -1.12, -4.4), (0, -1.12, -4.45), (1.5, -1.12, -4.4), (2.9, -1.14, -4.2), (3.9, -1.18, -3.3)]
-    def fein(l):
-        l = np.array(l, float); a = []
-        for i in range(len(l) - 1): a += [l[i], (l[i] + l[i + 1]) / 2]
-        return np.array(a + [l[-1]])
-    v = fein(kante)
-    lagen = [v + (0, -.95, -.55), v + (0, -.12, -.10), v, v + (0, .012, .05), v + (0, -.06, .16), v * (.93, 1, .9) + (0, -.42, .02), v * (.9, 1, .84) + (0, -1.35, .10), v * (.85, 1, .7) + (0, -1.6, .3)]
-    fl = [PULT, PULT, ZIER, RAHMEN, tuple(c * .55 for c in PULT), PULT, PULT]
-    n.gitter([l[::-1] for l in lagen], lambda i, j: fl[i], 0., ring=False)
-    ab = len(n.p)
-    def strebe(pts, b, d, fa):
-        pts = [np.array(p, float) for p in pts]; k = []
-        for i, p in enumerate(pts):
-            r = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]; r /= np.linalg.norm(r)
-            a = np.array((0, 0, 1.)); s_ = np.cross(r, a); s_ /= np.linalg.norm(s_); t_ = np.cross(s_, r)
-            k.append([p + s_ * x * b + t_ * y * d for x, y in ((1, .5), (.5, 1), (-.5, 1), (-1, .5), (-1, -.5), (-.5, -1), (.5, -1), (1, -.5))])
-        n.gitter(k, fa)
-    if art == 'cockpit':                    # Pionier: Kanzelstreben schraeg nach oben, oben ein Buegel
-        strebe([(3.05, -1.6, -3.95), (3.0, -.7, -4.1), (2.82, .3, -4.2), (2.45, 1.25, -4.15), (1.85, 2.0, -3.95), (1.0, 2.45, -3.75), (0, 2.6, -3.65)], .085, .14, RAHMEN)
-        strebe([(1.85, 2.0, -3.95), (2.7, 2.2, -2.9), (3.2, 2.3, -1.6)], .08, .12, RAHMEN)
-        strebe([(4.4, -1.5, -2.6), (4.35, -.2, -2.7), (3.9, 1.2, -2.5), (3.2, 2.3, -1.6)], .10, .16, RAHMEN)
-    elif art == 'cockpit_albatros':         # Raumkapsel: dicker heller Rahmen mit grossem Fenster und Handgriffen
-        strebe([(2.95, -1.5, -4.0), (3.05, -.6, -4.05), (3.05, .75, -4.0), (2.75, 1.45, -3.95), (2.1, 1.85, -3.95), (0, 1.95, -3.95)], .20, .14, RAHMEN)
-        strebe([(3.05, .1, -4.0), (4.6, .15, -2.9)], .14, .12, RAHMEN); strebe([(2.1, 1.85, -3.95), (2.8, 2.5, -2.6)], .12, .12, RAHMEN)
-        for y in (-.35, .55): n.kasten((3.3, y, -3.55), (.10, .10, .10), PULT)
-        n.rohr((3.28, -.38, -3.5), (3.28, .58, -3.5), .035, .035, (.75, .55, .05), 6)
-        for i in range(4): n.kasten((.55 + i * .42, 2.02, -3.72), (.22, .10, .10), [ZIER, LAMPE, (1., .7, .2), PULT][i], 1. if i in (1, 2) else 0.)
-    elif art == 'cockpit_libelle':          # Glaskugel: nur zwei hauchduenne Boegen
-        strebe([(4.3, -1.6, -2.7), (4.35, -.4, -2.9), (3.9, .9, -3.0), (2.9, 1.95, -3.0), (1.5, 2.6, -2.95), (0, 2.8, -2.9)], .045, .06, RAHMEN)
-        strebe([(2.05, -1.25, -4.2), (2.35, -.3, -4.5), (2.2, .9, -4.45), (1.6, 1.8, -4.1), (.9, 2.4, -3.6), (.6, 2.68, -3.0)], .028, .04, ZIER)
-    elif art == 'cockpit_bueffel':          # Fuehrerhaus: steile Pfosten, Dachkonsole mit Lampen
-        strebe([(2.75, -1.35, -4.3), (2.75, 1.7, -4.05)], .17, .20, RAHMEN); strebe([(4.4, -1.4, -2.9), (4.2, 1.8, -2.7)], .16, .2, RAHMEN)
-        n.kasten((1.9, 1.98, -3.85), (4.0, .62, .55), PULT, 0, (12, 0, 0), .08); n.kasten((1.9, 1.63, -3.72), (4.0, .06, .10), ZIER, 0, (12, 0, 0))
-        for i in range(5): n.kasten((.38 + i * .46, 1.86, -3.53), (.26, .12, .06), [LAMPE, (.9, .15, .05), (.2, .9, .4), LAMPE, CYAN][i] if i % 2 == 0 else GRAU, 1. if i % 2 == 0 else 0., (12, 0, 0))
-        n.kasten((2.52, .35, -3.95), (.05, .9, .05), (.8, .75, .1))
-    else:                                   # Falke: scharfe Rippen, die vorn zusammenlaufen
-        strebe([(3.7, -1.75, -3.1), (3.15, -.5, -4.0), (2.2, .8, -4.5), (1.05, 1.8, -4.4), (0, 2.35, -4.1)], .06, .16, RAHMEN)
-        strebe([(2.2, .8, -4.5), (3.4, 1.4, -3.2), (3.9, 1.9, -1.8)], .05, .12, RAHMEN)
-        n.kasten((2.72, .02, -4.12), (.03, .9, .03), LAMPE, 1., (-28, 0, 39))
-        n.kasten((.78, -1.07, -4.62), (1.3, .025, .04), LAMPE, 1., (0, -18, -7.6))
-    y0 = {'cockpit_falke': -1.50, 'cockpit_bueffel': -1.05}.get(art, -1.34)
-    n.kasten((3.35, y0, -3.15), (1.0, .10, .9), RAHMEN, 0., (0, 38, 4), .04)
-    for i in range(3): n.kasten((3.02 + i * .22, y0 + .08, -3.35 + i * .14), (.09, .05, .09), [ZIER, LAMPE, (.2, .9, .4)][i], 1., (0, 38, 4))
-    n.spiegeln(ab)
-    if art == 'cockpit_falke': strebe([(0, 2.35, -4.1), (0, 2.75, -2.6)], .05, .10, RAHMEN)
-    return n
-
-
-def cockpit_schirme():
-    """Drei Anzeigen im Pult. UV laufen je Anzeige von 0 bis 1, die Farbe R sagt, welche es ist."""
-    n = Netz(); n.uv = []
-    for nr, (x, y, z, w, h, g) in enumerate([(-1.62, -1.46, -3.80, 1.30, .44, 16), (0, -1.43, -3.95, 1.45, .50, 0), (1.62, -1.46, -3.80, 1.30, .44, -16)]):
-        d = dreh(-24, g, 0); e = [np.array((x, y, z)) + d @ np.array(p) for p in ((-w / 2, h / 2, 0), (w / 2, h / 2, 0), (w / 2, -h / 2, 0), (-w / 2, -h / 2, 0))]
-        for t in ((0, 2, 1), (0, 3, 2)):
-            n.dreieck(*[e[i] for i in t], (nr / 2, 0, 0)); n.uv += [((0, 0), (1, 0), (1, 1), (0, 1))[i] for i in t]
     return n
 
 
@@ -656,7 +589,7 @@ def fertig(name, n, weit, uvmass):
 
 ziel = sys.argv[1]
 if __name__ == '__main__':
-    auftraege = [('schiff', schiff(), 1.6, .5), *[(c, cockpit(c), 1.8, .5) for c in COCKPITS], ('albatros', albatros(), 1.6, .5), ('libelle', libelle(), 1.6, .5), ('bueffel', bueffel(), 1.6, .5), ('falke', falke(), 1.6, .5), ('cockpit_schirme', cockpit_schirme(), 0, 1), ('station', station(), 14, .11),
+    auftraege = [('schiff', schiff(), 1.6, .5), ('albatros', albatros(), 1.6, .5), ('libelle', libelle(), 1.6, .5), ('bueffel', bueffel(), 1.6, .5), ('falke', falke(), 1.6, .5), ('station', station(), 14, .11),
                  ('fels_a', fels(5, 3, 7), .6, .55), ('fels_b', fels(8, 3, 9), .6, .55), ('fels_mittel', fels(21, 2, 5), .6, .55), ('fels_klein', fels(33, 1, 2), 0, .55), ('ring', ring(), 0, 1), ('eis_klein', fels(14, 0, 0, 4), 0, .55),
                  ('eisriese', fels(77, 3, 4, 13, (1.1, .9, 1.)), .5, .55), ('daphnis', fels(58, 3, 12, 3, (1.25, .82, .95)), .4, .55), ('sonde', sonde(), 1.2, .5), ('kristall', kristall(), 0, 1),
                  ('messstation', messstation(), 1.2, .5), ('landestufe', landestufe(), 1.6, .4), ('rover', rover(), 1., .5), ('drohne', drohne(), 1.2, .5), ('kapsel', kapsel(), 1.5, .3), ('bogen', bogen(), 22, .035), ('saeule', saeule(), 0, 1), ('brocken', brocken(), 0, .02),

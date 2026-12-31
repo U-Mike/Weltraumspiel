@@ -107,13 +107,19 @@ const REZEPTE := {
 	"schnee": ["pluto", Vector3(-0.62, 0.36, 0.42), [Color(0.42, 0.42, 0.52), Color(0.08, 0.09, 0.17), Color(0.38, 0.38, 0.48), Color(0.62, 0.42, 0.34)], 0.00001, {"kornkraft": 0.35, "kornmass": 43.0, "dunst": Vector2(250, 1550), "rand": Vector2(1400, 1600)}],
 	"gas": ["jupiter", Vector3(-0.70, 0.42, -0.30), [Color(0.84, 0.70, 0.60), Color(0.24, 0.22, 0.32), Color(0.78, 0.64, 0.54), Color(1.0, 0.72, 0.50)], 0.00003, {"kornkraft": 0.0, "dunst": Vector2(100, 1150)}],
 }
-const ZU := {"polaris": "zum Polarstern", "barnard": "zu Barnards Stern", "luyten": "zu Luytens Stern", "teegarden": "zu Teegardens Stern", "sonne": "zur Sonne", "helix": "zum Helixnebel", "orion": "zum Orionnebel", "ring": "zum Ringnebel", "krebs": "zum Krebsnebel", "carina": "zum Carinanebel", "saeulen": "zu den Säulen", "sgra": "zu Sagittarius A*"}
+const ZU := {"polaris": "zum Polarstern", "barnard": "zu Barnards Stern", "luyten": "zu Luytens Stern", "teegarden": "zu Teegardens Stern", "sonne": "zur Sonne", "helix": "zum Helixnebel", "orion": "zum Orionnebel", "ring": "zum Ringnebel", "krebs": "zum Krebsnebel", "carina": "zum Carinanebel", "saeulen": "zu den Säulen", "sgra": "zu Sagittarius A*", "aussen": "nach draußen"}
 const SONNENORT := ["Sonne", "Gelber Stern", "Unsere Sonne. Über eine Million Erden würden hineinpassen. Näher heran als hier wäre es viel zu heiß."]
 
 static var _orte := {}
 static var _himmel := {}
 static var _boeden := {}
 static var _gelaende := {}
+## Ausgedachte Sterne der Milchstrasse (milchstrasse.gd), sobald jemand nach ihnen fragt: Stern -> Zeile, Stern -> Planeten
+static var _zeilen := {}
+static var _planeten := {}
+## Der Blick von aussen auf die ganze Milchstrasse
+const AUSSEN := ["Milchstraße von außen", 0.0, 0.0, 0.0, 99.0, 5500.0, Milchstrasse.HALB, "Blick auf unsere ganze Galaxie", "Das ist unsere Heimat: über 100 Milliarden Sterne. Selbst das Licht braucht 100.000 Jahre von einem Rand zum anderen."]
+const AUSSEN_EHRLICH := "So weit draußen war noch niemand. Das Bild haben Forscher aus Messungen zusammengesetzt."
 
 
 ## Alle Tabellen in der Form, die erkundung.gd, himmel.gd und gelaende.gd fuer die Planeten der Sonne benutzen.
@@ -131,6 +137,37 @@ static func _bauen() -> void:
 		_stern_ort(id, b[1], b[0], b[4], b[5], b[2], b[6], b[7])
 	for id: String in PLANETEN:
 		_planet_ort(id, PLANETEN[id])
+	_wunder_ort("aussen", AUSSEN)
+
+
+## Rechnet einen ausgedachten Stern aus, sobald ihn jemand braucht. Unmoegliche Kennungen bleiben unbekannt.
+static func _besorgen(id: String) -> void:
+	_bauen()
+	if not Milchstrasse.ist(id):
+		return
+	var stern := Milchstrasse.sternteil(id)
+	if _zeilen.has(stern) or not Milchstrasse.gueltig(stern):
+		return
+	var s := Milchstrasse.zeile(stern)
+	_zeilen[stern] = s
+	_planeten[stern] = Milchstrasse.planeten(stern, s)
+	_stern_ort(stern, s[0], stern, s[5], s[6], 0.0, s[7], s[8])
+	_orte[stern]["ehrlich"] = Milchstrasse.EHRLICH
+	for p: String in _planeten[stern]:
+		_planet_ort(p, _planeten[stern][p])
+		_orte[p]["ehrlich"] = Milchstrasse.EHRLICH_PLANET
+
+
+## Die Planeten eines Sterns: Kennung -> Zeile
+static func planeten(stern: String) -> Dictionary:
+	_besorgen(stern)
+	if _planeten.has(stern):
+		return _planeten[stern]
+	var erg := {}
+	for id: String in PLANETEN:
+		if PLANETEN[id][0] == stern:
+			erg[id] = PLANETEN[id]
+	return erg
 
 
 static func _stern_ort(id: String, name_: String, stern: String, temp: float, radius: float, ae: float, art: String, satz: String) -> void:
@@ -150,19 +187,19 @@ static func _stern_ort(id: String, name_: String, stern: String, temp: float, ra
 
 static func _wunder_ort(id: String, s: Array) -> void:
 	var loch := id == "sgra"
-	var art := "loch" if loch else "nebel"
-	var gross := LOCH_NAH if loch else NEBEL_GROSS
+	var art := "loch" if loch else ("nebel" if id != "aussen" else "galaxie")
+	var gross := LOCH_NAH if loch else (NEBEL_GROSS if id != "aussen" else Milchstrasse.HALB * Milchstrasse.MASS)
 	var km: float = float(s[6]) * (LOCH_NAH / LOCH_GROSS if loch else LJ_KM)
-	_orte[id] = {"name": s[0], "himmel": "s_" + id, "musik": "pluto" if loch else ("eis" if id in ["ring", "helix"] else "orbit"), "art": s[7], "fakt": s[8], "ehrlich": WUNDER_EHRLICH[art], "system": id,
-		"koerper": [[s[0], "haupt", km, []]], "rand": float(s[6]) if loch else 0.0}
+	_orte[id] = {"name": s[0], "himmel": "s_" + id, "musik": "pluto" if loch else ("eis" if id in ["ring", "helix"] else "orbit"), "art": s[7], "fakt": s[8], "ehrlich": WUNDER_EHRLICH[art] if id != "aussen" else AUSSEN_EHRLICH, "system": id,
+		"koerper": [[s[0] if id != "aussen" else "Milchstraße", "haupt", km, []]], "rand": float(s[6]) if loch else 0.0}
 	var f := farbe(s[5])
-	var licht: Vector3 = {"orion": Vector3(0.9, 0.5, 0.6), "ring": Vector3(0.6, 0.6, 0.7), "helix": Vector3(0.8, 0.5, 0.4), "krebs": Vector3(0.5, 0.75, 0.7), "carina": Vector3(0.9, 0.6, 0.4), "saeulen": Vector3(0.7, 0.6, 0.6), "sgra": Vector3(0.9, 0.6, 0.35)}[id]
+	var licht: Vector3 = {"orion": Vector3(0.9, 0.5, 0.6), "ring": Vector3(0.6, 0.6, 0.7), "helix": Vector3(0.8, 0.5, 0.4), "krebs": Vector3(0.5, 0.75, 0.7), "carina": Vector3(0.9, 0.6, 0.4), "saeulen": Vector3(0.7, 0.6, 0.6), "sgra": Vector3(0.9, 0.6, 0.35), "aussen": Vector3(0.7, 0.75, 1.0)}[id]
 	_himmel["s_" + id] = {"stern": s[5], "wunder": art, "bild": id, "radius": gross, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(0.40, -0.17, -0.90), "ohne_sonne": true, "licht": f, "system": id,
 		"dunkel": true, "schein": licht * 0.30, "stein_a": Vector3(0.44, 0.42, 0.40), "stein_b": Vector3(0.36, 0.36, 0.37)}
 
 
 static func _planet_ort(id: String, p: Array) -> void:
-	var s: Array = STERNE[p[0]]
+	var s := zeile(p[0])
 	var f := farbe(s[5])
 	var gas: bool = p[8] == "gas"
 	var rezept: Array = REZEPTE[p[8]]
@@ -203,22 +240,22 @@ static func _planet_ort(id: String, p: Array) -> void:
 
 
 static func ort(id: String) -> Dictionary:
-	_bauen()
+	_besorgen(id)
 	return _orte.get(id, {})
 
 
 static func himmel(art: String) -> Dictionary:
-	_bauen()
+	_besorgen(art.substr(2)) # Himmel heissen s_<Stern> oder x_<Planet>
 	return _himmel.get(art, {})
 
 
 static func boden(id: String) -> Dictionary:
-	_bauen()
+	_besorgen(id)
 	return _boeden.get(id, {})
 
 
 static func gelaende(id: String) -> Dictionary:
-	_bauen()
+	_besorgen(id)
 	return _gelaende.get(id, {})
 
 
@@ -231,7 +268,7 @@ static func ist_stern(id: String) -> bool:
 	return himmel("s_" + id).has("stern")
 
 
-## "nebel", "loch" oder leer
+## "nebel", "loch", "galaxie" oder leer
 static func wunder(id: String) -> String:
 	return himmel("s_" + id).get("wunder", "")
 
@@ -244,7 +281,10 @@ static func alle() -> Array[String]:
 
 
 static func zeile(stern: String) -> Array:
-	return STERNE[stern] if STERNE.has(stern) else WUNDER[stern]
+	_besorgen(stern)
+	if _zeilen.has(stern):
+		return _zeilen[stern]
+	return STERNE[stern] if STERNE.has(stern) else (WUNDER[stern] if WUNDER.has(stern) else AUSSEN)
 
 
 static func zu(id: String) -> String:
@@ -260,17 +300,18 @@ static func punktfarbe(id: String) -> Color:
 	if BEGLEITER.has(id):
 		return farbe(BEGLEITER[id][4])
 	const GRUND := {"fremd_fels": Color(0.80, 0.74, 0.68), "fremd_wueste": Color(1.0, 0.70, 0.46), "fremd_glut": Color(1.0, 0.52, 0.32), "fremd_meer": Color(0.52, 0.74, 1.0), "fremd_eis": Color(0.86, 0.94, 1.0), "fremd_gas": Color(1.0, 0.88, 0.72)}
-	var g: Color = GRUND[PLANETEN[id][5]]
-	var t: Vector3 = PLANETEN[id][6]
+	var p: Array = PLANETEN[id] if PLANETEN.has(id) else planeten(Milchstrasse.sternteil(id))[id]
+	var g: Color = GRUND[p[5]]
+	var t: Vector3 = p[6]
 	return Color(minf(g.r * t.x, 1.0), minf(g.g * t.y, 1.0), minf(g.b * t.z, 1.0))
 
 
 ## Planeten eines Sterns, in Worten
 static func planetenzahl(stern: String) -> String:
-	var n := 0
-	for id: String in PLANETEN:
-		if PLANETEN[id][0] == stern:
-			n += 1
+	return planetenworte(planeten(stern).size())
+
+
+static func planetenworte(n: int) -> String:
 	return "" if n == 0 else (", ein Planet" if n == 1 else ", %d Planeten" % n)
 
 
@@ -288,10 +329,28 @@ static func farbe(temp: float) -> Color:
 static func platz(stern: String) -> Vector3:
 	if stern == "sonne":
 		return Vector3.ZERO
+	if Milchstrasse.ist(stern):
+		return Milchstrasse.in_himmel(Milchstrasse.stelle(stern))
+	if stern == "aussen":
+		return Milchstrasse.in_himmel(Milchstrasse.AUSSICHT)
 	var s := zeile(stern)
 	var a := deg_to_rad(s[1])
 	var d := deg_to_rad(s[2])
 	return Vector3(cos(d) * cos(a), sin(d), -cos(d) * sin(a)) * float(s[3])
+
+
+## Die Mitte eines Systems. Beim Blick von aussen ist das die Mitte der Milchstrasse, nicht der Aussichtspunkt.
+static func mitte(stern: String) -> Vector3:
+	return platz(stern) if stern != "aussen" else Milchstrasse.in_himmel(Vector3.ZERO)
+
+
+## Welche fertigen Sternbilder am Himmel stehen (netze/sterne_...res). Fuer ausgedachte Orte gibt es drei ausgedachte Himmel.
+static func sternbild(stern: String) -> String:
+	if not Milchstrasse.ist(stern):
+		return stern
+	var o := Milchstrasse.stelle(stern)
+	var r := Vector2(o.x, o.y).length()
+	return "innen" if r < 9000.0 else ("fern" if r < 38000.0 else "rand")
 
 
 static func lichtjahre(a: String, b: String) -> float:

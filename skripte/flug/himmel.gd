@@ -130,11 +130,17 @@ func _sterne() -> void:
 	var k := _koerper(load("res://netze/milchstrasse.res"), "milchstrasse", {"bild": load("res://grafik/milchstrasse.jpg")}, Vector3.ZERO, _fern)
 	k.material_override.render_priority = 20
 	_milch = k.material_override
-	k.visible = werte(art).get("wunder", "") != "loch" # Mitten in der Milchstrasse gibt es kein Band am Himmel, dort stehen ringsum Sterne.
 	var stern: String = werte(art).get("system", "sonne")
-	k = _koerper(load("res://netze/sterne.res" if stern == "sonne" else "res://netze/sterne_%s.res" % stern), "sterne" if werte(art).get("wunder", "") != "loch" else "sterne_loch", {}, Vector3.ZERO, _fern)
+	# Mitten in der Milchstrasse gibt es kein Band am Himmel, dort stehen ringsum Sterne. Von aussen gibt es auch keins.
+	k.visible = not werte(art).get("wunder", "") in ["loch", "galaxie"]
+	var weit := Milchstrasse.ist(stern)
+	if weit:
+		k.basis = Milchstrasse.drehung(Sterne.platz(stern)) # Anderswo steht die Mitte der Milchstrasse in einer anderen Richtung.
+	k = _koerper(load("res://netze/sterne.res" if stern == "sonne" else "res://netze/sterne_%s.res" % Sterne.sternbild(stern)), "sterne" if werte(art).get("wunder", "") != "loch" else "sterne_loch", {}, Vector3.ZERO, _fern)
 	if werte(art).get("wunder", "") == "loch":
 		k.material_override.set_shader_parameter("groesse", 0.010)
+	if weit:
+		k.basis = Milchstrasse.drehung(Sterne.platz(stern))
 	k.material_override.render_priority = -20
 	_stern = k.material_override
 
@@ -190,6 +196,9 @@ func _wunder(o: Dictionary, wo: Vector3) -> void:
 		_planet.material_override.render_priority = 6
 		_loch = _planet.material_override
 		return
+	if o["wunder"] == "galaxie":
+		_galaxie(wo)
+		return
 	var n: String = o["bild"]
 	_planet = _koerper(load("res://netze/nebel_%s.res" % n), "nebel", {"bild": load(bilddatei("nebel_" + n))}, wo, self)
 	_planet.basis = Basis.looking_at(-wo.normalized(), Vector3.UP, true)
@@ -222,6 +231,51 @@ func _wunder(o: Dictionary, wo: Vector3) -> void:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	_koerper(m, "sterne", {}, wo, self).material_override.render_priority = 7
+
+
+## Die ganze Milchstrasse: drei duenne Schichten mit der Karte der NASA, dazwischen Tausende Lichtpunkte im Raum und in der Mitte
+## der Bauch aus alten Sternen. Lage und Drehung stellt festmachen() ein.
+func _galaxie(wo: Vector3) -> void:
+	_planet = _koerper(_galaxiennetz(), "galaxie", {"bild": load("res://grafik/galaxie.jpg")}, wo, self)
+	_planet.material_override.render_priority = 6
+	var k := _koerper(load("res://netze/galaxie_sterne.res"), "sterne", {"groesse": 0.0030, "hell": 0.75}, Vector3.ZERO, _planet)
+	k.scale = Vector3.ONE * Milchstrasse.HALB * Milchstrasse.MASS
+	k.material_override.render_priority = 7
+	k = _koerper(QuadMesh.new(), "galaxiekern", {}, Vector3.ZERO, _planet)
+	k.scale = Vector3.ONE * 900.0
+	k.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
+	k.material_override.render_priority = 8
+
+
+static func _galaxiennetz() -> ArrayMesh:
+	var gross := Milchstrasse.HALB * Milchstrasse.MASS
+	var p := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var f := PackedColorArray()
+	var idx := PackedInt32Array()
+	for schicht: float in [-1.0, 0.0, 1.0]:
+		var start := p.size()
+		for i in 25:
+			for j in 65:
+				var a := TAU * j / 64.0
+				var q := i / 24.0
+				q *= 0.98
+				var hoch := schicht * gross * (0.006 + 0.035 * exp(-pow(q / 0.13, 2.0)))
+				p.append(Vector3(cos(a) * q * gross, hoch, sin(a) * q * gross))
+				uv.append(Vector2(cos(a), sin(a)) * q * 0.5 + Vector2(0.5, 0.5))
+				f.append(Color(0.50 if schicht == 0.0 else 0.22, 0, 0))
+				if i < 24 and j < 64:
+					var n := start + i * 65 + j
+					idx.append_array([n, n + 65, n + 1, n + 1, n + 65, n + 66])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_COLOR] = f
+	a[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 
 
 ## Manche Bilder brauchen Deckkraft und sind darum kein jpg.
@@ -314,6 +368,8 @@ func festmachen(sterne: Basis) -> void:
 	_fern.top_level = true
 	_fern.transform = Transform3D(sterne.scaled(Vector3.ONE * 1.2), Vector3.ZERO)
 	sonnenfleck.top_level = true
+	if werte(art).get("wunder", "") == "galaxie":
+		_planet.basis = sterne * Milchstrasse.scheibe()
 
 
 ## Die Werte eines Himmels, auch fuer die Planeten anderer Sterne.

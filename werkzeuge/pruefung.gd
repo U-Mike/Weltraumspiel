@@ -39,6 +39,10 @@ func _ready() -> void:
 		"sterne": await _sterne(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray(Sterne.STERNE.keys()))
 		"sternfotos": await _sternfotos(was[1].split(","))
 		"rundreise": await _rundreise()
+		"galaxie": await _galaxie()
+		"sternflug": await _sternflug(was[1].split(","), was.size() > 2)
+		"galaxiefotos": await _galaxiefotos()
+		"ansichten": await _ansichten(was[1].split(","))
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "cockpit")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
 		"ruckeln": await _ruckeln(was[1])
@@ -53,6 +57,8 @@ func _ready() -> void:
 			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "erde", "0"]), false)
 			await _fernwarp(false)
 			await _sterne(PackedStringArray(["proxima", "capella"]))
+			await _galaxie()
+			await _sternflug(PackedStringArray(["erde", "proxima"]), false)
 			await _fotos()
 	print("PRUEFUNG: %s" % ("BESTANDEN" if _fehler == 0 else "%d FEHLER" % _fehler))
 	get_tree().quit(0 if _fehler == 0 else 1)
@@ -1113,15 +1119,6 @@ func _frei_bis(f: Seite, bedingung: Callable, hoechstens: float) -> float:
 
 func _frei(orte: PackedStringArray) -> void:
 	print("Freier Flug")
-	var p := _frei_neu("mars")
-	p._erkunden.umweg = p._erkunden.koerper[0]["ort"]
-	_frei_bis(p, func() -> bool: return p._erkunden._ueber(p._erkunden.koerper[0], p._erkunden.ort) < p._erkunden._eintritt(p._erkunden.koerper[0]) + 40.0, 60.0)
-	p._ok_kurz()
-	var war_offen: bool = p._auswahl != null
-	_frei_bis(p, func() -> bool: return p._erkunden._wechsel >= 0.0, 10.0)
-	_frei_bis(p, func() -> bool: return false, 0.1)
-	_soll(war_offen and p._auswahl == null, "Auswahl schliesst sich, wenn der Sinkflug von allein beginnt")
-	_haupt.menue()
 	Einstellungen.schwierigkeit = 1
 	for i in orte.size():
 		var id := orte[i]
@@ -1135,9 +1132,18 @@ func _frei(orte: PackedStringArray) -> void:
 		_soll(w.platz == id and t < 15.2 and absf(t - soll_dauer) < 1.8 and w.himmel.visible, "%s: Ankunft nach %.1f s (soll %.1f)" % [id, t, soll_dauer])
 		for k in w.koerper.size():
 			var name_: String = w.koerper[k]["name"]
-			# Von Hand hinfliegen: Der Sinkflug muss von allein beginnen.
+			# Von Hand hinfliegen: Dicht davor bleibt das Schiff stehen. Hinab geht es erst mit OK.
 			w.umweg = w.koerper[k]["ort"]
-			t = _frei_bis(f, func() -> bool: return w._wechsel >= 0.0, 240.0)
+			w.gas_fest = 6
+			t = _frei_bis(f, func() -> bool: return w._ueber(w.koerper[k], w.ort) < w._eintritt(w.koerper[k]) + 12.0 and w._davor() == k, 120.0)
+			_frei_bis(f, func() -> bool: return false, 4.0)
+			_soll(w.ebene < 0 and w._wechsel < 0.0 and w.tempo < 15.0, "%s: haelt davor an (%s) und taucht nicht von allein ein" % [name_, w.tempo_jetzt()])
+			var tat: String = "" if w.ok_tat().is_empty() else w.ok_tat()[0]
+			Eingabe.controller = true
+			_soll(w.auftrag().begins_with("A: ") and w.auftrag().ends_with("Menütaste: Auswahl"), "  oben steht: %s" % w.auftrag())
+			f._ok_kurz()
+			Eingabe.controller = false
+			_soll(tat == "hinab:%d" % k and w._wechsel >= 0.0 and f._auswahl == null, "%s: OK taucht ein (%s)" % [name_, tat])
 			w.umweg = null
 			_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 5.0)
 			_soll(w.ebene == 0 and w.unter == k, "%s: hingeflogen in %.0f s" % [name_, t])
@@ -1167,6 +1173,7 @@ func _frei(orte: PackedStringArray) -> void:
 				_soll(w.phase == Erkundung.FLUG and w.ort.y > w.gelaende.hoehe(w.ort.x, w.ort.z) + 4.0, "%s: abgehoben" % name_)
 			# Nach oben fliegen, bis der Weltraum kommt. Aus der Tiefe der Venus in zwei Schritten.
 			w.umweg = w.ort + Vector3(0, 5000, -1500)
+			w.gas_fest = 6
 			t = _frei_bis(f, func() -> bool:
 				w.umweg = w.ort + Vector3(0, 900, 0) - w.lage.z * 700.0
 				return w.ebene < 0 and w._wechsel < 0.0, 90.0)
@@ -1177,109 +1184,107 @@ func _frei(orte: PackedStringArray) -> void:
 		_haupt.menue()
 
 
-## Temporegler von rueckwaerts bis 1 Million km/h, Boost, Dauer des Warps und der direkte Warp auf ein anvisiertes Ziel.
+## Der Gas-Stick allein bestimmt das Tempo, dazu Temporegler, Menuetaste, Anzeige, Dauer des Warps und der direkte Warp auf ein Ziel.
 func _tempo() -> void:
 	print("Tempo und Warpdauer")
+	for x: Array in [[0.0, "0 km/s"], [0.153, "0,15 km/s"], [3.44, "3,4 km/s"], [873.0, "870 km/s"], [45678.0, "46.000 km/s"], [2.34e6, "2,3 Mio. km/s"], [4.56e10, "46 Mrd. km/s"], [0.25 * Sterne.LJ_KM, "0,25 Lichtjahre/s"],
+		[-1.0 * Sterne.LJ_KM, "\u22121,0 Lichtjahre/s"], [10.0 * Sterne.LJ_KM, "10 Lichtjahre/s"], [5870.0 * Sterne.LJ_KM, "5.900 Lichtjahre/s"], [999600.0, "1,0 Mio. km/s"], [9.96, "10 km/s"]]:
+		_soll(Erkundung.tempo_worte(x[0]) == x[1], "Anzeige %s" % Erkundung.tempo_worte(x[0]))
 	var f := _frei_neu("mars")
 	var w: Erkundung = f._erkunden
 	_frei_bis(f, func() -> bool: return false, 4.0)
-	_soll(w.kmh == 350000 and w.tempo_jetzt() == "350.000 km/h", "Anfang mit %s" % w.tempo_text())
-	Eingabe.ok_lang.emit(true)
-	Eingabe.ok_lang.emit(false)
-	_frei_bis(f, func() -> bool: return false, 0.5)
-	_soll(f._regler != null, "OK halten oeffnet den Temporegler, er bleibt nach dem Loslassen offen")
-	for i in 40:
-		f.aktion("runter")
-	_soll(w.kmh == 0 and w.tempo_text() == "0 km/h", "herunter haelt bei 0 an: %s" % w.tempo_text())
-	_frei_bis(f, func() -> bool: return false, 7.0)
-	_soll(f._regler == null, "Regler schliesst sich von allein")
-	var wo := w.ort
-	var blick := w.lage
-	_frei_bis(f, func() -> bool: return false, 2.0)
-	_soll(w.tempo == 0.0 and w.ort == wo and w.tempo_jetzt() == "0 km/h", "bei 0 km/h steht das Schiff still")
+	_soll(w.tempo == 0.0 and w.tempo_jetzt() == "0 km/s", "Am Anfang steht das Schiff: %s" % w.tempo_jetzt())
+	# Stick: je weiter, desto schneller, Mitte = Halt, zurueck = rueckwaerts
 	w.automatik = false
-	w.stick = false
-	for i in 60:
-		w.eingabe = Vector2(1, 0)
-		w.schritt(1.0 / 60.0)
-	w.eingabe = Vector2.ZERO
-	w.automatik = f.automatik
-	_soll(w.ort == wo and w.lage.z.angle_to(blick.z) > 0.3 and w.lage.is_finite(), "im Stand laesst sich das Schiff drehen")
-	Eingabe.ok_lang.emit(true)
-	var stufen := 0
-	while w.kmh < 1000000 and stufen < 100:
-		f.aktion("hoch")
-		stufen += 1
-	f.aktion("hoch")
-	_soll(w.kmh == 1000000 and w.tempo_text() == "1.000.000 km/h" and stufen == 28, "ganz hinauf: %s in %d Stufen" % [w.tempo_text(), stufen])
-	f._ok_kurz()
-	_soll(f._regler == null and f._auswahl == null and w.phase == Erkundung.FLUG, "OK schliesst nur den Regler")
-	_frei_bis(f, func() -> bool: return false, 4.0)
-	_soll(w.tempo > w.renn * 0.9, "volles Tempo wird erreicht (%.0f von %.0f)" % [w.tempo, w.renn])
-	Eingabe.ok_lang.emit(true)
-	f.aktion("zurueck")
-	_soll(f._regler == null and f._pause == null, "Zurueck schliesst nur den Regler")
-	# Boost: LT stufenlos. Je tiefer, desto schneller, ganz unten genau 10 Millionen.
-	w.automatik = false
-	var davor := 0.0
-	for t: float in [0.03, 0.06, 0.25, 0.5, 0.75, 0.94, 1.0]:
-		Eingabe.abzug.x = t
-		w.boost_tiefe = Eingabe.boost_tiefe()
-		w.boost_wunsch = w.boost_tiefe > 0.0
-		for i in 300:
-			w._werte_nachfuehren(1.0 / 60.0)
-		print("  LT %.2f: %s, %.0f Spielmeter/s" % [t, w.tempo_jetzt(), w.tempo])
-		_soll(w.kmh_ist > davor or t in [0.06, 1.0], "LT %.2f ist schneller als davor" % t)
-		davor = w.kmh_ist
-	_soll(w.kmh_ist == 10000000.0 and w.tempo_jetzt() == "10.000.000 km/h", "LT ganz gedrueckt: %s" % w.tempo_jetzt())
-	Eingabe.abzug.x = 0.0
-	w.boost_tiefe = Eingabe.boost_tiefe()
-	w.boost_wunsch = false
-	for i in 300:
-		w._werte_nachfuehren(1.0 / 60.0)
-	_soll(w.kmh_ist == 1000000.0 and not w.boost_aktiv(), "LT losgelassen: wieder %s" % w.tempo_jetzt())
-	# Rueckwaerts
-	while w.kmh > 0:
-		w.tempo_stufe(-1)
-	_soll(not w.tempo_stufe(-1) and w.kmh == 0, "bei 0 haelt der Regler an, solange die Taste gehalten wird")
-	w.zeit += 0.5
-	for i in 40:
-		w.tempo_stufe(-1)
-	_soll(w.kmh == -500000 and w.tempo_text() == "Rückwärts  500.000 km/h", "nach neuem Druck: %s" % w.tempo_text())
-	for i in 300:
-		w._werte_nachfuehren(1.0 / 60.0)
-	var vorher := w.ort
-	var nase := -w.lage.z
-	w.schritt(1.0 / 60.0)
-	_soll((w.ort - vorher).dot(nase) < -0.5 and w.tempo_jetzt() == "\u2212500.000 km/h", "das Schiff fliegt rueckwaerts: %s" % w.tempo_jetzt())
-	# Derselbe Weg mit dem Controller: Gas-Stick zieht bis 0 und erst nach dem Loslassen in den Rueckwaertsgang.
-	w.kmh = 350000
+	f.automatik = false
+	Eingabe.controller = true
 	Eingabe.stick_lenkt = true
-	var gas := func(y: float, bilder: int) -> void:
-		for i in bilder:
+	var ort := w.ort
+	var stick := func(y: float, sekunden: float) -> void:
+		for i in roundi(sekunden * 60.0):
 			Eingabe.links = Vector2(0, y if Einstellungen.stick_mode in [2, 4] else 0.0)
 			Eingabe.rechts = Vector2(0, 0.0 if Einstellungen.stick_mode in [2, 4] else y)
 			f._steuern(1.0 / 60.0)
-			w.zeit += 1.0 / 60.0
-	gas.call(-1.0, 240)
-	_soll(w.kmh == 0, "Gas-Stick haelt bei 0 an: %s" % w.tempo_text())
-	gas.call(0.0, 5)
-	gas.call(-1.0, 240)
-	_soll(w.kmh == -500000, "nach dem Loslassen geht es rueckwaerts: %s" % w.tempo_text())
-	gas.call(1.0, 400)
-	gas.call(0.0, 5)
-	gas.call(1.0, 400)
-	_soll(w.kmh == 1000000, "Gas-Stick ganz vor: %s" % w.tempo_text())
-	Eingabe.abzug.x = 0.5
-	gas.call(0.0, 2)
-	_soll(w.boost_wunsch and absf(w.boost_tiefe - 0.5) < 0.01, "LT halb gedrueckt: Boost %.2f" % w.boost_tiefe)
-	Eingabe.abzug.x = 0.0
-	gas.call(0.0, 2)
-	_soll(not w.boost_wunsch, "LT los: kein Boost")
+			w._lenken(1.0 / 60.0)
+			w._werte_nachfuehren(1.0 / 60.0)
+			w.ort = ort
+	var davor := 0.0
+	for y: float in [0.2, 0.4, 0.6, 0.8, 1.0]:
+		stick.call(y, 2.0)
+		_soll(w.tempo_echt > davor * 1.2 and w.tempo > 0.0, "Stick %.1f vor: %s" % [y, w.tempo_jetzt()])
+		davor = w.tempo_echt
+	stick.call(0.0, 1.5)
+	_soll(w.tempo == 0.0 and w.tempo_jetzt() == "0 km/s", "Stick los: %s" % w.tempo_jetzt())
+	davor = 0.0
+	for y: float in [-0.4, -0.7, -1.0]:
+		stick.call(y, 2.0)
+		_soll(w.tempo_echt < davor * 1.2 and w.tempo < 0.0, "Stick %.1f zurueck: %s" % [y, w.tempo_jetzt()])
+		davor = w.tempo_echt
+	stick.call(1.0, 1.0)
+	w.anhalten()
+	stick.call(1.0, 1.0)
+	_soll(w.tempo == 0.0, "Nach einem Warp wirkt ein noch gedrueckter Stick nicht")
+	stick.call(0.0, 0.1)
+	stick.call(0.5, 1.0)
+	_soll(w.tempo > 0.0, "Nach dem Loslassen wirkt er wieder")
+	stick.call(0.0, 1.0)
+	# Zwischen den Sternen: genau 10 Lichtjahre je Sekunde vor, 1 zurueck
+	w._fern_beginnen()
+	w._p = PackedFloat64Array([400.0 * Sterne.LJ_KM, 0.0, 0.0])
+	for x: Array in [[1.0, 10.0, "10 Lichtjahre/s"], [-1.0, -1.0, "\u22121,0 Lichtjahre/s"]]:
+		for i in 240:
+			w._wo_draussen()
+			w._stern_an = ""
+			w._anvisiert = ""
+			w._unbekannt = ""
+			stick.call(x[0], 1.0 / 60.0)
+			w._fern_schritt(1.0 / 60.0)
+		_soll(absf(w.tempo_echt / Sterne.LJ_KM - x[1]) < 0.01 and w.tempo_jetzt() == x[2], "Zwischen den Sternen, Stick %.0f: %s" % [x[0], w.tempo_jetzt()])
+	stick.call(0.0, 0.1)
+	# Menuetaste, OK und B
+	_haupt.menue()
+	f = _frei_neu("mars")
+	w = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	w.lage = Erkundung._blick((w.ort - w._hauptkoerper()).normalized())
+	w._anvisiert = ""
+	w._stern_an = ""
+	f._ok_kurz()
+	_soll(f._auswahl == null and w.phase == Erkundung.FLUG or w.phase == Erkundung.WENDE, "Mit dem Controller oeffnet OK keine Auswahl")
+	Eingabe._android_taste(true, 97, "", 0, 0, "", 0)
+	Eingabe._android_taste(false, 97, "", 0, 0, "", 0)
+	_soll(f._pause == null, "B oeffnet kein Menue")
+	for i in 2:
+		Eingabe._android_taste(true, 108, "", 0, 0, "", 0)
+		Eingabe._android_taste(false, 108, "", 0, 0, "", 0)
+		_soll((f._auswahl != null) == (i == 0) and f._pause == null, "Menuetaste %s die Auswahl" % ["oeffnet", "schliesst"][i])
+	f._auswahl_an()
+	_soll(w.wahl().any(func(x: Array) -> bool: return x[0] == "pause"), "Pause steht in der Auswahl")
+	f._auswahl_nr = w.wahl().find_custom(func(x: Array) -> bool: return x[0] == "pause")
+	f._auswahl_nehmen()
+	_soll(f._pause != null, "und oeffnet sich von dort")
+	Eingabe.controller = false
 	Eingabe.stick_lenkt = false
-	w.automatik = f.automatik
-	w.zeit += 0.5
-	w.kmh = 350000
+	Eingabe.links = Vector2.ZERO
+	Eingabe.rechts = Vector2.ZERO
+	_haupt.menue()
+	# Ohne Controller: OK halten oeffnet den Temporegler.
+	f = _frei_neu("mars")
+	w = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	Eingabe.ok_lang.emit(true)
+	Eingabe.ok_lang.emit(false)
+	_soll(f._regler != null, "OK halten oeffnet den Temporegler")
+	for i in 12:
+		f.aktion("hoch")
+	_soll(w.gas_fest == 10 and w.tempo_text() == "Vorwärts  100 %", "ganz hinauf: %s" % w.tempo_text())
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	_soll(w.tempo_echt > 0.0, "und das Schiff fliegt: %s" % w.tempo_jetzt())
+	for i in 25:
+		f.aktion("runter")
+	_soll(w.gas_fest == -10 and w.tempo_text() == "Rückwärts  100 %", "ganz hinunter: %s" % w.tempo_text())
+	f._ok_kurz()
+	_soll(f._regler == null and f._auswahl == null and w.phase == Erkundung.FLUG, "OK schliesst nur den Regler")
 	var kurz := INF
 	var lang := 0.0
 	for a: String in Erkundung.ZIELE:
@@ -1288,26 +1293,36 @@ func _tempo() -> void:
 				kurz = minf(kurz, w.warpdauer(a, b))
 				lang = maxf(lang, w.warpdauer(a, b))
 	_soll(kurz >= 5.0 and lang <= 15.0, "Warp dauert je nach Ziel %.1f bis %.1f s" % [kurz, lang])
-	print("  von der Erde: " + ", ".join(PackedStringArray(Erkundung.ZIELE.filter(func(x: String) -> bool: return x != "erde").map(func(x: String) -> String: return "%s %.1f s" % [x, w.warpdauer("erde", x)]))))
 	_haupt.menue()
 	for x: Array in [["erde", "mond"], ["mond", "erde"], ["saturn", "enceladus"], ["erde", "mars"], ["pluto", "neptun"]]:
 		f = _frei_neu(x[0])
 		w = f._erkunden
 		_frei_bis(f, func() -> bool: return false, 0.5)
-		var wahl := w.wahl()
-		print("  %s: vorgewaehlt %s, Liste %s" % [x[0], wahl[w.vorauswahl()][0], wahl.map(func(z: Array) -> String: return z[0])])
-		w.kmh = 0
 		var nr := w._koerper_nr(x[1])
 		var hin: Vector3 = (w.koerper[nr]["ort"] - w.ort).normalized() if nr >= 0 else w.wegweiser.richtungen[x[1]]
 		if w._im_weg(w.ort, hin, 1e9, nr) >= 0:
 			w.ort = (w.koerper[0]["ort"] as Vector3) + hin * (float(w.koerper[0]["radius"]) + 300.0)
 			hin = (w.koerper[nr]["ort"] - w.ort).normalized() if nr >= 0 else hin
 		_frei_zeigen(f, hin)
+		# Schraeg im Raum: Vor dem Warp darf sich das Bild nicht gerade drehen.
+		w.lage = w.lage * Basis(Vector3.BACK, 1.0) * Basis(Vector3.UP, 0.05)
+		w._kamera_lage = w.lage
+		w._ziel_suchen()
+		var quer := w.lage.x
 		var ziel := w.anvisiert()
+		w.gas_fest = 5
 		f._ok_kurz()
 		_soll(ziel == x[1] and w.ziel_id == x[1] and w.phase == Erkundung.WENDE and f._auswahl == null, "%s: %s anvisiert (%s), OK startet sofort" % [x[0], x[1], ziel])
-		var t := _frei_bis(f, func() -> bool: return w.platz == x[1] and w.phase == Erkundung.FLUG, 20.0)
-		_soll(w.platz == x[1] and t <= 15.2 and w.lage.is_finite() and w.kmh == 0, "%s: angekommen nach %.1f s" % [x[1], t])
+		var gekippt := 0.0
+		var t := 0.0
+		while w.phase in [Erkundung.WENDE, Erkundung.SPRUNG] and t < 9.0:
+			f._process(1.0 / 60.0)
+			t += 1.0 / 60.0
+			gekippt = maxf(gekippt, rad_to_deg(w.lage.x.angle_to(quer)))
+		_soll(gekippt < 12.0, "%s: Schiff bleibt schraeg wie es war (%.0f Grad anders)" % [x[1], gekippt])
+		t += _frei_bis(f, func() -> bool: return w.platz == x[1] and w.phase == Erkundung.FLUG, 20.0)
+		_frei_bis(f, func() -> bool: return false, 0.5)
+		_soll(w.platz == x[1] and t <= 15.2 and w.lage.is_finite() and w.tempo == 0.0 and w.gas_fest == 0, "%s: angekommen nach %.1f s, %s" % [x[1], t, w.tempo_jetzt()])
 		_haupt.menue()
 
 
@@ -1320,9 +1335,7 @@ func _fernwarp(bilder: bool) -> void:
 		var w: Erkundung = f._erkunden
 		_frei_bis(f, func() -> bool: return false, 0.3)
 		w.automatik = false
-		w.kmh = 1000000
-		w.boost_tiefe = 1.0
-		w.boost_wunsch = true
+		w.gas_fest = 10
 		var weg := (w.ort - w._hauptkoerper()).normalized()
 		w.lage = Erkundung._blick(weg)
 		w._gier = Erkundung._gier_aus(w.lage)
@@ -1332,7 +1345,6 @@ func _fernwarp(bilder: bool) -> void:
 		_frei_bis(f, func() -> bool: return false, x[2])
 		var da := w.wahl().map(func(z: Array) -> String: return z[0])
 		_soll("warp:" + x[1] in da and not "hinab:0" in da, "Auswahl unterwegs passt")
-		w.boost_wunsch = false
 		w.waehlen("warp:" + x[1])
 		var t := 0.0
 		var i := 0
@@ -1350,7 +1362,7 @@ func _fernwarp(bilder: bool) -> void:
 	var w: Erkundung = f._erkunden
 	_frei_bis(f, func() -> bool: return false, 0.5)
 	w.automatik = false
-	w.kmh = -500000
+	w.gas_fest = -10
 	w.lage = Erkundung._blick(w._hauptkoerper() - w.ort)
 	w._gier = Erkundung._gier_aus(w.lage)
 	w._nick = asin(clampf(-w.lage.z.y, -1.0, 1.0))
@@ -1361,15 +1373,18 @@ func _fernwarp(bilder: bool) -> void:
 	_soll(w.fern and weit > vorher * 2.0, "rueckwaerts hinaus nach %.0f s, dann %s, %s" % [t, w.anzeige(), w.tempo_jetzt()])
 	if bilder:
 		await _foto("rueck_fern", false)
-	w.kmh = 1000000
+	w.gas_fest = 10
 	t = _frei_bis(f, func() -> bool: return not w.fern, 60.0)
 	_soll(not w.fern and w.platz == "mars", "vorwaerts zurueck nach %.0f s, %s" % [t, w.anzeige()])
 	w.lage = Erkundung._blick(w.ort - w._hauptkoerper())
 	w._gier = Erkundung._gier_aus(w.lage)
 	w._nick = asin(clampf(-w.lage.z.y, -1.0, 1.0))
-	w.kmh = -500000
-	t = _frei_bis(f, func() -> bool: return w.ebene >= 0 and w._wechsel < 0.0, 120.0)
-	_soll(w.ebene >= 0, "rueckwaerts in den Sinkflug nach %.0f s" % t)
+	w.gas_fest = -10
+	_frei_bis(f, func() -> bool: return false, 25.0)
+	_soll(w.ebene < 0 and w._wechsel < 0.0 and w._ueber(w.koerper[0], w.ort) < 400.0, "rueckwaerts bis dicht vor den Planeten, dort haelt das Schiff (%s)" % w.anzeige()[0])
+	w.waehlen("hinab:0")
+	t = _frei_bis(f, func() -> bool: return w.ebene >= 0 and w._wechsel < 0.0, 20.0)
+	_soll(w.ebene >= 0, "hinab nach %.0f s" % t)
 	var tief := INF
 	for i in 1200:
 		f._process(1.0 / 60.0)
@@ -1394,18 +1409,16 @@ func _tempofotos(ort: String) -> void:
 	var w: Erkundung = f._erkunden
 	_frei_bis(f, func() -> bool: return false, 9.0)
 	w.automatik = false
-	for x: Array in [[-500000, 0.0], [0, 0.0], [300000, 0.0], [1000000, 0.0], [1000000, 1.0]]:
+	for x: int in [-10, 0, 3, 7, 10]:
 		w.ort = w._ankunftslage(ort, w.koerper)["ort"]
-		w.kmh = x[0]
-		w.kmh_ist = x[0]
-		w.boost_tiefe = x[1]
-		w.boost_wunsch = x[1] > 0.0
-		if x[1] == 0.0:
+		w.gas_fest = x
+		w.gas = x / 10.0
+		if x < 10:
 			f._regler_an()
 		_frei_bis(f, func() -> bool: return false, 1.0)
 		for i in 6:
 			f._process(1.0 / 30.0)
-			await _foto("staub_%s_%d_%d_%d" % [ort, x[0], int(x[1]), i], false)
+			await _foto("staub_%s_%d_%d" % [ort, x, i], false)
 		f._regler_aus()
 	_haupt.menue()
 
@@ -1422,9 +1435,7 @@ func _fernflug(x: PackedStringArray, bilder: bool) -> void:
 		f.automatik = true
 		_frei_bis(f, func() -> bool: return false, 0.5)
 		w.automatik = false
-		w.kmh = 1000000
-		w.boost_tiefe = lt
-		w.boost_wunsch = lt > 0.0
+		w.gas_fest = roundi(lt * 10.0)
 		# Ist der Weg versperrt, erst um den Planeten herum.
 		var nr := w._koerper_nr(nach)
 		var hin: Vector3 = w._richtung_zu(nach) if nr < 0 else (w.koerper[nr]["ort"] - w.ort).normalized()
@@ -1480,15 +1491,226 @@ func _fernflug(x: PackedStringArray, bilder: bool) -> void:
 			for i in 3:
 				_frei_bis(f, func() -> bool: return false, 0.8 + i * 1.2)
 				await _foto("fern_%s_%s_9%d" % [von, nach, i], false)
-		_soll(da, "%s -> %s mit LT %.1f: angekommen nach %.0f s, %d verschiedene Zahlen" % [von, nach, lt, t, texte.size()])
+		_soll(da, "%s -> %s mit Gas %.1f: angekommen nach %.0f s, %d verschiedene Zahlen" % [von, nach, lt, t, texte.size()])
 		_soll(hoch == 0 and verloren < 5, "Entfernung sinkt immer (%d-mal gestiegen, Ziel %d Bilder verloren)" % [hoch, verloren])
 		_soll(sprung < 1.0 and w.lage.is_finite() and w.ort.is_finite(), "Himmel springt nicht: hoechstens %.2f Grad je Bild, teuerstes Bild %.0f ms" % [sprung, teuer])
 		if Sterne.ist_stern(nach):
 			_haupt.menue()
 			continue
-		t = _frei_bis(f, func() -> bool: return w.ebene >= 0 or w._wechsel >= 0.0, 40.0)
-		print("  noch %.0f s bis in den Sinkflug, %s" % [t, w.anzeige()])
+		_frei_bis(f, func() -> bool: return false, 20.0)
+		_soll(w.ebene < 0 and w._wechsel < 0.0 and w.tempo_echt < 200.0, "haelt vor dem Ziel an: %s, %s" % [w.anzeige()[0], w.tempo_jetzt()])
 		_haupt.menue()
+
+
+## Ausgedachte Sterne: Sind sie jedes Mal gleich, vernuenftig verteilt und erreichbar? Dazu die Karte der Milchstrasse.
+func _galaxie() -> void:
+	print("Ganze Milchstrasse")
+	var z := RandomNumberGenerator.new()
+	z.seed = 4
+	var arten := {}
+	var rezepte := {}
+	var zahl := 0
+	var schlecht := PackedStringArray()
+	for i in 1500:
+		var w := z.randf() * TAU
+		var id := Milchstrasse.stern_bei(Vector2(cos(w), sin(w)) * sqrt(z.randf()) * Milchstrasse.RAND)
+		var s := Milchstrasse.zeile(id)
+		var pl := Milchstrasse.planeten(id, s)
+		arten[s[9]] = arten.get(s[9], 0) + 1
+		zahl += pl.size()
+		if not Milchstrasse.gueltig(id) or s != Milchstrasse.zeile(id) or pl.size() != Milchstrasse.anzahl(id, s[9]) or (s[0] as String).length() > 11:
+			schlecht.append(id)
+		var ae := 0.0
+		for p: String in pl:
+			var q: Array = pl[p]
+			rezepte[q[8]] = rezepte.get(q[8], 0) + 1
+			if q[2] <= ae or q[2] < float(s[6]) * 0.00465 * 3.0 or not is_finite(q[3]) or q[3] <= 0.0 or q[4] < 1000.0:
+				schlecht.append(p)
+			ae = q[2]
+	_soll(schlecht.is_empty(), "1500 Sterne sind in Ordnung %s" % ", ".join(schlecht.slice(0, 5)))
+	_soll(arten.size() == Milchstrasse.ARTEN.size() and rezepte.size() == Milchstrasse.WELTEN.size(), "Arten %s, Planeten %d: %s" % [arten, zahl, rezepte])
+	_soll(Milchstrasse.in_bild(Vector3.ZERO).distance_to(Vector3(0, Milchstrasse.SONNE, 0)) < 1.0 and Milchstrasse.in_bild(Sterne.platz("sgra")).length() < 250.0, "Sonne und Mitte liegen richtig")
+	_soll(Milchstrasse.arm(Vector2(0, Milchstrasse.SONNE))[0] == "Orionarm" and Milchstrasse.gegend(Vector2.ZERO).begins_with("Mitte"), "Die Sonne liegt im Orionarm")
+	var o := Milchstrasse.in_himmel(Vector3(300, -20, 7))
+	_soll(Milchstrasse.in_bild(o).distance_to(Vector3(300, -20, 7)) < 0.1, "Hin und zurueck gerechnet")
+	for s: String in ["g_12_-300_0", "g_-200_100_0"]:
+		var hin := Milchstrasse.drehung(Sterne.platz(s)) * Milchstrasse.KERN
+		_soll(rad_to_deg(hin.angle_to(Sterne.platz("sgra") - Sterne.platz(s))) < 4.0, "%s: Die Mitte der Milchstrasse steht am Himmel richtig (%.1f Grad)" % [s, rad_to_deg(hin.angle_to(Sterne.platz("sgra") - Sterne.platz(s)))])
+	_soll(Sterne.ort("g_9999_0_0").is_empty() and Sterne.ort("g_a_b_c").is_empty() and Sterne.ort("g_1_2_3_p99").is_empty(), "Unmoegliche Kennungen bleiben unbekannt")
+	var f := _frei_neu("erde")
+	var w: Erkundung = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 0.5)
+	_soll(_frei_waehlen(f, "milchstrasse") and f._galaxie != null, "Karte der Milchstrasse geht auf")
+	_soll(f._galaxie.ziel.begins_with("g_") or f._galaxie.ziel != "sonne", "zeigt zuerst auf %s" % f._galaxie.ziel)
+	for i in 70:
+		f.aktion(["hoch", "links"][i % 2])
+	var ziel: String = f._galaxie.ziel
+	_soll(Milchstrasse.ist(ziel), "Fadenkreuz auf %s: %s" % [ziel, " / ".join(PackedStringArray(f._galaxie._text))])
+	f._ok_kurz()
+	_soll(f._auswahl == null and w.phase == Erkundung.WENDE and w.ziel_id == ziel, "OK startet den Warp")
+	var t := _frei_bis(f, func() -> bool: return w.platz == ziel and w.phase == Erkundung.FLUG, 20.0)
+	_soll(w.platz == ziel and t < 16.0 and w.tempo_echt == 0.0, "Ankunft nach %.1f s, dort: %s" % [t, w.wahl().map(func(x: Array) -> String: return x[1])])
+	# Von Stern zu Stern huepfen, bis genug Planeten besucht sind
+	var besucht := 0
+	for i in 12:
+		if besucht >= 5:
+			break
+		_frei_waehlen(f, "warp:" + Milchstrasse.naechster(w.system.stern))
+		_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 20.0)
+		if w.system.ziele.is_empty():
+			continue
+		var id: String = w.system.ziele[i % w.system.ziele.size()]
+		_frei_waehlen(f, "warp:" + id)
+		_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 20.0)
+		_frei_waehlen(f, "hinab:0")
+		_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 15.0)
+		_soll(w.platz == id and w.ebene == 0 and w.gelaende.visible, "%s (%s): am Boden" % [Sterne.ort(id)["name"], Sterne.ort(id)["art"]])
+		_frei_waehlen(f, "hinauf")
+		_frei_bis(f, func() -> bool: return w.ebene < 0 and w._wechsel < 0.0, 15.0)
+		besucht += 1
+		await get_tree().process_frame
+	_frei_waehlen(f, "warp:aussen")
+	t = _frei_bis(f, func() -> bool: return w.platz == "aussen" and w.phase == Erkundung.FLUG, 20.0)
+	_frei_bis(f, func() -> bool: return false, 0.5)
+	_soll(w.platz == "aussen" and w.anvisiert() == "sonne", "Blick von aussen nach %.1f s, %s" % [t, w.anzeige()])
+	_haupt.menue()
+
+
+## Mit eigenem Antrieb von einem Stern zum anderen: VON,NACH ...
+func _sternflug(x: PackedStringArray, bilder: bool) -> void:
+	print("Von Stern zu Stern ohne Warp")
+	for n in range(0, x.size() - 1, 2):
+		var f := _frei_neu(x[n])
+		var w: Erkundung = f._erkunden
+		var nach := x[n + 1]
+		_frei_bis(f, func() -> bool: return false, 0.5)
+		w.automatik = false
+		w.gas_fest = 10
+		if not w.fern:
+			w.ort = w._hauptkoerper() + w._sternrichtung(nach) * (float(w._haupt()["radius"]) + 700.0)
+		w.lage = Erkundung._blick(w._sternrichtung(nach)) * Basis(Vector3.UP, 0.02)
+		w._kamera_lage = w.lage
+		var t := 0.0
+		var bild := 0
+		var schnell := 0.0
+		var alt := INF
+		var hoch := 0
+		var sprung := 0.0
+		var vor := Vector3.ZERO
+		while t < 200.0 and not (w.system.stern == nach and (w.am_stern or w.wo().distance_to(w._hauptkoerper()) < 9000.0)):
+			f._process(1.0 / 60.0)
+			t += 1.0 / 60.0
+			schnell = maxf(schnell, w.tempo_echt / Sterne.LJ_KM)
+			var d := w._lj_bis(nach) if w.system.stern != nach else w.entfernung(nach) / Sterne.LJ_KM
+			hoch += 1 if d > alt * 1.001 + 0.004 else 0
+			alt = d
+			var ziel: Vector3 = w.lage.inverse() * (w._sternrichtung(nach) if w.system.stern != nach else w._nach(w._sternort(nach)).normalized())
+			if vor != Vector3.ZERO:
+				sprung = maxf(sprung, rad_to_deg(vor.angle_to(ziel)))
+			vor = ziel
+			if bilder and t > bild * 1.5:
+				bild += 1
+				await _foto("sf_%s_%s_%02d" % [x[n], nach, bild], false)
+		_soll(w.system.stern == nach, "%s -> %s nach %.0f s, hoechstens %.1f Lichtjahre/s, %s %s" % [x[n], nach, t, schnell, w.anzeige(), w.tempo_jetzt()])
+		_soll(hoch == 0 and sprung < 3.0 and w.lage.is_finite(), "Entfernung sinkt (%d-mal gestiegen), Ziel springt nicht (%.2f Grad)" % [hoch, sprung])
+		_frei_bis(f, func() -> bool: return false, 10.0)
+		if bilder:
+			await _foto("sf_%s_%s_99" % [x[n], nach], false)
+		# Liegt ein Planet genau im Weg, haelt das Schiff vor ihm an.
+		_soll(w.system.stern == nach and w.tempo_echt < 200.0 and w.ort.is_finite(), "am Ziel: %s, %s" % [w.anzeige(), w.tempo_jetzt()])
+		_haupt.menue()
+
+
+## Alle drei Ansichten, das Cockpit bei verschiedenem Licht und in 3D: Schiff,Schiff ...
+func _ansichten(schiffe: PackedStringArray) -> void:
+	for s in schiffe:
+		Spielstand.daten()["schiff"] = s
+		var f := _frei_neu("erde")
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 1.0)
+		for i in 3:
+			_soll(Einstellungen.ansicht == i and w._schiff.visible == (i == 0) and w._cockpit.visible == (i == 1), "%s: %s" % [s, Einstellungen.ANSICHTEN[i]])
+			await _foto("an_%s_%d" % [s, i], false)
+			f._knopf("lb")
+			_frei_bis(f, func() -> bool: return false, 0.1)
+		_soll(Einstellungen.ansicht == 0, "wieder von vorn")
+		Einstellungen.ansicht = 1
+		var hin: Vector3 = w.himmel.sonne
+		for x: Array in [["links", 1.0], ["rechts", -1.0], ["hinten", PI]]:
+			_frei_zeigen(f, hin.rotated(w.lage.y.normalized(), -x[1]))
+			await _foto("an_%s_%s" % [s, x[0]], false)
+		if s == schiffe[0]:
+			Einstellungen.stereo = true
+			_haupt.stereo.anwenden()
+			_frei_bis(f, func() -> bool: return false, 0.2)
+			await _foto("an_%s_3d" % s, true)
+			Einstellungen.stereo = false
+			_haupt.stereo.anwenden()
+			Einstellungen.ansicht = 2
+			_frei_waehlen(f, "warp:mond")
+			_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 20.0)
+			_frei_waehlen(f, "hinab:0")
+			_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 15.0)
+			_frei_waehlen(f, "landen")
+			_frei_bis(f, func() -> bool: return w.phase == Erkundung.GELANDET, 20.0)
+			_frei_bis(f, func() -> bool: return false, 2.0)
+			_soll(not w._schiff.visible, "Freier Blick auch am Boden")
+			await _foto("an_%s_gelandet" % s, false)
+		Einstellungen.ansicht = 0
+		_haupt.menue()
+	Spielstand.daten()["schiff"] = "pionier"
+
+
+func _galaxiefotos() -> void:
+	var f := _frei_neu("aussen")
+	var w: Erkundung = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 9.0)
+	await _foto("gal_1", false)
+	_frei_zeigen(f, w._richtung_zu("sonne"))
+	w._abstand_halten("aussen", 0.0, 45000.0 * Sterne.LJ_KM)
+	_frei_bis(f, func() -> bool: return false, 0.3)
+	await _foto("gal_2", false)
+	# Von der Seite
+	var weit := w._strecke(w._p, w._sternort("aussen"))
+	var v := Sonnensystem.sterne() * (Milchstrasse.in_himmel(Vector3(20000, 75000, 5000)) - Sterne.mitte("aussen")) * 1.0
+	w._p = PackedFloat64Array([v.x * Sterne.LJ_KM, v.y * Sterne.LJ_KM, v.z * Sterne.LJ_KM])
+	_frei_zeigen(f, w._nach(w._sternort("aussen")).normalized())
+	await _foto("gal_3", false)
+	v = Sonnensystem.sterne() * (Milchstrasse.in_himmel(Vector3(9000, 26000, 1500)) - Sterne.mitte("aussen"))
+	w._p = PackedFloat64Array([v.x * Sterne.LJ_KM, v.y * Sterne.LJ_KM, v.z * Sterne.LJ_KM])
+	_frei_zeigen(f, w._nach(w._sternort("aussen")).normalized())
+	await _foto("gal_4", false)
+	print("  weit %.0f" % (weit / Sterne.LJ_KM))
+	_haupt.menue()
+	f = _frei_neu("erde")
+	w = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	_frei_waehlen(f, "milchstrasse")
+	await _foto("gal_5", false)
+	for i in 60:
+		f.aktion(["hoch", "links", "hoch"][i % 3])
+	_frei_bis(f, func() -> bool: return false, 0.2)
+	await _foto("gal_6", false)
+	var ziel: String = f._galaxie.ziel
+	f._ok_kurz()
+	_frei_bis(f, func() -> bool: return w.platz == ziel and w.phase == Erkundung.FLUG, 20.0)
+	_frei_bis(f, func() -> bool: return false, 4.0)
+	await _foto("gal_7", false)
+	for i in 8:
+		if w.system.ziele.size() >= 3:
+			break
+		_frei_waehlen(f, "warp:" + Milchstrasse.naechster(w.system.stern))
+		_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 20.0)
+	for i in 3:
+		_frei_waehlen(f, "warp:" + w.system.ziele[i])
+		_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 20.0)
+		_frei_bis(f, func() -> bool: return false, 5.0)
+		await _foto("gal_8%d" % i, false)
+	_frei_waehlen(f, "hinab:0")
+	_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 15.0)
+	_frei_bis(f, func() -> bool: return false, 2.0)
+	await _foto("gal_9", false)
+	_haupt.menue()
 
 
 ## In einem einzigen Flug zu allen Orten und auf jeden Boden: Bleibt der Speicher klein, stimmt danach noch alles?
@@ -1524,7 +1746,7 @@ func _sterne(liste: PackedStringArray) -> void:
 			best = minf(best, p[i].angle_to(Sterne.platz(s)))
 		_soll(best < 0.01, "%s steht richtig am Himmel (%.2f Grad daneben)" % [s, rad_to_deg(best)])
 	for id: String in Sterne.PLANETEN.keys() + Sterne.alle() + Sterne.BEGLEITER.keys():
-		if Sterne.ort(id).get("fakt", "") == "" or Wegweiser.nummer(Sterne.ort(id)["name"]) < Wegweiser.NAMEN.size():
+		if Sterne.ort(id).get("fakt", "") == "" or not Sterne.ort(id)["name"] in Wegweiser.alle_namen():
 			_soll(false, "%s: Angaben fehlen" % id)
 	var f := _frei_neu("erde")
 	var w: Erkundung = f._erkunden
@@ -1578,7 +1800,7 @@ func _sterne(liste: PackedStringArray) -> void:
 		await get_tree().process_frame
 		# Geradewegs hinein: Das Schiff muss vorher anhalten.
 		w.automatik = false
-		w.kmh = 1000000
+		w.gas_fest = 10
 		for i in 1800:
 			w.lage = Erkundung._blick(w._hauptkoerper() - w.wo())
 			w._nick = asin(clampf(-w.lage.z.y, -1.0, 1.0))
@@ -1595,7 +1817,7 @@ func _sterne(liste: PackedStringArray) -> void:
 		else:
 			_soll(nah > 1.3 and nah < 1.5 and w.platz == s, "%s: haelt Abstand (%.2f Radien)" % [s, nah])
 		w.automatik = true
-		w.kmh = 350000
+		w.gas_fest = 0
 		for id: String in w.system.ziele:
 			gut = _frei_waehlen(f, "warp:" + id)
 			t = _frei_bis(f, func() -> bool: return w.platz == id and w.phase == Erkundung.FLUG, 20.0)

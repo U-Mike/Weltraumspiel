@@ -254,6 +254,7 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 			case KeyEvent.KEYCODE_BUTTON_START:
 			case KeyEvent.KEYCODE_BUTTON_SELECT:
 			case KeyEvent.KEYCODE_BACK:
+			case KeyEvent.KEYCODE_MENU:
 			case KeyEvent.KEYCODE_ESCAPE:
 				return true;
 			default:
