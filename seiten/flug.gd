@@ -376,6 +376,7 @@ func _steuern(delta := 1.0 / 60.0) -> void:
 		welt.schub = 0.0
 		welt.boost_wunsch = false
 		if _erkunden != null:
+			_erkunden.stillstehen(2) # Die Drohne soll nicht abstuerzen, waehrend man ein Ziel aussucht.
 			_erkunden.gas_stick = 0.0
 			_erkunden.gas_sperre = true
 		return
@@ -396,6 +397,15 @@ func _steuern(delta := 1.0 / 60.0) -> void:
 			_erkunden.gas_fest = 0
 		welt.schub = 0.0
 		var tief := Eingabe.boost_tiefe()
+		_erkunden.knueppel = Eingabe.controller
+		if _erkunden.acro_an():
+			# Racedrohne: Der Gas-Stick schiebt nach oben, ganz unten ist kein Gas. Nach vorn schiebt nur LT.
+			var s := Eingabe.sticks()
+			welt.stick = true
+			welt.eingabe = Vector2(s.x, s.y)
+			welt.rollen = s.z
+			_erkunden.acro.drossel = (Eingabe.gas() + 1.0) * 0.5
+			_erkunden.gas_stick = 0.0
 		if tief > absf(_erkunden.gas_stick) and _erkunden.gas_stick >= 0.0:
 			_erkunden.gas_stick = tief
 		welt.boost_wunsch = false
@@ -550,6 +560,11 @@ func _knopf(n: String) -> void:
 		print("UMSEHEN %s" % ("AN" if Einstellungen.umsehen else "AUS"))
 	elif _erkunden != null and n == "rb":
 		_sternkarten()
+	elif _erkunden != null and n == "lb" and _erkunden.ist_drohne():
+		Einstellungen.verstellen("schwerkraft", 1)
+		Klang.effekt("klick", 0.9 if Einstellungen.schwerkraft else 1.2)
+		_melden("Schwerkraft an" if Einstellungen.schwerkraft else "Schwerkraft aus", "")
+		print("SCHWERKRAFT %s" % ("AN" if Einstellungen.schwerkraft else "AUS"))
 	elif _erkunden != null and n == "y":
 		Einstellungen.verstellen("pfeile", 1)
 		Klang.effekt("klick", 1.2 if Einstellungen.pfeile else 0.9)

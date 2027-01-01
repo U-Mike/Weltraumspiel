@@ -14,6 +14,9 @@ var _blende: Tween
 var _triebwerk: AudioStreamPlayer
 var _motor := "triebwerk"
 var _schub := 0.0
+## Was gerade wirklich zu hoeren ist. Es gleitet zum Schub hin, sonst risse der Ton ab.
+var _schub_ist := 0.0
+var _motor_laut := 0.0
 
 
 func _ready() -> void:
@@ -87,13 +90,23 @@ func musik(n: String) -> void:
 ## 0 = aus, 1 = Reiseflug, 2 = Boost
 func triebwerk(schub: float) -> void:
 	_schub = schub
-	if schub > 0.0 and Einstellungen.effekte > 0:
-		_triebwerk.pitch_scale = 0.75 + 0.35 * schub
-		_triebwerk.volume_db = _db(Einstellungen.effekte) - (17.0 if _motor == "triebwerk" else 23.0) + 5.0 * schub
-		if not _triebwerk.playing:
-			_triebwerk.play()
-	else:
+
+
+func _process(delta: float) -> void:
+	if _triebwerk == null:
+		return
+	var an := _schub > 0.0 and Einstellungen.effekte > 0
+	_motor_laut = lerpf(_motor_laut, 1.0 if an else 0.0, 1.0 - exp(-delta / 0.16))
+	if an:
+		_schub_ist = lerpf(_schub_ist, _schub, 1.0 - exp(-delta / (0.12 if _schub > _schub_ist else 0.35)))
+	if not an and _motor_laut < 0.01:
+		_schub_ist = 0.0
 		_triebwerk.stop()
+		return
+	_triebwerk.pitch_scale = 0.75 + 0.35 * _schub_ist
+	_triebwerk.volume_db = _db(Einstellungen.effekte) - (17.0 if _motor == "triebwerk" else 23.0) + 5.0 * _schub_ist + linear_to_db(maxf(_motor_laut, 0.001))
+	if not _triebwerk.playing:
+		_triebwerk.play()
 
 
 func _anpassen() -> void:

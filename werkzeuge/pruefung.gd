@@ -47,6 +47,7 @@ func _ready() -> void:
 		"zielbilder": await _zielbilder(int(was[1]), int(was[2]))
 		"zielliste": await _zielliste(was[1].split(","), was.size() > 2)
 		"brille": await _brille()
+		"drohne": await _drohne(was[1] if was.size() > 1 else "")
 		"rechenzeit": await _rechenzeit(was[1])
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "blick")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
@@ -60,6 +61,7 @@ func _ready() -> void:
 		"reisen":
 			_frei(["mars", "jupiter"])
 			_tempo()
+			await _drohne("")
 			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "erde", "0.6"]), false)
 			await _fernwarp(false)
 			await _sterne(PackedStringArray(["proxima", "capella"]))
@@ -1995,7 +1997,7 @@ func _ansichten(schiffe: PackedStringArray) -> void:
 		for i in 2:
 			_soll(Einstellungen.ansicht == i and w._schiff.visible == (i == 0), "%s: %s" % [s, Einstellungen.ANSICHTEN[i]])
 			await _foto("an_%s_%d" % [s, i], false)
-			f._knopf("lb")
+			f._knopf("ansicht" if s == "renndrohne" else "lb") # Bei der Racedrohne schaltet LB die Schwerkraft.
 			_frei_bis(f, func() -> bool: return false, 0.1)
 		_soll(Einstellungen.ansicht == 0, "wieder von vorn")
 		var hin: Vector3 = w.himmel.sonne
@@ -2454,3 +2456,170 @@ func _freifotos(orte: PackedStringArray, innen: bool) -> void:
 				await _foto("%s_%d_zurueck_%s" % [id, 4 + k, name_], false)
 		_haupt.menue()
 	Einstellungen.ansicht = 0
+
+
+## Racedrohne mit dem Controller: Schwerkraft, Schub nur nach oben, Acro, Boden, Warp, LB. Mit "drohne:bilder" auch Aufnahmen.
+func _drohne(wie: String) -> void:
+	print("Racedrohne")
+	var schiff_davor := Spielstand.schiff()
+	var w4 := Einstellungen.schwerkraft
+	Spielstand.schiff_waehlen("renndrohne")
+	Einstellungen.schwerkraft = true
+	var f := _frei_neu("erde")
+	var w: Erkundung = f._erkunden
+	w.automatik = false
+	f.automatik = false
+	Eingabe.controller = true
+	Eingabe.stick_lenkt = true
+	# Mode 4: links Gas und Rollen, rechts Nase und Drehen
+	var flieg := func(l: Vector2, r: Vector2, sekunden: float) -> void:
+		for i in roundi(sekunden * 60.0):
+			Eingabe.links = l
+			Eingabe.rechts = r
+			f._process(1.0 / 60.0)
+	var los := func() -> void: flieg.call(Vector2.ZERO, Vector2.ZERO, 0.3)
+	var lb := func() -> void:
+		for an: bool in [true, false]:
+			Eingabe._android_taste(an, 102, "", 0, 0, "", 0)
+	# Im Weltraum
+	flieg.call(Vector2.ZERO, Vector2.ZERO, 3.0)
+	var o := w.ort
+	flieg.call(Vector2.ZERO, Vector2.ZERO, 2.0)
+	_soll(w.ort.distance_to(o) < 0.01, "Am Anfang steht die Drohne, bis ein Stick bewegt wird")
+	flieg.call(Vector2(0, -1), Vector2.ZERO, 3.0)
+	_soll(w.ort.y < o.y - 20.0 and Vector2(w.ort.x - o.x, w.ort.z - o.z).length() < 1.0, "Weltraum, kein Gas: faellt %.0f m gerade nach unten" % (o.y - w.ort.y))
+	lb.call()
+	_soll(not Einstellungen.schwerkraft, "LB schaltet die Schwerkraft aus")
+	flieg.call(Vector2(0, -1), Vector2.ZERO, 8.0)
+	o = w.ort
+	flieg.call(Vector2(0, -1), Vector2.ZERO, 3.0)
+	_soll(w.ort.distance_to(o) < 1.0, "Ohne Schwerkraft und ohne Gas schwebt sie (%.2f m in 3 s)" % w.ort.distance_to(o))
+	var oben := Acro.rumpf(w.lage).y
+	flieg.call(Vector2(0, 1), Vector2.ZERO, 1.0)
+	_soll((w.ort - o).normalized().dot(oben) > 0.999, "Gas schiebt genau nach oben, aus Sicht der Drohne")
+	lb.call()
+	_soll(Einstellungen.schwerkraft, "LB schaltet sie wieder ein")
+	# Warp: Ankunft in Ruhe, auch mit gehaltenem Stick
+	w.waehlen("warp:mars")
+	var toene: Array[float] = []
+	for i in 60 * 30:
+		Eingabe.links = Vector2(0, -1)
+		f._process(1.0 / 60.0)
+		Klang._process(1.0 / 60.0)
+		toene.append(Klang._schub_ist)
+		if w.phase == Erkundung.FLUG and w._seit_ankunft > 2.0 and w.platz == "mars":
+			break
+	o = w.ort
+	flieg.call(Vector2(0, -1), Vector2.ZERO, 1.0)
+	_soll(w.platz == "mars" and w.ort.distance_to(o) < 0.01, "Nach dem Warp steht sie, auch mit gehaltenem Stick")
+	var sprung := 0.0
+	for i in range(1, toene.size()):
+		sprung = maxf(sprung, toene[i - 1] - toene[i])
+	_soll(sprung < 0.05, "Der Ton laeuft nach dem Warp weich aus (groesster Schritt %.3f je Bild)" % sprung)
+	# Ueber dem Boden
+	los.call()
+	w.waehlen("hinab:0")
+	flieg.call(Vector2.ZERO, Vector2.ZERO, 6.0)
+	_soll(w.ebene == 0, "Hinab zum Mars")
+	o = w.ort
+	flieg.call(Vector2.ZERO, Vector2.ZERO, 2.0)
+	_soll(w.ort.distance_to(o) < 0.01, "Unten wartet sie in der Luft")
+	# Nase heben, bis die Drohne selbst waagerecht ist, dann traegt das halbe Gas
+	w.lage = Acro.rumpf(Basis.IDENTITY).transposed() # Blick um KAMERA nach oben
+	w.halt = 0
+	flieg.call(Vector2.ZERO, Vector2.ZERO, 3.0)
+	_soll(w.ort.distance_to(o) < 0.5, "Waagerecht und Stick in der Mitte: schwebt (%.2f m in 3 s)" % w.ort.distance_to(o))
+	flieg.call(Vector2(0, 1), Vector2.ZERO, 1.0)
+	_soll(w.ort.y > o.y + 12.0 and Vector2(w.ort.x - o.x, w.ort.z - o.z).length() < 1.0, "Gas: steigt %.0f m in einer Sekunde, ohne vorwaerts zu fliegen" % (w.ort.y - o.y))
+	# Kippen und loslassen: Lage bleibt, sie fliegt dorthin
+	flieg.call(Vector2.ZERO, Vector2(0, 0.7 if Einstellungen.stick_ziehen else -0.7), 0.01)
+	var n0 := Acro.rumpf(w.lage).y
+	flieg.call(Vector2.ZERO, Vector2(0, 0.7), 0.35)
+	flieg.call(Vector2.ZERO, Vector2.ZERO, 0.5)
+	var n1 := Acro.rumpf(w.lage).y
+	flieg.call(Vector2(0, 0.3), Vector2.ZERO, 2.0)
+	_soll(n0.angle_to(n1) > 0.3 and n1.angle_to(Acro.rumpf(w.lage).y) < 0.01, "Acro: gekippt um %.0f Grad, und so bleibt sie" % rad_to_deg(n0.angle_to(n1)))
+	var quer := Vector2(w.acro.v.x, w.acro.v.z)
+	_soll(quer.length() > 5.0 and quer.normalized().dot(Vector2(n1.x, n1.z).normalized()) > 0.98, "Sie fliegt dorthin, wohin sie kippt: %s" % w.tempo_jetzt())
+	if wie == "bilder":
+		await _foto("drohne_flug", false)
+	var schnell := 0.0
+	w.lage = Basis(Vector3.RIGHT, -0.85)
+	w.ort.y = 380.0
+	for i in 240:
+		flieg.call(Vector2(0, 1), Vector2.ZERO, 1.0 / 60.0)
+		w.ort.y = 380.0
+		w.acro.v.y = 0.0
+		schnell = maxf(schnell, w.tempo_echt * 3600.0)
+	_soll(schnell > 150.0 and schnell < 320.0, "Hoechsttempo wie in echt: %.0f km/h" % schnell)
+	# Rolle: links und rechts
+	w.lage = Basis.IDENTITY
+	w.ort.y = 300.0
+	var rollt := 0.0
+	var vor := w.lage
+	var dauer := 0
+	while rollt < TAU and dauer < 200:
+		flieg.call(Vector2(1, 0), Vector2.ZERO, 1.0 / 60.0)
+		rollt += vor.x.angle_to(w.lage.x)
+		vor = w.lage
+		dauer += 1
+	_soll(dauer < 90, "Ganze Rolle in %.1f Sekunden" % (dauer / 60.0))
+	# Absturz und liegen bleiben, auch auf dem Ruecken
+	for kopf: bool in [false, true]:
+		w.lage = Basis(Vector3.BACK, PI * 0.9) if kopf else Basis.IDENTITY
+		w.ort.y = w.gelaende.hoehe(w.ort.x, w.ort.z) + 60.0
+		flieg.call(Vector2(0, -1), Vector2.ZERO, 9.0)
+		var h := w.ort.y - w.gelaende.hoehe(w.ort.x, w.ort.z)
+		_soll(h > 0.0 and h < 2.0 and Acro.rumpf(w.lage).y.y > 0.5, "Faellt %szu Boden, liegt dort richtig herum (%.1f m, %s)" % ["kopfueber " if kopf else "", h, w.tempo_jetzt()])
+		if wie == "bilder":
+			await _foto("drohne_boden%d" % int(kopf), false)
+	o = w.ort
+	flieg.call(Vector2(0, 0.6), Vector2.ZERO, 2.0)
+	_soll(w.ort.y > o.y + 5.0, "Hebt vom Boden wieder ab (%.0f m)" % (w.ort.y - o.y))
+	# Die Auswahl haelt sie in der Luft
+	f._auswahl_an()
+	o = w.ort
+	flieg.call(Vector2(0, -1), Vector2.ZERO, 2.0)
+	_soll(w.ort.distance_to(o) < 1.0, "Bei offener Auswahl faellt sie nicht")
+	f.aktion("zurueck")
+	los.call()
+	# LT schiebt wie bisher nach vorn
+	w.lage = Basis.IDENTITY
+	w.ort.y = 300.0
+	o = w.ort
+	Eingabe.abzug = Vector2(1, 0)
+	flieg.call(Vector2.ZERO, Vector2.ZERO, 2.0)
+	_soll(o.z - w.ort.z > 100.0, "LT schiebt nach vorn: %.0f m" % (o.z - w.ort.z))
+	Eingabe.abzug = Vector2.ZERO
+	# Oben hinaus in den Weltraum
+	los.call()
+	w.lage = Acro.rumpf(Basis.IDENTITY).transposed()
+	flieg.call(Vector2(0, 1), Vector2.ZERO, 14.0)
+	_soll(w.ebene == -1, "Mit Vollgas nach oben geht es in den Weltraum")
+	# Sehr lange fallen: weit weg, aber alles bleibt heil
+	flieg.call(Vector2(0, -1), Vector2.ZERO, 90.0)
+	_soll(w.fahrt().is_finite() and w.lage.is_finite() and w.lage.is_conformal(), "90 Sekunden fallen: %s, %s" % [w.tempo_jetzt(), w.anzeige()])
+	# Mit der Fernbedienung und mit anderen Schiffen bleibt alles wie vorher
+	Eingabe.links = Vector2.ZERO
+	Eingabe.controller = false
+	Eingabe.stick_lenkt = false
+	f._process(1.0 / 60.0)
+	_soll(not w.acro_an(), "Mit der Fernbedienung fliegt sie wie bisher")
+	_haupt.menue()
+	Spielstand.schiff_waehlen("pionier")
+	f = _frei_neu("erde")
+	w = f._erkunden
+	w.automatik = false
+	f.automatik = false
+	Eingabe.controller = true
+	Eingabe.stick_lenkt = true
+	var a := Einstellungen.ansicht
+	lb.call()
+	_soll(not w.acro_an() and Einstellungen.ansicht != a and Einstellungen.schwerkraft, "Andere Schiffe: LB wechselt weiter die Ansicht, keine Schwerkraft")
+	lb.call()
+	Eingabe.controller = false
+	Eingabe.stick_lenkt = false
+	_haupt.menue()
+	Einstellungen.schwerkraft = w4
+	Einstellungen.speichern()
+	Spielstand.schiff_waehlen(schiff_davor)

@@ -7,7 +7,7 @@ const LISTE := [["stick_mode", "Stick-Belegung"], ["stick_ziehen", "Nase hoch"],
 const OBEN := 196.0
 const HOEHE := 43.0
 const RADIUS := 104.0
-const MITTEN: Array[Vector2] = [Vector2(330, 766), Vector2(790, 766)]
+const MITTEN: Array[Vector2] = [Vector2(330, 740), Vector2(790, 740)]
 
 var zurueck: Callable
 var _wahl := 0
@@ -49,6 +49,8 @@ func start() -> void:
 	text("LT: schneller     LB: Ansicht     Y: Pfeile\nA: Warp, hinab, landen\nMenütaste: Ziele in diesem Sonnensystem\nRB: Sternkarte, noch einmal: Milchstraße\nX: Umsehen mit der Brille     B: Blick geradeaus", Vector2(1090, 582), 30, TEXT, 760)
 	text("Missionen", Vector2(1090, 810), 32, AKZENT, 720)
 	text("LT: Boost     RT: Laser     LB: Ansicht\nX: Umsehen     B, Menü: Pause", Vector2(1090, 848), 31, TEXT, 760)
+	text("Racedrohne im freien Flug", Vector2(RAND, 896), 30, AKZENT, 900)
+	text("Gas: Schub nach oben, Mitte trägt die Drohne     LB: Schwerkraft", Vector2(RAND, 932), 28, TEXT, 980)
 	_knoepfe = text("", Vector2(1090, 940), 32, GUT, 720)
 	_zeichnen()
 
