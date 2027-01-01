@@ -48,6 +48,7 @@ func _ready() -> void:
 		"zielliste": await _zielliste(was[1].split(","), was.size() > 2)
 		"brille": await _brille()
 		"motorton": _motorton()
+		"bremsen": _bremsen()
 		"rechenzeit": await _rechenzeit(was[1])
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "blick")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
@@ -62,6 +63,7 @@ func _ready() -> void:
 			_frei(["mars", "jupiter"])
 			_tempo()
 			_motorton()
+			_bremsen()
 			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "erde", "0.6"]), false)
 			await _fernwarp(false)
 			await _sterne(PackedStringArray(["proxima", "capella"]))
@@ -1227,7 +1229,7 @@ func _tempo() -> void:
 		stick.call(y, 2.0)
 		_soll(w.tempo_echt > davor * 1.2 and w.tempo > 0.0, "Stick %.1f vor: %s" % [y, w.tempo_jetzt()])
 		davor = w.tempo_echt
-	stick.call(0.0, 1.5)
+	stick.call(0.0, 3.5)
 	_soll(w.tempo == 0.0 and w.tempo_jetzt() == "0 km/s", "Stick los: %s" % w.tempo_jetzt())
 	davor = 0.0
 	for y: float in [-0.4, -0.7, -1.0]:
@@ -2506,4 +2508,53 @@ func _motorton() -> void:
 	Eingabe.controller = false
 	Eingabe.stick_lenkt = false
 	_haupt.menue()
+	Spielstand.daten()["schiff"] = davor
+
+
+## Stick ploetzlich los: Das Schiff soll weich ausrollen, so lange, wie die Drohne zurueckkippt. Gemessen wird der wirkliche Weg je Bild.
+func _bremsen() -> void:
+	print("Bremsen")
+	var davor: String = Spielstand.schiff()
+	Spielstand.daten()["schiff"] = "renndrohne"
+	for wo_: String in ["nah am Planeten", "zwischen den Planeten", "ueber dem Boden"]:
+		for vor: float in [1.0, -1.0]:
+			var f := _frei_neu("mars")
+			var w: Erkundung = f._erkunden
+			w.automatik = false
+			f.automatik = false
+			_frei_bis(f, func() -> bool: return false, 3.0)
+			if wo_ == "ueber dem Boden":
+				w.waehlen("hinab:0")
+				_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 15.0)
+				w.lage = Basis.IDENTITY
+			elif wo_ == "zwischen den Planeten":
+				w.lage = Erkundung._blick((w.ort - w._hauptkoerper()).normalized() * vor)
+				w._fern_beginnen()
+			Eingabe.controller = true
+			Eingabe.stick_lenkt = true
+			var stick := func(y: float) -> void:
+				Eingabe.links = Vector2(0, y) if Einstellungen.stick_mode in [2, 4] else Vector2.ZERO
+				Eingabe.rechts = Vector2(0, y) if not Einstellungen.stick_mode in [2, 4] else Vector2.ZERO
+			stick.call(vor * 0.7)
+			_frei_bis(f, func() -> bool: return false, 1.5)
+			stick.call(0.0)
+			var v0 := absf(w.tempo_echt)
+			var alt := v0
+			var ruck := 0.0
+			var zehntel := -1.0
+			var steht := -1.0
+			for i in 300:
+				f._process(1.0 / 60.0)
+				var v := absf(w.tempo_echt)
+				ruck = maxf(ruck, (alt - v) / v0)
+				alt = v
+				if zehntel < 0.0 and v < 0.1 * v0:
+					zehntel = (i + 1) / 60.0
+				if steht < 0.0 and v == 0.0:
+					steht = (i + 1) / 60.0
+			_soll(zehntel > 0.8 and zehntel < 1.6 and steht > 0.0 and steht < 3.5 and ruck < 0.035,
+				"%s, %s: auf ein Zehntel nach %.2f s, steht nach %.2f s, groesster Ruck %.1f %% je Bild" % [wo_, "vor" if vor > 0.0 else "zurueck", zehntel, steht, ruck * 100.0])
+			Eingabe.controller = false
+			Eingabe.stick_lenkt = false
+			_haupt.menue()
 	Spielstand.daten()["schiff"] = davor

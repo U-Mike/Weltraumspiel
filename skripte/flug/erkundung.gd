@@ -146,6 +146,8 @@ var gas_stick := 0.0
 var gas_fest := 0
 ## Was davon gerade wirkt, weich nachgefuehrt
 var gas := 0.0
+## Welcher Teil des Hoechsttempos gerade geflogen wird, -1 bis 1. Folgt dem Gas traege, damit das Schiff weich ausrollt.
+var schwung := 0.0
 ## Nach einem Warp steht das Schiff. Erst wenn der Stick einmal losgelassen war, wirkt er wieder.
 var gas_sperre := false
 ## Echtes Tempo in diesem Augenblick, in Kilometern je Sekunde
@@ -1089,16 +1091,22 @@ func _werte_nachfuehren(delta: float) -> void:
 		Klang.effekt("schub")
 	_boost_an = absf(gas) > (0.75 if _boost_an else 0.85)
 	var kraft := signf(gas) * gas * gas
+	# Langsamer werden dauert so lange, wie die Drohne zum Zurueckkippen braucht (_darstellen in flugwelt.gd).
+	var bremst := kraft * schwung < 0.0 or absf(kraft) < absf(schwung)
+	schwung = lerpf(schwung, kraft, 1.0 - exp(-(2.8 if bremst else 6.0) * delta))
+	if absf(schwung - kraft) < 0.0005:
+		schwung = kraft
 	if phase != FLUG:
+		schwung = 0.0
 		tempo = 0.0
 		tempo_echt = 0.0
 	elif ebene >= 0:
-		tempo = kraft * renn * (1.5 if gas > 0.0 else 0.6)
+		tempo = schwung * renn * (1.5 if schwung > 0.0 else 0.6)
 		tempo_echt = tempo / 1000.0
 	elif fern:
-		tempo = kraft * renn # Das echte Tempo rechnet _fern_schritt aus.
+		tempo = schwung * renn # Das echte Tempo rechnet _fern_schritt aus.
 	else:
-		tempo = kraft * _hoechst_nah(-lage.z * signf(gas)) * (1.0 if gas > 0.0 else 0.5)
+		tempo = schwung * _hoechst_nah(-lage.z * signf(schwung)) * (1.0 if schwung > 0.0 else 0.5)
 		tempo_echt = tempo * _massstab()
 	if absf(ton() - _ton_alt) > 0.04 and phase == FLUG:
 		_ton_alt = ton()
@@ -1166,6 +1174,7 @@ func tempo_stufe(r: int) -> bool:
 func anhalten() -> void:
 	gas_fest = 0
 	gas = 0.0
+	schwung = 0.0
 	gas_sperre = true
 	tempo = 0.0
 	tempo_echt = 0.0
@@ -1396,17 +1405,17 @@ func _fern_aus() -> void:
 
 func _fern_schritt(delta: float) -> void:
 	var bahn := -lage.z
-	if gas > 0.0:
+	if schwung > 0.0:
 		# Wer auf einen Namen zeigt, kommt dort auch genau an.
 		if _anvisiert != "" and not (am_stern and _anvisiert == platz):
 			bahn = _nach(_sternort(_anvisiert)).normalized()
 		elif _stern_an != "" and (-lage.z).angle_to(_sternrichtung(_stern_an)) < deg_to_rad(5.0):
 			bahn = _sternrichtung(_stern_an)
 	_fern_weit = maxf(_fern_weit, _strecke(_p, _fern_von))
-	tempo_echt = signf(gas) * gas * gas * _hoechst_fern(gas >= 0.0)
+	tempo_echt = schwung * _hoechst_fern(schwung >= 0.0)
 	_ruecken(bahn * tempo_echt * delta)
 	_wo_draussen()
-	if _stern_an != "" and gas > 0.0:
+	if _stern_an != "" and schwung > 0.0:
 		if _lj_bis(_stern_an) / maxf(tempo_echt / Sterne.LJ_KM, 1e-9) < 5.0:
 			_stern_vorladen(_stern_an)
 		if _lj_bis(_stern_an) < _sternrand(_stern_an):

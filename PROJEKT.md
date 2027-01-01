@@ -256,6 +256,10 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - **Rückmeldung zu 0.1.62 (01.01.2027, wörtlich):** „die neue steuerung der drohne funktioniert schlecht da man keinen bezug zum boden hat. deshalb entfernen wir die neue steuerungsart wieder“
   Mit 0.1.63 wieder entfernt: Acro-Modus, Schwerkraft, LB dafür und `acro.gd`. Die Drohne fliegt wie jedes andere Schiff, LB wechselt die Ansicht. Der weiche Motorton bleibt. **Nicht von allein wieder einbauen.**
   Der alte Stand steht in Commit d2e5122. Prüfung: `motorton`, läuft auch in der Cloud unter `reisen`.
+- **Rückmeldung zu 0.1.63 (02.01.2027, wörtlich):** „das passt wieder. fliege ich ohne warp auf einen planeten zu und gehe ruckartig vom gas kippt die drohne langsam zurück. der planet bleibt aber ruckartig stehen.
+  es sollte aber auch weich zum stehen kommen, damit es realistisch wirkt.“
+  Gebaut mit 0.1.64: Gemessen waren 90 % des Tempos nach 0,23 s weg. Jetzt folgt das Tempo dem Gas träge (`schwung` in `erkundung.gd`): ein Zehntel nach knapp 1 s, Stillstand nach etwa 2,6 s,
+  passend zum Zurückkippen der Drohne. Gilt für alle Schiffe, vor und zurück, im All und über dem Boden. Nach einem Warp steht das Schiff wie bisher sofort. Prüfung: `bremsen`, auch in der Cloud.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
