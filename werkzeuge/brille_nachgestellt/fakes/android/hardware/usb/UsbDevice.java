@@ -1,0 +1,1 @@
+package android.hardware.usb; public class UsbDevice { public String n; public UsbDevice(String n){this.n=n;} UsbInterface i=new UsbInterface(); public int getVendorId(){return 0x35CA;} public String getDeviceName(){return n;} public int getInterfaceCount(){return 1;} public UsbInterface getInterface(int k){return i;} }

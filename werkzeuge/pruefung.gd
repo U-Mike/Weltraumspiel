@@ -1666,7 +1666,9 @@ func _pfeile(orte: PackedStringArray, bilder: bool) -> void:
 							falsch.append("Name ausserhalb: %s" % o)
 				for a in kaesten.size():
 					for b in a:
-						eng += 1 if kaesten[a].intersects(kaesten[b]) else 0
+						if kaesten[a].intersects(kaesten[b]):
+							eng += 1
+							print("  eng: Ansicht %d, Blick %d: %s %s" % [ansicht, i, kaesten[a].get_center(), kaesten[b].get_center()])
 				viele = maxi(viele, da)
 				if bilder and i in [1, 4]:
 					await _foto("pf_%s_%d_%d" % [id, ansicht, i], false)
@@ -1916,6 +1918,17 @@ func _brille() -> void:
 	angemeldet[0] = 2
 	b = halten.call(20.0, -10.0, 0.0)
 	_soll(b.is_equal_approx(Basis.IDENTITY), "Brille neu angemeldet: vorn ist neu gestellt (%s)" % -b.z)
+	_frei_waehlen(f, "warp:mars")
+	_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG and w.platz == "mars", 30.0)
+	b = halten.call(20.0 - 60.0, -10.0, 0.0)
+	_soll(w.platz == "mars" and (-b.z).x > 0.8, "Nach dem Warp folgt der Blick weiter dem Kopf (%s)" % -b.z)
+	Geraet.probe_brille[0] = 5
+	_frei_bis(f, func() -> bool: return false, 3.5)
+	_soll(f._nachricht.text == "Umsehen: gestört", "Ausfall der Brille steht kurz da (%s)" % f._nachricht.text)
+	await _foto("brille_gestoert", false)
+	b = halten.call(20.0 - 60.0, -10.0, 0.0)
+	_frei_bis(f, func() -> bool: return false, 2.5)
+	_soll(f._brille_gemeldet == false, "Danach ist die Brille wieder da")
 	_haupt.optionen()
 	await get_tree().process_frame
 	for i in Brille.STATUS.size():
@@ -2276,6 +2289,11 @@ func _schilderfotos(orte: PackedStringArray) -> void:
 		for x: Array in [["b", w.himmel.sonne], ["c", Basis(Vector3.UP, 0.9) * w.himmel.sonne], ["d", Basis(Vector3.UP, -0.9) * w.himmel.sonne]]:
 			_frei_zeigen(f, x[1])
 			await _foto("%s_schild_%s" % [id, x[0]], false)
+		Einstellungen.stereo = true
+		_haupt.stereo.anwenden()
+		await _foto("%s_schild_d" % id, true)
+		Einstellungen.stereo = false
+		_haupt.stereo.anwenden()
 		_haupt.menue()
 
 

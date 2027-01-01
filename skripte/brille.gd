@@ -52,10 +52,14 @@ static func blick() -> Basis:
 	return Basis(Quaternion.IDENTITY.slerp(_vorn.inverse() * _lage, _anteil)) if _anteil > 0.0 else Basis.IDENTITY
 
 
+static func verbunden() -> bool:
+	return Geraet.brillenwerte()[0] == VERBUNDEN
+
+
 static func status() -> String:
 	return STATUS[clampi(int(Geraet.brillenwerte()[0]), 0, STATUS.size() - 1)]
 
 
 static func bericht() -> String:
 	var w := Geraet.brillenwerte()
-	return "%s, %d Werte, Lage %.3f %.3f %.3f %.3f %s" % [status(), int(w[1]), w[2], w[3], w[4], w[5], Geraet.brillenfehler()]
+	return "%s, %d Werte, Lage %.3f %.3f %.3f %.3f %s" % [status(), int(w[1]), w[2], w[3], w[4], w[5], "%d-mal angemeldet" % int(w[6])]

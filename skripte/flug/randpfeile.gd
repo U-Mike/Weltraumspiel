@@ -1,21 +1,25 @@
 class_name Randpfeile
 extends Node3D
 ## Kleine Pfeile am Bildrand: Sie zeigen zu den naechsten Zielen, die gerade nicht im Bild sind.
-## Haengt am Wegweiser und damit an der Kamera. Alles liegt in der Bildebene, so weit weg wie die uebrige Anzeige.
+## Haengt am Wegweiser und damit an der Kamera. Alles liegt in der Bildebene.
 
 const ANZAHL := 6
-const WEIT := 12.0
+## Genau in der Bildebene (flugwelt.gd): So sehen beide Augen dasselbe, und am Rand wird nichts abgeschnitten.
+const WEIT := 15.0
 ## Tangens des halben Sichtfelds: rechnet halbe Bildhoehen in Meter um.
 const TAN := 0.4663
-const GROSS := 0.034
-const SCHRIFT := 0.56
+const GROSS := 0.022
+const SCHRIFT := 0.44
 ## Deckkraft: nur ein Hauch, das angewaehlte Ziel etwas kraeftiger
 const DECK := 0.42
 const DECK_GEWAEHLT := 0.75
-## Raender: seitlich, oben (darueber stehen Tempo und Entfernung) und unten
-const SEITE := 1.69
-const OBEN := 0.76
-const UNTEN := -0.92
+## Ganz am Bildrand: Das Bild reicht von -1.778 bis 1.778 und von -1 bis 1.
+const SEITE := 1.752
+const OBEN := 0.974
+const UNTEN := -0.974
+## In den oberen Ecken stehen Tempo und Entfernung. Pfeile an der Seite bleiben darunter, Pfeile am oberen Rand dazwischen.
+const ECKE_TIEF := 0.84
+const ECKE_BREIT := 1.10
 
 var _wegweiser: Wegweiser
 var _pfeile := MultiMesh.new()
@@ -129,18 +133,31 @@ func _breite(n: String) -> float:
 ## Wo der Name neben seinem Pfeil steht: immer zur Bildmitte hin.
 func _versatz(l: Dictionary) -> Vector2:
 	if l["seite"]:
-		return Vector2(-signf((l["ort"] as Vector2).x) * (GROSS + 0.010 + _breite(l["name"])), 0.0)
-	return Vector2(0.0, -0.055 if l["oben"] else 0.055)
+		return Vector2(-signf((l["ort"] as Vector2).x) * (GROSS + 0.006 + _breite(l["name"])), 0.0)
+	return Vector2(0.0, -0.040 if l["oben"] else 0.040)
+
+
+## Haelt einen Pfeil samt Namen an seinem Rand.
+func _am_rand(l: Dictionary, o: Vector2) -> Vector2:
+	if l["seite"]:
+		return Vector2(o.x, clampf(o.y, UNTEN, ECKE_TIEF))
+	var x := (ECKE_BREIT if l["oben"] else SEITE) - maxf(_breite(l["name"]), GROSS)
+	return Vector2(clampf(o.x, -x, x), o.y)
+
+
+## Schiebt a um s und b um -s. Steht einer schon in der Ecke, geht der andere dessen Weg mit.
+func _schieben(a: Dictionary, b: Dictionary, s: Vector2) -> void:
+	var a0: Vector2 = a["ort"]
+	var b0: Vector2 = b["ort"]
+	a["ort"] = _am_rand(a, a0 + s)
+	b["ort"] = _am_rand(b, b0 - s * 2.0 + ((a["ort"] as Vector2) - a0))
+	a["ort"] = _am_rand(a, a0 + s * 2.0 + ((b["ort"] as Vector2) - b0))
 
 
 ## Pfeile und Namen ruecken am Rand auseinander, bis sie sich nicht mehr verdecken.
 func _ausweichen(liste: Array[Dictionary]) -> void:
 	for l in liste:
-		var o: Vector2 = l["ort"]
-		if not l["seite"]:
-			o.x = clampf(o.x, -SEITE + _breite(l["name"]), SEITE - _breite(l["name"]))
-			l["ort"] = o
-	for l in liste:
+		l["ort"] = _am_rand(l, l["ort"])
 		l["platz"] = _platzbedarf(l)
 	for runde in 8:
 		var ruhig := true
@@ -159,19 +176,27 @@ func _ausweichen(liste: Array[Dictionary]) -> void:
 				ruhig = false
 				if a["seite"] and b["seite"]:
 					var s := (1.0 if ma.y > mb.y else -1.0) * y * 0.52
-					a["ort"] = Vector2(a["ort"].x, clampf(a["ort"].y + s, UNTEN, OBEN))
-					b["ort"] = Vector2(b["ort"].x, clampf(b["ort"].y - s, UNTEN, OBEN))
+					_schieben(a, b, Vector2(0.0, s))
 				elif a["seite"] or b["seite"]: # In der Ecke gibt der Pfeil an der Seite nach.
 					var k := a if a["seite"] else b
 					var s := (-1.0 if (b if a["seite"] else a)["oben"] else 1.0) * y * 1.02
-					k["ort"] = Vector2(k["ort"].x, clampf(k["ort"].y + s, UNTEN, OBEN))
+					k["ort"] = _am_rand(k, k["ort"] + Vector2(0.0, s))
 				else:
 					var s := (1.0 if ma.x > mb.x else -1.0) * x * 0.52
-					a["ort"] = Vector2(clampf(a["ort"].x + s, -SEITE + 0.1, SEITE - 0.1), a["ort"].y)
-					b["ort"] = Vector2(clampf(b["ort"].x - s, -SEITE + 0.1, SEITE - 0.1), b["ort"].y)
+					_schieben(a, b, Vector2(s, 0.0))
 		if ruhig:
 			return
+	# In einer vollen Ecke reicht das Schieben nicht: dort der Reihe nach, erst von oben nach unten, dann zurueck.
+	for rechts: bool in [false, true]:
+		var reihe := liste.filter(func(l: Dictionary) -> bool: return l["seite"] and (l["ort"].x > 0.0) == rechts)
+		reihe.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["ort"].y > b["ort"].y)
+		for i in range(1, reihe.size()):
+			reihe[i]["ort"].y = minf(reihe[i]["ort"].y, reihe[i - 1]["ort"].y - reihe[i - 1]["platz"].y - reihe[i]["platz"].y)
+		if not reihe.is_empty():
+			reihe[-1]["ort"].y = maxf(reihe[-1]["ort"].y, UNTEN)
+		for i in range(reihe.size() - 2, -1, -1):
+			reihe[i]["ort"].y = maxf(reihe[i]["ort"].y, reihe[i + 1]["ort"].y + reihe[i]["platz"].y + reihe[i + 1]["platz"].y)
 
 
 func _platzbedarf(l: Dictionary) -> Vector2:
-	return Vector2(GROSS * 0.5 + _breite(l["name"]) + 0.02, 0.031) if l["seite"] else Vector2(maxf(_breite(l["name"]), GROSS) + 0.02, 0.052)
+	return Vector2(GROSS * 0.5 + _breite(l["name"]) + 0.016, 0.0225) if l["seite"] else Vector2(maxf(_breite(l["name"]), GROSS) + 0.016, 0.038)

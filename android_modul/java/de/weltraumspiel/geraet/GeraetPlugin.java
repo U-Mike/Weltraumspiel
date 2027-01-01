@@ -18,10 +18,7 @@ import android.hardware.SensorManager;
 import android.hardware.display.DeviceProductInfo;
 import android.hardware.display.DisplayManager;
 import android.hardware.input.InputManager;
-import android.hardware.usb.UsbConstants;
 import android.hardware.usb.UsbDevice;
-import android.hardware.usb.UsbDeviceConnection;
-import android.hardware.usb.UsbEndpoint;
 import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
 import android.net.Uri;
@@ -180,7 +177,7 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 	public void onMainPause() {
 		sticksLoslassen(false);
 		sensorenAbmelden();
-		brilleAnhalten();
+		brille().pause();
 	}
 
 	@Override
@@ -188,15 +185,13 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 		if (sensorenAktiv) {
 			sensorenAnmelden();
 		}
-		if (brilleGewuenscht) {
-			brilleStarten();
-		}
+		brille().weiter();
 	}
 
 	@Override
 	public void onMainDestroy() {
 		sensorenAbmelden();
-		brilleAnhalten();
+		brille().pause();
 		if (displayManager != null) {
 			displayManager.unregisterDisplayListener(anzeigeLauscher);
 			displayManager = null;
@@ -756,233 +751,29 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 
 	// ---------------------------------------------------------------- Brille: Kopfhaltung
 
-	// Datenformat der VITURE Pro 2 nach dem Projekt viture-v2 (Holger Bartnick, MIT-Lizenz): 64-Byte-Pakete ueber
-	// HID, alles little-endian: Kennung 0x0010, Nachricht, Laenge, Summe der Nutzdaten, Nutzdaten.
-	private static final int BRILLE_HERSTELLER = 0x35CA;
-	private static final byte[] BRILLE_AN = { 0x10, 0x00, 0x01, 0x03, 0x02, 0x00, 0x03, 0x00, 0x01, 0x02 };
-	private static final byte[] BRILLE_AUS = { 0x10, 0x00, 0x01, 0x03, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00 };
-	private static final int BRILLE_KENNUNG = 0x0010;
-	private static final int BRILLE_LAGE = 0x7308;
+	private BrillenLeser brillenLeser = null;
 
-	private static final int OHNE = 1;
-	private static final int FRAGT = 2;
-	private static final int VERBINDET = 3;
-	private static final int VERBUNDEN = 4;
-	private static final int GESTOERT = 5;
-
-	private volatile boolean brilleGewuenscht = false;
-	private Thread brillenFaden = null;
-	private Thread brillenAlt = null;
-	private final Object brillenSperre = new Object();
-	/** Zustand, Zaehler, Quaternion w x y z, wie oft die Brille sich am USB angemeldet hat. */
-	private final float[] brille = { 0, 0, 1, 0, 0, 0, 0 };
-	private volatile String brillenfehler = "";
-	private volatile boolean brilleGefragt = false;
-	/** Android vergibt jedem neu angemeldeten Geraet einen neuen Namen. Gezaehlt wird, wie oft das geschah. */
-	private volatile String brillenname = "";
-	private volatile int brilleNeu = 0;
+	private synchronized BrillenLeser brille() {
+		if (brillenLeser == null) {
+			brillenLeser = new BrillenLeser(getContext());
+		}
+		return brillenLeser;
+	}
 
 	/** Schaltet das Lesen der Kopfhaltung an oder aus. Das erste Mal fragt Android nach Erlaubnis. */
 	@UsedByGodot
 	public void brilleLesen(boolean an) {
-		brilleGewuenscht = an;
-		brilleGefragt = false;
-		brilleAnhalten();
-		if (an) {
-			brilleStarten();
-		}
+		brille().lesen(an);
 	}
 
 	@UsedByGodot
 	public float[] brillenwerte() {
-		synchronized (brillenSperre) {
-			return brille.clone();
-		}
+		return brille().werte();
 	}
 
 	@UsedByGodot
-	public String brillenfehler() {
-		return brillenfehler + (brilleNeu > 1 ? " (" + brilleNeu + "-mal neu angemeldet)" : "");
-	}
-
-	private synchronized void brilleStarten() {
-		if (brillenFaden != null) {
-			return;
-		}
-		final Thread vorher = brillenAlt;
-		brillenFaden = new Thread(() -> {
-			try {
-				// Der vorige Faden schaltet die Brille noch ab und gibt sie frei.
-				if (vorher != null) {
-					vorher.join(1500);
-				}
-			} catch (InterruptedException ex) {
-				return;
-			}
-			brilleLauf();
-		}, "Brille");
-		brillenFaden.setDaemon(true);
-		brillenFaden.start();
-	}
-
-	private synchronized void brilleAnhalten() {
-		if (brillenFaden != null) {
-			brillenFaden.interrupt();
-			brillenAlt = brillenFaden;
-			brillenFaden = null;
-		}
-		brillenZustand(0);
-	}
-
-	private void brillenZustand(int z) {
-		synchronized (brillenSperre) {
-			brille[0] = z;
-		}
-	}
-
-	/** Sucht die Brille, holt die Erlaubnis und liest, bis der Faden beendet wird. */
-	private void brilleLauf() {
-		while (!Thread.currentThread().isInterrupted()) {
-			try {
-				UsbManager um = (UsbManager) getContext().getSystemService(Context.USB_SERVICE);
-				UsbDevice d = um == null ? null : brilleSuchen(um);
-				if (d != null && !d.getDeviceName().equals(brillenname)) {
-					brillenname = d.getDeviceName();
-					brilleNeu++;
-				}
-				if (d == null) {
-					brilleGefragt = false;
-					brilleMelden(OHNE);
-					Thread.sleep(500);
-				} else if (!um.hasPermission(d)) {
-					brilleMelden(FRAGT);
-					if (!brilleGefragt) {
-						brilleGefragt = true;
-						Intent antwort = new Intent("de.weltraumspiel.BRILLE").setPackage(getContext().getPackageName());
-						int art = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
-						um.requestPermission(d, PendingIntent.getBroadcast(getContext(), 0, antwort, art));
-					}
-					Thread.sleep(300);
-				} else {
-					brilleMelden(VERBINDET);
-					brilleAuslesen(um, d);
-					brilleMelden(GESTOERT);
-					Thread.sleep(500);
-				}
-			} catch (InterruptedException ex) {
-				return;
-			} catch (Exception ex) {
-				brillenfehler = ex.toString();
-				brilleMelden(GESTOERT);
-				try {
-					Thread.sleep(2000);
-				} catch (InterruptedException ex2) {
-					return;
-				}
-			}
-		}
-	}
-
-	/** Ein beendeter Faden darf den Zustand nicht mehr aendern. */
-	private synchronized void brilleMelden(int z) {
-		if (Thread.currentThread() == brillenFaden) {
-			brillenZustand(z);
-		}
-	}
-
-	private static UsbDevice brilleSuchen(UsbManager um) {
-		for (UsbDevice d : um.getDeviceList().values()) {
-			for (int i = 0; d.getVendorId() == BRILLE_HERSTELLER && i < d.getInterfaceCount(); i++) {
-				if (d.getInterface(i).getInterfaceClass() == UsbConstants.USB_CLASS_HID) {
-					return d;
-				}
-			}
-		}
-		return null;
-	}
-
-	private void brilleAuslesen(UsbManager um, UsbDevice d) {
-		UsbInterface anschluss = null;
-		UsbEndpoint rein = null;
-		UsbEndpoint raus = null;
-		for (int i = 0; i < d.getInterfaceCount() && anschluss == null; i++) {
-			UsbInterface f = d.getInterface(i);
-			rein = null;
-			raus = null;
-			for (int k = 0; k < f.getEndpointCount(); k++) {
-				UsbEndpoint e = f.getEndpoint(k);
-				if (e.getType() == UsbConstants.USB_ENDPOINT_XFER_INT) {
-					if (e.getDirection() == UsbConstants.USB_DIR_IN) {
-						rein = e;
-					} else {
-						raus = e;
-					}
-				}
-			}
-			if (f.getInterfaceClass() == UsbConstants.USB_CLASS_HID && rein != null && raus != null) {
-				anschluss = f;
-			}
-		}
-		if (anschluss == null) {
-			brillenfehler = "Anschluss der Brille nicht gefunden";
-			return;
-		}
-		UsbDeviceConnection v = um.openDevice(d);
-		if (v == null) {
-			brillenfehler = "Brille laesst sich nicht oeffnen";
-			return;
-		}
-		try {
-			if (!v.claimInterface(anschluss, true)) {
-				brillenfehler = "Anschluss der Brille ist belegt";
-				return;
-			}
-			byte[] p = new byte[64];
-			int leer = 99; // Erst einmal den Startbefehl schicken.
-			int versuche = 0;
-			while (!Thread.currentThread().isInterrupted()) {
-				if (leer >= 8) {
-					if (++versuche > 4) {
-						brillenfehler = "Brille schickt keine Werte";
-						return;
-					}
-					v.bulkTransfer(raus, BRILLE_AN, BRILLE_AN.length, 250);
-					leer = 0;
-				}
-				int n = v.bulkTransfer(rein, p, p.length, 200);
-				if (n < 32 || zahl16(p, 0) != BRILLE_KENNUNG || zahl16(p, 2) != BRILLE_LAGE) {
-					leer += n < 0 ? 1 : 0;
-					continue;
-				}
-				leer = 0;
-				versuche = 0;
-				lageMerken(p);
-			}
-			v.bulkTransfer(raus, BRILLE_AUS, BRILLE_AUS.length, 100);
-		} finally {
-			v.releaseInterface(anschluss);
-			v.close();
-		}
-	}
-
-	private synchronized void lageMerken(byte[] p) {
-		if (Thread.currentThread() != brillenFaden) {
-			return;
-		}
-		synchronized (brillenSperre) {
-			brille[0] = VERBUNDEN;
-			brille[6] = brilleNeu;
-			brille[1] = (brille[1] + 1) % 1000000;
-			for (int i = 0; i < 4; i++) {
-				int o = 16 + i * 4;
-				brille[2 + i] = Float.intBitsToFloat(zahl16(p, o) | zahl16(p, o + 2) << 16);
-			}
-		}
-		brillenfehler = "";
-	}
-
-	private static int zahl16(byte[] p, int o) {
-		return (p[o] & 0xFF) | (p[o + 1] & 0xFF) << 8;
+	public String brillenprotokoll() {
+		return brille().protokoll();
 	}
 
 	// ---------------------------------------------------------------- Eingabegeraete und Sensoren

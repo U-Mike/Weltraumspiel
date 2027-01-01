@@ -1,0 +1,1 @@
+package android.hardware.usb; public class UsbEndpoint { int a; public UsbEndpoint(int a){this.a=a;} public int getType(){return 3;} public int getDirection(){return a&128;} public int getAddress(){return a;} }

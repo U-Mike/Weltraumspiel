@@ -8,9 +8,9 @@ void fragment() {
 	vec2 q = abs(p);
 	float a = 0.0;
 	if (art == 0) {
-		float r = length(p);
-		a = smoothstep(0.07, 0.03, abs(r - 0.62)) * step(0.30, min(q.x, q.y) + 0.12) + smoothstep(0.10, 0.05, r);
-		a += smoothstep(0.045, 0.02, min(q.x, q.y)) * step(0.62, max(q.x, q.y)) * step(max(q.x, q.y), 0.95);
+		// Nur ein Kreuz, in der Mitte offen, darin ein Punkt
+		float lang = max(q.x, q.y);
+		a = smoothstep(0.055, 0.025, min(q.x, q.y)) * step(0.28, lang) * step(lang, 0.80) + smoothstep(0.11, 0.06, length(p));
 	} else if (art == 1) {
 		float k = max(q.x, q.y);
 		a = smoothstep(0.80, 0.84, k) * smoothstep(0.97, 0.93, k) * step(0.52, min(q.x, q.y));

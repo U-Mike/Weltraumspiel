@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- VITURE Pro 2: 0x35CA, 0x1301. Android verlangt Dezimalzahlen. -->
+<!-- VITURE 0x35CA, Klasse 3 = HID, darueber kommt die Kopfhaltung. Pro 2: 0x1301. Android verlangt Dezimalzahlen. -->
 <resources>
     <usb-device vendor-id="13770" product-id="4865" />
+    <usb-device vendor-id="13770" class="3" />
 </resources>

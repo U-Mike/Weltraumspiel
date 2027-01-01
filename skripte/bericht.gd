@@ -22,6 +22,7 @@ static func text(haupt: Haupt) -> String:
 	var v := Geraet.viture()
 	z.append("VITURE: %s" % (v if v != "" else "nicht erkannt"))
 	z.append("Umsehen: %s" % (Brille.bericht() if Einstellungen.umsehen else "aus"))
+	z.append("Verlauf:\n%s" % Geraet.brillenprotokoll())
 	_liste(z, Geraet.usb().get("geraete", []))
 	z.append("\n[EINGABEGERAETE]")
 	_liste(z, Geraet.eingabegeraete().get("geraete", []))

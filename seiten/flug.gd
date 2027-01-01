@@ -9,7 +9,7 @@ const OPTIONEN := preload("res://seiten/optionen.gd")
 
 const EINWEISUNG := preload("res://seiten/einweisung.gd")
 ## Wo im Bild oben im freien Flug etwas steht: eine schmale Zeile, als Anteil der Bildhoehe.
-const ZEILE := Vector2(0.026, 0.102)
+const ZEILE := Vector2(0.002, 0.116)
 
 var welt: Flugwelt
 ## Kennung aus skripte/karriere.gd. "orbit" ist die Uebungsrunde ohne Abschnitte.
@@ -48,6 +48,8 @@ var _frei := false
 var _hud_zeit := 0.0
 var _hud_stand := ""
 var _nachricht_rest := 0.0
+var _brille_stumm := 0.0
+var _brille_gemeldet := false
 ## Wartende Meldungen: [Sprecher, Text, Dauer, Farbe]
 var _schlange: Array[Array] = []
 var _laufend: Array = []
@@ -284,12 +286,12 @@ func _bauen() -> void:
 
 ## Freier Flug: links Ort und Tempo, rechts Entfernung und Ziel, dazwischen kurze Meldungen. Alles klein, damit viel Weltall zu sehen ist.
 func _bauen_klein() -> void:
-	_wo = _schild("", Vector2(64, 30), 30, TEXT, 560)
-	_fahrt = _schild("", Vector2(64, 68), 26, BLASS, 560)
-	_ring = _schild("", Vector2(1296, 30), 30, TEXT, 560)
-	_zusatz = _schild("", Vector2(1296, 68), 26, BLASS, 560)
-	_nachricht = _schild("", Vector2(560, 30), 30, TEXT, 800)
-	_rate = _schild("", Vector2(660, 70), 26, BLASS, 600)
+	_wo = _schild("", Vector2(18, 4), 24, TEXT, 560)
+	_fahrt = _schild("", Vector2(18, 34), 21, BLASS, 560)
+	_ring = _schild("", Vector2(1342, 4), 24, TEXT, 560)
+	_zusatz = _schild("", Vector2(1342, 34), 21, BLASS, 560)
+	_nachricht = _schild("", Vector2(560, 56), 24, TEXT, 800) # Unter den Pfeilen am oberen Rand
+	_rate = _schild("", Vector2(660, 90), 21, BLASS, 600)
 	for l: Label in [_ring, _zusatz]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for l: Label in [_nachricht, _rate]:
@@ -346,6 +348,7 @@ func _process(delta: float) -> void:
 		clampf((absf(welt.tempo) - absf(welt.reise) * 1.2) / welt.renn, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
 		pow(clampf(-haupt.stereo.global_basis.z.dot(s.sonne_hier()), 0.0, 1.0), 14.0) * blende if sonne else 0.0)
 	_nachrichten(delta)
+	_brille_pruefen(delta)
 	if not _frei and _ergebnis == null and (welt.fertig or welt.gescheitert):
 		_ergebnis_zeigen()
 	_hud_zeit += delta
@@ -432,6 +435,22 @@ func _nachrichten(delta: float) -> void:
 
 static func _eintrag(wer: String, was: String, farbe: Color) -> Array:
 	return [wer, was, 1.7 + was.length() * (0.058 if wer != "" else 0.045), farbe]
+
+
+## Kommt laenger nichts von der Brille, steht einmal kurz da, woran es liegt. Sonst wuesste niemand, warum der Blick stehen bleibt.
+func _brille_pruefen(delta: float) -> void:
+	if not Einstellungen.umsehen:
+		return
+	if Brille.verbunden():
+		if _brille_gemeldet:
+			_melden("Brille wieder da", "gut")
+		_brille_stumm = 0.0
+		_brille_gemeldet = false
+		return
+	_brille_stumm += delta
+	if _brille_stumm > 3.0 and not _brille_gemeldet:
+		_brille_gemeldet = true
+		_melden("Umsehen: %s" % Brille.status(), "warnung")
 
 
 ## Kurze Meldungen zu einem Ereignis kommen sofort. Ein unterbrochener Funkspruch laeuft danach weiter.
@@ -526,6 +545,8 @@ func _knopf(n: String) -> void:
 	elif n == "x":
 		Einstellungen.verstellen("umsehen", 1)
 		Klang.effekt("klick", 1.2 if Einstellungen.umsehen else 0.9)
+		_brille_stumm = 0.0
+		_brille_gemeldet = false
 		_melden("Umsehen an" if Einstellungen.umsehen else "Umsehen aus", "")
 		print("UMSEHEN %s" % ("AN" if Einstellungen.umsehen else "AUS"))
 	elif _erkunden != null and n == "rb":

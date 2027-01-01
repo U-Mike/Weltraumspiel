@@ -22,8 +22,8 @@ const FERNE := {
 static var _nummern := {}
 const MOND_PUNKT := ["Mond", Color(0.85, 0.85, 0.85), 0.8]
 ## Schriftgroesse der Namen, 1.0 waeren etwa 41 Punkte. Der Name des angewaehlten Ziels ist etwas groesser.
-const SCHRIFT := 0.72
-const SCHRIFT_GEWAEHLT := 0.90
+const SCHRIFT := 0.58
+const SCHRIFT_GEWAEHLT := 0.72
 const WEIT := 7500.0
 const PUNKT := 0.028
 const NAH := 4

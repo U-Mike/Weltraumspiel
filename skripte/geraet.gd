@@ -119,8 +119,9 @@ func brillenwerte() -> PackedFloat32Array:
 	return w if w.size() == 7 else PackedFloat32Array([1, 0, 1, 0, 0, 0, 0])
 
 
-func brillenfehler() -> String:
-	return str(_modul.call("brillenfehler")) if _modul != null else ""
+## Was mit der Verbindung zur Brille geschah, eine Zeile je Ereignis.
+func brillenprotokoll() -> String:
+	return str(_modul.call("brillenprotokoll")) if _modul != null else ""
 
 
 func controller() -> String:

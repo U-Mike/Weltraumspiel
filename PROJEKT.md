@@ -16,7 +16,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 | 4.2 | Missionen Merkur, Venus, Enceladus, Uranus, Neptun, Pluto | gebaut, wartet auf den Test des Nutzers |
 | 5.1 | **Freier Flug zwischen den Planeten. Laut Nutzer (30.12.2026) soll das die Hauptnutzung des Spiels sein** | gebaut, wartet auf den Test des Nutzers |
 | 5.2 | Rennen, Erfolge (die tägliche Herausforderung will der Nutzer **nicht**) | offen |
-| 6 | Kopfbewegung der Brille („Umsehen“) | gebaut mit 0.1.55, ohne echte Brille geprüft, wartet auf den Test des Nutzers |
+| 6 | Kopfbewegung der Brille („Umsehen“) | gebaut mit 0.1.55, am Gerät bestätigt. Ausfall nach einem Warp, neuer Leser mit 0.1.60, wartet auf den Test des Nutzers |
 | 7 | Feinschliff, Leistung, Fehler | offen |
 
 ## Gerät (aus dem Diagnosebericht des Nutzers)
@@ -233,6 +233,13 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - **Rückmeldung zum Umsehen (01.01.2027, wörtlich):** „Das umsehen mit der Brille funktioniert. Allerdings muss ich die Erlaubnis erteilen. Danach kann ich mich für kurze Zeit umsehen. Aber ich muss
   die Erlaubnis wieder neu erteilen. Das ein und Ausschalten dieser Funktion auf die X Taste legen. Mit der B Taste wird momentan die Ansicht vertikal zurückgesetzt, dies soll auch horizontal geschehen.
   D.h. ich will die Standard geradeaus. Ansicht mit dem Blick auf das Fadenkreuz mit der BT Taste zurücksetzen.“
+- **Rückmeldung zu 0.1.59 (01.01.2027, wörtlich):** „die Beschriftung und die Pfeile kleiner und ganz an den Rand des Bildschirms. Das Fadenkreuz in der Mitte nur als Kreuz mit einem Punkt in der Mitte.
+  Ich habe den Zugriff auf die Brille erlaubt, allerdings konnte ich nirgends "immer"anklicken. So funktioniert es auch eine Weile, und nachdem ich mit Warp zu einem neuen Planeten geflogen bin,
+  funktionierte es plötzlich nicht mehr, und es ließ sich auch nicht mehr mit der Taste aktivieren.“
+  Gebaut mit 0.1.60:
+  - Texte oben kleiner und in den Ecken, Pfeile und ihre Namen kleiner und direkt am Bildrand (`randpfeile.gd`), Namen bei den Planeten 0,58-fach. In 3D liegen die Pfeile genau in der Bildebene.
+  - Fadenkreuz: nur vier Striche und ein Punkt (`shader/marke.gdshader`, Art 0).
+  - Brille: siehe Abschnitt VITURE.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
@@ -329,15 +336,20 @@ Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unt
 
 - Bis 0.1.51 konnte man sich **nicht** umsehen. Jetzt: Einstellungen → „Umsehen mit der Brille“, ab Werk aus. Android fragt einmal um Erlaubnis.
 - Ohne das SDK des Herstellers (nur auf Anfrage, darf wohl nicht in ein öffentliches Repository). Das Datenformat stammt aus dem offenen Projekt viture-v2 (MIT, Holger Bartnick).
-- `GeraetPlugin.java`, Abschnitt „Brille“: liest die Lage über USB in einem eigenen Faden. `skripte/brille.gd`: macht daraus die Drehung der Kamera. Ohne neue Werte geht der Blick weich nach vorn.
+- `BrillenLeser.java`: liest die Lage über USB in einem eigenen Faden. `skripte/brille.gd`: macht daraus die Drehung der Kamera. Ohne neue Werte geht der Blick weich nach vorn.
 - Am Gerät bestätigt (01.01.2027): Das Umsehen funktioniert. Android hat die Erlaubnis aber immer wieder neu verlangt.
 - **Erlaubnis (seit 0.1.59):** Android vergisst sie, sobald sich die Brille neu am USB anmeldet. Warum sie das tut, ist nicht bekannt, der Bericht zählt es jetzt („n-mal neu angemeldet“).
-  `BrilleActivity` (leer, unsichtbar) ist im Manifest für die Brille angemeldet (`res/xml/brille.xml`), darum hat Androids Frage jetzt ein Kästchen „immer“. Mit Haken erteilt Android sie danach selbst.
+  `BrilleActivity` (leer, unsichtbar) ist im Manifest für die Brille angemeldet (`res/xml/brille.xml`), darum könnte Androids Frage ein Kästchen „immer“ haben. **Am Gerät des Nutzers gibt es das Kästchen nicht** (Rückmeldung zu 0.1.59).
 - **Tasten (seit 0.1.59):** X schaltet das Umsehen ein und aus (freier Flug und Missionen). B stellt im freien Flug ganz geradeaus, also links/rechts, oben/unten und die Neigung.
 - Von allein stellt sich vorn nur neu, wenn sich die Brille neu anmeldet (`Brille._anmeldung`), nicht nach einem Hänger.
-- Der Bericht zeigt den Stand der Verbindung.
+- **Ausfall nach dem Warp (0.1.59):** Ursache am Gerät nicht bewiesen. Im Spiel selbst lag es nicht, nach einem Warp folgt der Blick in der Prüfung weiter dem Kopf. Zwei Schwächen des alten Lesers
+  passen zur Beschreibung und sind seit 0.1.60 behoben: Meldete sich die Brille schneller neu an, als das Spiel nachsah, wurde nie wieder nach der Erlaubnis gefragt. Und ein gesperrter
+  Anschluss blieb gesperrt. Jetzt warten zwölf Leseaufträge gleichzeitig im System, der Faden hat Vorrang, bei Stille wird die Brille neu gestartet, der Anschluss gelöst und neu geöffnet, ohne Ende.
+- Kommt 3 s lang nichts, steht einmal kurz „Umsehen: keine Brille / Erlaubnis fehlt / verbindet / gestört“ im Bild, danach „Brille wieder da“. Das genügt als Rückmeldung des Nutzers.
+- Der Bericht zeigt den Stand der Verbindung und den Verlauf mit Zeiten (Diagnose, „Ergebnisse ans Handy oder an den PC“).
+- `werkzeuge/brille_nachgestellt`: prüft `BrillenLeser.java` am PC gegen eine nachgestellte Brille mit allen diesen Störungen.
 - Am Gerät des Nutzers ist die Brille am USB zu sehen (0x35CA:0x1301), genau dieses Modell (VITURE Pro 2) wurde im fremden Projekt vermessen.
-- **Nicht geprüft:** ob das Kästchen „immer“ am Gerät erscheint und hält. Geprüft sind die Rechnung mit gespielten Kopfbewegungen (`brille`) und das Lesen eines nachgebauten Datenpakets.
+- **Nicht geprüft:** ob die Brille am Gerät nach einem Warp jetzt durchhält.
 
 ## Zugänge der Bauumgebung
 

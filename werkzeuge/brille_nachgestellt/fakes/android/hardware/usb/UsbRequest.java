@@ -1,0 +1,3 @@
+package android.hardware.usb; import java.nio.ByteBuffer;
+public class UsbRequest { UsbDeviceConnection v; Object d; ByteBuffer b; volatile boolean weg; public boolean initialize(UsbDeviceConnection v, UsbEndpoint e){this.v=v;return true;} public void setClientData(Object o){d=o;} public Object getClientData(){return d;}
+ public boolean queue(ByteBuffer b){ if(!v.lebt()||v.m.ohneVorrat&&false) return false; this.b=b; weg=false; v.q.add(this); return true;} public boolean cancel(){ weg=true; return true;} public void close(){ if(v!=null&&v.q.contains(this)) throw new IllegalStateException("noch beim System"); } }
