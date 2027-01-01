@@ -27,7 +27,7 @@ const DATEN := {
 		"tempo": 1.28, "wendig": 1.12, "schild": 0.85, "laser": 1.3, "boost": 1.2,
 		"rohr": Vector3(3.6, -0.10, -1.9), "flammen": [Vector3(0.98, -0.02, 3.05)], "flamme": 1.0, "glut": Color(0.60, 0.42, 1.0)},
 	"renndrohne": {"name": "Kolibri", "art": "Racedrohne", "netz": "renndrohne",
-		"text": "Fliegt mit dem Controller im freien Flug wie eine echte Renndrohne im Acro-Modus. In echt bräuchte sie Luft, im Weltall fliegt sie nur hier im Spiel.",
+		"text": "Eine Renndrohne mit vier Rotoren. Winzig, wendig und sehr schnell. In echt bräuchte sie Luft, im Weltall fliegt sie nur hier im Spiel.",
 		"tempo": 1.30, "wendig": 1.55, "schild": 0.70, "laser": 0.9, "boost": 1.0,
 		"rohr": Vector3(0.34, -0.10, -1.5), "flammen": [], "flamme": 1.0, "glut": Color(1.0, 0.35, 0.10), "ton": "drohne"},
 }

@@ -251,15 +251,11 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - **Rückmeldung zu 0.1.61 (01.01.2027, wörtlich):** „der ton der drohne bei Ankunft am ziel endet zu abrupt. mode 4 bei der drohne soll am linken stick nur nach oben und unten fliegen, sowie in echt.
   aber nur bei der drohne. gebe ich kein gas fällt sie nach unten, als gebe es schwerkraft. sie soll sich fliegen wie eine echte Racedrohne hier auf der Erde im Acromodus. mit dem Schalter LB soll die
   künstliche Schwerkraft ausgeschaltet werden können und dir Drohne Schwebt bei Gas auf 0, also der stick ist ganz unten.“
-  Gebaut mit 0.1.62:
-  - **Racedrohne fliegt im Acro-Modus** (`acro.gd`, angebunden in `erkundung.gd`: `acro_an()`), nur im freien Flug und nur mit Controller. Mit der Fernbedienung und in Missionen fliegt sie wie vorher.
-    Der Gas-Stick schiebt nur nach oben (aus Sicht der Drohne): ganz unten 0, Mitte trägt genau das Gewicht, ganz oben fünffaches Gewicht. Der Xbox-Stick federt in die Mitte, darum dort Schweben.
-    Kamera 20 Grad nach oben, Höchsttempo etwa 240 km/h, Rolle in knapp einer Sekunde, Lage bleibt beim Loslassen stehen. Rollen liegt in Mode 4 weiter links/rechts auf dem linken Stick, wie in echt.
-  - **Schwerkraft** immer 9,81 m/s² nach unten, auf jedem Himmelskörper und im Weltraum. **LB** schaltet sie um (Einstellung `schwerkraft`), nur bei der Drohne. Ohne Schwerkraft schwebt sie bei Gas 0.
-    Die Ansicht wechselt bei der Drohne mit der Ansicht-Taste (zwei Rechtecke) oder im Pausenmenü.
-  - Nach Warp, Sinkflug, Start und bei offener Auswahl steht die Drohne still (`halt`), bis ein Stick bewegt wird. Am Boden setzt sie auf, prallt ab und dreht sich von allein richtig herum. LT schiebt weiter nach vorn.
-  - **Ton:** Das Motorgeräusch sprang am Ziel von Warp-Drehzahl auf Leerlauf. Jetzt läuft es während der Ankunft aus, und `klang.gd` gleitet bei jeder Änderung, auch beim Ein- und Ausschalten.
-  - Prüfung: `drohne[:bilder]`, läuft auch in der Cloud unter `reisen`.
+  Gebaut mit 0.1.62: Acro-Modus mit künstlicher Schwerkraft (Schub nur nach oben, LB schaltet die Schwerkraft), dazu der weiche Motorton.
+  **Ton:** Das Motorgeräusch sprang am Ziel von Warp-Drehzahl auf Leerlauf. Jetzt läuft es während der Ankunft aus, und `klang.gd` gleitet bei jeder Änderung, auch beim Ein- und Ausschalten.
+- **Rückmeldung zu 0.1.62 (01.01.2027, wörtlich):** „die neue steuerung der drohne funktioniert schlecht da man keinen bezug zum boden hat. deshalb entfernen wir die neue steuerungsart wieder“
+  Mit 0.1.63 wieder entfernt: Acro-Modus, Schwerkraft, LB dafür und `acro.gd`. Die Drohne fliegt wie jedes andere Schiff, LB wechselt die Ansicht. Der weiche Motorton bleibt. **Nicht von allein wieder einbauen.**
+  Der alte Stand steht in Commit d2e5122. Prüfung: `motorton`, läuft auch in der Cloud unter `reisen`.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:

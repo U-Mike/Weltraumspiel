@@ -97,8 +97,6 @@ var _rumpf: MeshInstance3D
 var _rotoren: Array[MeshInstance3D] = []
 var _drehzahl := 1.0
 var _rotorwinkel := 0.0
-## Wie schnell die Kamera dem Schiff nachdreht
-var _kamera_folge := 4.2
 var _flammen: Array[MeshInstance3D] = []
 var _staub: ShaderMaterial
 var _staub_weg := Vector3.ZERO
@@ -403,7 +401,7 @@ func schritt(delta: float) -> void:
 	_lenken(delta)
 	_werte_nachfuehren(delta)
 	var vorn := -lage.z
-	ort += fahrt() * delta
+	ort += vorn * tempo * delta
 	var stoss := felder.schritt(delta, zeit, ort, vorn, ziel)
 	stoss = maxf(stoss, maxf(_abprallen(delta), _umgebung(delta)))
 	if stoss > 0.0 and not im_abspann:
@@ -422,11 +420,6 @@ func schritt(delta: float) -> void:
 	if delta > 0.0:
 		_ablauf(delta)
 	_darstellen(delta)
-
-
-## Wohin und wie schnell es gerade geht, in Metern je Sekunde.
-func fahrt() -> Vector3:
-	return -lage.z * tempo
 
 
 ## Sonderziele gehen vor: Liegt eines nahe am Fadenkreuz, wird es statt eines Brockens beschossen.
@@ -617,10 +610,6 @@ func _vortrieb() -> float:
 	return 0.3 + 0.7 * _antrieb()
 
 
-func _neigung() -> float:
-	return -0.42 * clampf(_vortrieb(), -0.5, 1.0) * _drehzahl
-
-
 ## Wie schnell sich Rotoren drehen: 0 steht, 1 fliegt.
 func _rotorlauf() -> float:
 	return 1.0
@@ -750,10 +739,10 @@ func _darstellen(delta: float) -> void:
 		m.set_shader_parameter("drehzahl", _drehzahl)
 		m.set_shader_parameter("winkel", _rotorwinkel)
 		# Wie in echt: Je schneller sie fliegt, desto weiter kippt die Drohne nach vorn.
-		_rumpf.rotation.x = lerpf(_rumpf.rotation.x, _neigung(), 1.0 - exp(-3.0 * delta))
+		_rumpf.rotation.x = lerpf(_rumpf.rotation.x, -0.42 * clampf(_vortrieb(), -0.5, 1.0) * _drehzahl, 1.0 - exp(-3.0 * delta))
 
 	# Die Kamera dreht verzoegert nach, dadurch schwingt das Schiff sichtbar in die Kurve.
-	var folge := 1.0 - exp(-(7.0 if innen else _kamera_folge + 3.5 * maxf(absf(_rate.y) - 0.7, 0.0)) * delta)
+	var folge := 1.0 - exp(-(7.0 if innen else 4.2 + 3.5 * maxf(absf(_rate.y) - 0.7, 0.0)) * delta)
 	_kamera_lage = _kamera_lage.slerp(lage, folge).orthonormalized()
 	_kamera_weit = lerpf(_kamera_weit, 13.0 if _boost_an else 11.0, 1.0 - exp(-2.0 * delta))
 	var kipp := 0.0 if ruhig else _roll * (0.30 if innen else 0.22)
@@ -780,14 +769,11 @@ func _darstellen(delta: float) -> void:
 	_staub.set_shader_parameter("mitte", ort)
 	# Der Staub zieht hoechstens mit 70 Metern je Sekunde vorbei. Schneller kaeme jedes Korn mehrmals je Sekunde an derselben
 	# Stelle wieder, und auf dem Bildschirm stuende ein Muster.
-	var weg := fahrt()
-	var schnell := weg.length()
-	var zug := minf(schnell, 45.0) + 25.0 * (1.0 - exp(-maxf(schnell - 45.0, 0.0) / 60.0))
-	var bahn := weg / schnell if schnell > 0.01 else -lage.z
-	_staub_weg += bahn * zug * delta
+	var zug := minf(absf(tempo), 45.0) + 25.0 * (1.0 - exp(-maxf(absf(tempo) - 45.0, 0.0) / 60.0))
+	_staub_weg += -lage.z * zug * delta * (-1.0 if tempo < 0.0 else 1.0)
 	_staub_weg -= (_staub_weg / 70.0).floor() * 70.0
 	_staub.set_shader_parameter("weg", _staub_weg)
-	_staub.set_shader_parameter("fahrt", bahn * maxf(zug * 0.018, 0.1))
+	_staub.set_shader_parameter("fahrt", -lage.z * maxf(zug * 0.018, 0.1))
 	_welle_zeit += delta
 	_welle.visible = _welle_zeit < 0.7
 	if _welle.visible:

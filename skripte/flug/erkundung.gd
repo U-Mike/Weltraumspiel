@@ -148,12 +148,6 @@ var gas_fest := 0
 var gas := 0.0
 ## Nach einem Warp steht das Schiff. Erst wenn der Stick einmal losgelassen war, wirkt er wieder.
 var gas_sperre := false
-## Flugphysik der Racedrohne. Sie gilt nur mit dem Controller, mit der Fernbedienung laesst sich so nicht fliegen.
-var acro := Acro.new()
-var knueppel := false
-## Die Drohne steht still in der Luft: 1 = bis ein Stick bewegt wird, 2 = erst muessen die Sticks einmal losgelassen sein
-var halt := 2
-var _seit_aufprall := 9.0
 ## Echtes Tempo in diesem Augenblick, in Kilometern je Sekunde
 var tempo_echt := 0.0
 var _ton_alt := -1.0
@@ -778,7 +772,7 @@ func _ziel_suchen() -> void:
 	if phase == FLUG:
 		_stern_suchen()
 	wegweiser.markieren(_schild_von(ziel_id) if phase in [WENDE, SPRUNG, REISE] else neu)
-	if fern and neu != "" and gas != 0.0:
+	if fern and neu != "" and tempo_echt != 0.0:
 		_ort_vorladen(neu) # Unterwegs ist Zeit genug, die Boeden des Ziels zu laden.
 
 
@@ -894,7 +888,6 @@ func _unten_ankommen(i: int, tiefe: int) -> void:
 	var wo: Vector2 = b.get("wo", Vector2(1240, 1500))
 	_versetzen(Vector3(wo.x, maxf(EINFLUG, gelaende.gipfel(wo.x, wo.y, 60.0) + 90.0), wo.y), 0.0, -0.16 if gas >= 0.0 else 0.10)
 	phase = FLUG
-	stillstehen(1)
 	_tief_gesagt = false
 	print("UNTEN %s" % id)
 
@@ -929,7 +922,6 @@ func _hinauf() -> void:
 	quer = quer.normalized() if quer.length() > 0.1 else _ab.cross(Vector3.UP).normalized()
 	var hin := (quer * 0.86 - _ab * 0.50).normalized()
 	_versetzen(wo, atan2(-hin.x, -hin.z), clampf(asin(hin.y), -0.9, 0.9))
-	stillstehen(1)
 	_felder_tauschen(_felder_fuer(platz))
 	phase = FLUG
 	if orts_werte(platz)["himmel"] == "guertel":
@@ -991,15 +983,13 @@ func _umgebung(delta: float) -> float:
 			return 0.0
 		_funde_schritt()
 		if _wechsel < 0.0:
-			if ort.y > DECKE and (-lage.z.y * (-1.0 if tempo < 0.0 else 1.0) > -0.05 if not acro_an() or gas != 0.0 else acro.v.y > 0.5):
+			if ort.y > DECKE and -lage.z.y * (-1.0 if tempo < 0.0 else 1.0) > -0.05:
 				Klang.effekt("schub")
 				_wechseln(_hinauf)
 			elif boden_weich and ort.y < gelaende.hoehe(ort.x, ort.z) + 7.0:
 				if not _tief_gesagt and ebene + 1 == (koerper[unter]["ebenen"] as Array).size():
 					_tief_gesagt = true
 					meldung.emit("Tiefer geht es nicht", "warnung")
-		if acro_an():
-			return _acro_boden(delta)
 		return super(delta)
 	if phase != FLUG:
 		return 0.0
@@ -1012,9 +1002,7 @@ func _umgebung(delta: float) -> float:
 		var h := _ueber(k, ort)
 		var rand := _eintritt(k) * 0.98 # Von allein taucht das Schiff nirgends ein, erst nach OK.
 		if h < rand:
-			var weg_ := (ort - (k["ort"] as Vector3)).normalized()
-			ort += weg_ * (rand - h)
-			acro.v += weg_ * maxf(-acro.v.dot(weg_), 0.0)
+			ort += (ort - (k["ort"] as Vector3)).normalized() * (rand - h)
 	var mitte: Vector3 = _hauptkoerper()
 	var weg := ort.distance_to(mitte)
 	if orts_werte(platz)["himmel"] == "guertel":
@@ -1068,84 +1056,7 @@ func _schild_leer() -> void:
 
 # ---------------------------------------------------------------- Fliegen
 
-func ist_drohne() -> bool:
-	return schiff["id"] == "renndrohne"
-
-
-## Fliegt gerade die Racedrohne mit den Sticks?
-func acro_an() -> bool:
-	return knueppel and phase == FLUG and ist_drohne()
-
-
-## Dann faellt die Drohne nicht, sondern steht still.
-func stillstehen(bis: int) -> void:
-	halt = maxi(halt, bis)
-	acro.anhalten()
-
-
-func fahrt() -> Vector3:
-	return super() + (acro.v * _eile() if acro_an() else Vector3.ZERO)
-
-
-## Im Weltraum ist alles groesser, dort zaehlt jeder Meter mehr.
-func _eile() -> float:
-	return renn / (TEMPO_BOOST * float(schiff["tempo"]))
-
-
-func _acro_lenken(delta: float) -> void:
-	_kamera_folge = 9.0
-	_rate = Vector2.ZERO
-	_roll = lerpf(_roll, 0.0, 1.0 - exp(-5.0 * delta))
-	schraeg = 0.0
-	_kreis = 0.0
-	var ruht := eingabe == Vector2.ZERO and rollen == 0.0 and absf(acro.drossel - 0.5) < 0.01
-	if halt > 0 and _wechsel < 0.0:
-		if ruht:
-			halt = mini(halt, 1)
-		elif halt == 1:
-			halt = 0
-	if halt > 0:
-		acro.anhalten()
-		return
-	lage = acro.drehen(lage, Vector3(eingabe.y, eingabe.x, rollen), (0.55 + 0.09 * Einstellungen.empfindlichkeit) * (0.6 if Einstellungen.ruhige_kamera else 1.0), delta)
-	_nick = asin(clampf(-lage.z.y, -1.0, 1.0))
-	if absf(lage.z.y) < 0.95:
-		_gier = _gier_aus(lage)
-	acro.fliegen(lage, Einstellungen.schwerkraft, delta)
-
-
-## Die Drohne kann auf dem Boden aufsetzen, abprallen und wieder losfliegen.
-func _acro_boden(delta: float) -> float:
-	gelaende.folgen(ort)
-	_seit_aufprall += delta
-	var h := gelaende.hoehe(ort.x, ort.z)
-	if boden_weich:
-		if ort.y < h + 5.0:
-			acro.v.y += minf((h + 5.0 - ort.y) * 8.0, 60.0) * delta
-			acro.v *= exp(-1.5 * delta)
-			ort.y = maxf(ort.y, h + 1.5)
-			_ruetteln = maxf(_ruetteln, 0.3)
-		return 0.0
-	if ort.y > h + _fuss:
-		return 0.0
-	ort.y = h + _fuss
-	var n := gelaende.normale(ort.x, ort.z)
-	var hart := acro.aufsetzen(n, delta)
-	lage = Acro.anlegen(lage, n, delta)
-	if hart < 4.0 or _seit_aufprall < 0.5:
-		return 0.0
-	_seit_aufprall = 0.0
-	_effekte.splittern(ort + Vector3.DOWN * _fuss, 0.9, 4, zeit)
-	return hart * 0.2
-
-
 func _lenken(delta: float) -> void:
-	if acro_an():
-		_acro_lenken(delta)
-		return
-	_kamera_folge = 4.2
-	acro.anhalten()
-	halt = maxi(halt, 1)
 	if phase == FLUG:
 		super(delta)
 		return
@@ -1184,15 +1095,11 @@ func _werte_nachfuehren(delta: float) -> void:
 	elif ebene >= 0:
 		tempo = kraft * renn * (1.5 if gas > 0.0 else 0.6)
 		tempo_echt = tempo / 1000.0
-		if acro_an():
-			tempo_echt = fahrt().length() / 1000.0
 	elif fern:
 		tempo = kraft * renn # Das echte Tempo rechnet _fern_schritt aus.
 	else:
 		tempo = kraft * _hoechst_nah(-lage.z * signf(gas)) * (1.0 if gas > 0.0 else 0.5)
 		tempo_echt = tempo * _massstab()
-		if acro_an():
-			tempo_echt = fahrt().length() * _massstab()
 	if absf(ton() - _ton_alt) > 0.04 and phase == FLUG:
 		_ton_alt = ton()
 		Klang.triebwerk(_ton_alt)
@@ -1260,7 +1167,6 @@ func anhalten() -> void:
 	gas_fest = 0
 	gas = 0.0
 	gas_sperre = true
-	stillstehen(2)
 	tempo = 0.0
 	tempo_echt = 0.0
 
@@ -1284,8 +1190,6 @@ func tempo_text() -> String:
 func tempo_jetzt() -> String:
 	if phase in [WENDE, SPRUNG, REISE, ANKUNFT, HUEPFER]:
 		return "Warp 9"
-	if ebene >= 0 and ist_drohne():
-		return "%d km/h" % int(tempo_echt * 3600.0)
 	return tempo_worte(tempo_echt)
 
 
@@ -1316,7 +1220,7 @@ static func _zwei(w: float) -> int:
 
 
 func ton() -> float:
-	return 0.35 + 1.75 * (absf(gas) if not acro_an() else maxf(absf(gas), pow(acro.drossel, 1.3)))
+	return 0.35 + 1.75 * absf(gas)
 
 
 func _antrieb() -> float:
@@ -1327,14 +1231,8 @@ func _vortrieb() -> float:
 	return gas if phase == FLUG else (0.8 if phase in [REISE, SPRUNG, HUEPFER] else 0.0)
 
 
-func _neigung() -> float:
-	return -Acro.KAMERA if acro_an() and halt == 0 else super()
-
-
 func _rotorlauf() -> float:
-	if phase == GELANDET:
-		return 0.0
-	return 1.0 if not acro_an() else 0.35 + 0.65 * minf(acro.drossel * 1.6, 1.0)
+	return 0.0 if phase == GELANDET else 1.0
 
 
 ## Der Laser feuert hier nie von allein, nur mit RT am Controller.
@@ -1506,11 +1404,7 @@ func _fern_schritt(delta: float) -> void:
 			bahn = _sternrichtung(_stern_an)
 	_fern_weit = maxf(_fern_weit, _strecke(_p, _fern_von))
 	tempo_echt = signf(gas) * gas * gas * _hoechst_fern(gas >= 0.0)
-	var weg := bahn * tempo_echt
-	if acro_an():
-		weg += acro.v * _eile() * _massstab()
-		tempo_echt = weg.length()
-	_ruecken(weg * delta)
+	_ruecken(bahn * tempo_echt * delta)
 	_wo_draussen()
 	if _stern_an != "" and gas > 0.0:
 		if _lj_bis(_stern_an) / maxf(tempo_echt / Sterne.LJ_KM, 1e-9) < 5.0:
@@ -1648,7 +1542,6 @@ func _fern_umsteigen(id: String) -> void:
 	_himmel_tauschen(neu)
 	_dreh = dreh
 	lage = (r * lage).orthonormalized()
-	acro.v = r * acro.v
 	_kamera_lage = (r * _kamera_lage).orthonormalized()
 	_nick = asin(clampf(-lage.z.y, -1.0, 1.0))
 	_gier = _gier_aus(lage)
@@ -1793,10 +1686,10 @@ func _dauer_fuer(km: float) -> float:
 
 
 func _warp_beginnen() -> void:
-	_tempo_von = clampf(fahrt().dot(-lage.z), -60.0, 150.0) if knueppel and ist_drohne() else clampf(tempo, -60.0, 150.0)
 	phase = WENDE
 	_t = 0.0
 	_lage_von = lage
+	_tempo_von = clampf(tempo, -60.0, 150.0)
 	anhalten()
 	_striche.visible = false
 	_ort_vorladen(ziel_id)
@@ -2267,16 +2160,6 @@ func _start_schritt(delta: float) -> void:
 
 func _innen_erlaubt() -> bool:
 	return not phase in [LANDUNG, GELANDET, START]
-
-
-## Liegt die Drohne am Hang, steckte die Kamera dahinter im Boden. Sie wird angehoben und schaut dann hinunter zur Drohne.
-func _kamera_frei(blick: Transform3D) -> Transform3D:
-	var vorher := ort - blick.origin
-	var b := super(blick)
-	var nachher := ort - b.origin
-	if acro_an() and vorher.length() > 2.0 and vorher.angle_to(nachher) > 0.001:
-		b.basis = Basis(Quaternion(vorher.normalized(), nachher.normalized())) * b.basis
-	return b
 
 
 func _kamera_schau(blick: Transform3D) -> Transform3D:

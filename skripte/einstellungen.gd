@@ -42,8 +42,6 @@ var ansicht := 0
 var pfeile := true
 ## Der Blick folgt dem Kopf, wenn eine VITURE-Brille per USB angeschlossen ist (brille.gd).
 var umsehen := false
-## Kuenstliche Schwerkraft fuer die Racedrohne im freien Flug (acro.gd)
-var schwerkraft := true
 var ruhige_kamera := false
 var randabdunklung := true
 var musik := 6
@@ -52,7 +50,7 @@ var effekte := 7
 ## Name im Skript -> Bereich in der Datei
 const _FELDER := {
 	"stereo": "anzeige", "tiefe": "anzeige", "augen_tauschen": "anzeige", "qualitaet": "anzeige", "bildrate_zeigen": "anzeige", "schnelle_ausgabe": "anzeige",
-	"empfindlichkeit": "steuerung", "hoch_umkehren": "steuerung", "autofeuer": "steuerung", "freier_flug": "steuerung", "stick_mode": "steuerung", "stick_ziehen": "steuerung", "stick_aufrichten": "steuerung", "lenkhilfe": "steuerung", "schwerkraft": "steuerung", "schwierigkeit": "spiel",
+	"empfindlichkeit": "steuerung", "hoch_umkehren": "steuerung", "autofeuer": "steuerung", "freier_flug": "steuerung", "stick_mode": "steuerung", "stick_ziehen": "steuerung", "stick_aufrichten": "steuerung", "lenkhilfe": "steuerung", "schwierigkeit": "spiel",
 	"ansicht": "blick", "pfeile": "blick", "umsehen": "blick", "ruhige_kamera": "komfort", "randabdunklung": "komfort", "musik": "ton", "effekte": "ton",
 }
 const _GRENZEN := {"stick_mode": [1, 4], "schwierigkeit": [0, 2], "ansicht": [0, 1], "tiefe": [0, TIEFE_MAX], "qualitaet": [0, 3], "empfindlichkeit": [1, 10], "musik": [0, 10], "effekte": [0, 10]}
