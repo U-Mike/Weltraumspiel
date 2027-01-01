@@ -1,15 +1,17 @@
 class_name Brille
 ## Umsehen mit der VITURE-Brille: Der Blick im Flug folgt dem Kopf.
 ##
-## Das Android-Modul liest die Lage der Brille ueber USB (GeraetPlugin.java, Abschnitt Brille). Oben, unten und die Neigung
-## kommen von der Schwerkraft. Fuer die Richtung gilt, wohin der Kopf beim letzten geradeaus() geschaut hat.
+## Das Android-Modul liest die Lage der Brille ueber USB (GeraetPlugin.java, Abschnitt Brille). So wie der Kopf beim letzten
+## geradeaus() gehalten wurde, ist vorn: links und rechts, oben und unten und auch die Neigung.
 
 const STATUS: Array[String] = ["aus", "keine Brille", "Erlaubnis fehlt", "verbindet", "verbunden", "gestört"]
 const VERBUNDEN := 4
 ## Ohne neue Werte gilt die Brille nach so vielen Sekunden als weg, und der Blick geht weich zurueck nach vorn.
 const FRISCH := 0.5
+## War die Brille so viele Sekunden weg, zaehlt ihre alte Richtung nicht mehr, und vorn wird neu gestellt.
+const WEG := 2.0
 
-static var _gier := Quaternion.IDENTITY
+static var _vorn := Quaternion.IDENTITY
 static var _lage := Quaternion.IDENTITY
 static var _stellen := true
 static var _zaehler := -1.0
@@ -31,29 +33,22 @@ static func geradeaus() -> void:
 
 ## Drehung der Kamera gegenueber dem Schiff.
 static func blick() -> Basis:
-	if not Einstellungen.umsehen:
-		_anteil = 0.0
+	if not Einstellungen.umsehen and _anteil <= 0.0:
 		return Basis.IDENTITY
 	var jetzt := Time.get_ticks_msec() / 1000.0
 	var w := Geraet.brillenwerte()
-	if w[0] == VERBUNDEN and w[1] != _zaehler:
+	if Einstellungen.umsehen and w[0] == VERBUNDEN and w[1] != _zaehler:
 		_zaehler = w[1]
 		var q := Quaternion(w[3], w[4], w[5], w[2])
 		if absf(q.length() - 1.0) < 0.1:
 			_lage = q.normalized()
-			_neu_um = jetzt
-			if _stellen:
+			if _stellen or jetzt - _neu_um > WEG:
 				_stellen = false
-				_gier = gier(_lage)
-	_anteil = move_toward(_anteil, 1.0 if jetzt - _neu_um < FRISCH else 0.0, clampf(jetzt - _zuletzt, 0.0, 0.1) * 2.0)
+				_vorn = _lage
+			_neu_um = jetzt
+	_anteil = move_toward(_anteil, 1.0 if Einstellungen.umsehen and jetzt - _neu_um < FRISCH else 0.0, clampf(jetzt - _zuletzt, 0.0, 0.1) * 2.0)
 	_zuletzt = jetzt
-	return Basis(Quaternion.IDENTITY.slerp(_gier.inverse() * _lage, _anteil)) if _anteil > 0.0 else Basis.IDENTITY
-
-
-## Nur die Drehung um die Senkrechte.
-static func gier(q: Quaternion) -> Quaternion:
-	var g := Quaternion(0.0, q.y, 0.0, q.w)
-	return g.normalized() if g.length() > 0.01 else Quaternion.IDENTITY
+	return Basis(Quaternion.IDENTITY.slerp(_vorn.inverse() * _lage, _anteil)) if _anteil > 0.0 else Basis.IDENTITY
 
 
 static func status() -> String:

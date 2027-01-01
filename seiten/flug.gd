@@ -523,9 +523,14 @@ func _knopf(n: String) -> void:
 			_auswahl_aus()
 		else:
 			_auswahl_an()
-	elif _erkunden != null and (n == "rb" or n == "x"):
+	elif n == "x":
+		Einstellungen.verstellen("umsehen", 1)
+		Klang.effekt("klick", 1.2 if Einstellungen.umsehen else 0.9)
+		_melden("Umsehen an" if Einstellungen.umsehen else "Umsehen aus", "")
+		print("UMSEHEN %s" % ("AN" if Einstellungen.umsehen else "AUS"))
+	elif _erkunden != null and n == "rb":
 		_ok_kurz()
-	elif n == "rb" or n == "x":
+	elif n == "rb":
 		if not welt.impuls_ausloesen():
 			Klang.effekt("klick", 0.6)
 	elif _erkunden != null and n == "y":

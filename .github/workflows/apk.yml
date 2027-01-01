@@ -143,6 +143,8 @@ jobs:
           # Godot startet ueber einen Alias, den "badging" nicht auflistet.
           grep -A60 "E: activity-alias" manifest.txt | grep -q "android.intent.category.LEANBACK_LAUNCHER"
           grep -q "de.weltraumspiel.pilot.update" manifest.txt # Zugriff fuer Androids Installationsdialog
+          grep -q "de.weltraumspiel.geraet.BrilleActivity" manifest.txt # damit Android die Erlaubnis fuer die Brille behaelt
+          grep -q "USB_DEVICE_ATTACHED" manifest.txt
           grep -A2 "org.godotengine.plugin.v2.Geraet" manifest.txt
 
       - uses: actions/upload-artifact@v4

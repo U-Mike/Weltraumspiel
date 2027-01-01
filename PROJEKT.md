@@ -230,6 +230,9 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   - Pfeile klein und blass (`randpfeile.gd`), Y schaltet sie aus und ein, auch in den Einstellungen. Die Kamera dreht sie in jedem Bild mit, verteilt werden sie in jedem zweiten.
   - Hauptmenü mit sechs Einträgen. Update, Controller, Diagnose und Quellen stehen unter Einstellungen.
   - Umsehen mit der Brille: siehe Abschnitt VITURE.
+- **Rückmeldung zum Umsehen (01.01.2027, wörtlich):** „Das umsehen mit der Brille funktioniert. Allerdings muss ich die Erlaubnis erteilen. Danach kann ich mich für kurze Zeit umsehen. Aber ich muss
+  die Erlaubnis wieder neu erteilen. Das ein und Ausschalten dieser Funktion auf die X Taste legen. Mit der B Taste wird momentan die Ansicht vertikal zurückgesetzt, dies soll auch horizontal geschehen.
+  D.h. ich will die Standard geradeaus. Ansicht mit dem Blick auf das Fadenkreuz mit der BT Taste zurücksetzen.“
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
@@ -268,7 +271,7 @@ Ganze Milchstraße und Ansichten:
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
 
 - Hauptmenü, erster Eintrag. Zeigt die Nase auf einen beschrifteten Planeten (`anvisiert()`, höchstens 6,5 Grad daneben), startet OK kurz **sofort** den Warp dorthin.
-  Sonst öffnet OK kurz (am Controller A, X oder RB) die Auswahl unten im Bild: Links/Rechts wählt, OK führt aus, Zurück schließt. Stehen mehrere Planeten
+  Sonst öffnet OK kurz (am Controller A oder RB) die Auswahl unten im Bild: Links/Rechts wählt, OK führt aus, Zurück schließt. Stehen mehrere Planeten
   dichter als 2,5 Grad beieinander, fragt immer die Auswahl. Kein Schaden, keine Punkte, kein Zielrahmen. Alle 12 Orte offen, der letzte wird gespeichert (`frei_ort`).
 - **Tempo** (`gas_stick`, `gas`, `tempo_echt` in km/s): Der Gas-Stick bestimmt es allein, Mitte = 0, vorn bis 10, hinten bis 1 Lichtjahr/s (`GAS_VOR`, `GAS_ZURUECK`).
   Weil 1 Lichtjahr/s jeden Planeten in einem Bild überspringen würde, ist die Höchstgeschwindigkeit nahe an Körpern kleiner (`_hoechst_nah`, `_hoechst_fern`, wächst mit dem Abstand),
@@ -324,12 +327,16 @@ Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unt
 
 ## VITURE: Umsehen mit der Brille (seit 0.1.55)
 
-- Bis 0.1.51 konnte man sich **nicht** umsehen. Jetzt: Einstellungen → „Umsehen mit der Brille“, ab Werk aus. Android fragt einmal um Erlaubnis. B stellt im freien Flug die Mitte neu.
+- Bis 0.1.51 konnte man sich **nicht** umsehen. Jetzt: Einstellungen → „Umsehen mit der Brille“, ab Werk aus. Android fragt einmal um Erlaubnis.
 - Ohne das SDK des Herstellers (nur auf Anfrage, darf wohl nicht in ein öffentliches Repository). Das Datenformat stammt aus dem offenen Projekt viture-v2 (MIT, Holger Bartnick).
 - `GeraetPlugin.java`, Abschnitt „Brille“: liest die Lage über USB in einem eigenen Faden. `skripte/brille.gd`: macht daraus die Drehung der Kamera. Ohne neue Werte geht der Blick weich nach vorn.
-- Diagnose → „Brille und Bildschirm“ und der Bericht zeigen den Stand der Verbindung.
+- Am Gerät bestätigt (01.01.2027): Das Umsehen funktioniert. Android hat die Erlaubnis aber immer wieder neu verlangt.
+- **Erlaubnis (seit 0.1.56):** Android vergisst sie, sobald sich die Brille neu am USB anmeldet. Warum sie das tut, ist nicht bekannt, der Bericht zählt es jetzt („n-mal neu angemeldet“).
+  `BrilleActivity` (leer, unsichtbar) ist im Manifest für die Brille angemeldet (`res/xml/brille.xml`), darum hat Androids Frage jetzt ein Kästchen „immer“. Mit Haken erteilt Android sie danach selbst.
+- **Tasten (seit 0.1.56):** X schaltet das Umsehen ein und aus (freier Flug und Missionen). B stellt im freien Flug ganz geradeaus, also links/rechts, oben/unten und die Neigung.
+- Der Bericht zeigt den Stand der Verbindung.
 - Am Gerät des Nutzers ist die Brille am USB zu sehen (0x35CA:0x1301), genau dieses Modell (VITURE Pro 2) wurde im fremden Projekt vermessen.
-- **Nicht geprüft:** echte Brille. Geprüft sind die Rechnung mit gespielten Kopfbewegungen (`brille`) und das Lesen eines nachgebauten Datenpakets.
+- **Nicht geprüft:** ob das Kästchen „immer“ am Gerät erscheint und hält. Geprüft sind die Rechnung mit gespielten Kopfbewegungen (`brille`) und das Lesen eines nachgebauten Datenpakets.
 
 ## Zugänge der Bauumgebung
 

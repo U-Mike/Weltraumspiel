@@ -772,11 +772,15 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 
 	private volatile boolean brilleGewuenscht = false;
 	private Thread brillenFaden = null;
+	private Thread brillenAlt = null;
 	private final Object brillenSperre = new Object();
 	/** Zustand, Zaehler, Quaternion w x y z. */
 	private final float[] brille = { 0, 0, 1, 0, 0, 0 };
 	private volatile String brillenfehler = "";
 	private volatile boolean brilleGefragt = false;
+	/** Android vergibt jedem neu angemeldeten Geraet einen neuen Namen. Nur fuer den Bericht: wie oft das geschah. */
+	private volatile String brillenname = "";
+	private volatile int brilleNeu = 0;
 
 	/** Schaltet das Lesen der Kopfhaltung an oder aus. Das erste Mal fragt Android nach Erlaubnis. */
 	@UsedByGodot
@@ -798,14 +802,25 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 
 	@UsedByGodot
 	public String brillenfehler() {
-		return brillenfehler;
+		return brillenfehler + (brilleNeu > 1 ? " (" + brilleNeu + "-mal neu angemeldet)" : "");
 	}
 
 	private synchronized void brilleStarten() {
 		if (brillenFaden != null) {
 			return;
 		}
-		brillenFaden = new Thread(this::brilleLauf, "Brille");
+		final Thread vorher = brillenAlt;
+		brillenFaden = new Thread(() -> {
+			try {
+				// Der vorige Faden schaltet die Brille noch ab und gibt sie frei.
+				if (vorher != null) {
+					vorher.join(1500);
+				}
+			} catch (InterruptedException ex) {
+				return;
+			}
+			brilleLauf();
+		}, "Brille");
 		brillenFaden.setDaemon(true);
 		brillenFaden.start();
 	}
@@ -813,6 +828,7 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 	private synchronized void brilleAnhalten() {
 		if (brillenFaden != null) {
 			brillenFaden.interrupt();
+			brillenAlt = brillenFaden;
 			brillenFaden = null;
 		}
 		brillenZustand(0);
@@ -830,10 +846,14 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 			try {
 				UsbManager um = (UsbManager) getContext().getSystemService(Context.USB_SERVICE);
 				UsbDevice d = um == null ? null : brilleSuchen(um);
+				if (d != null && !d.getDeviceName().equals(brillenname)) {
+					brillenname = d.getDeviceName();
+					brilleNeu++;
+				}
 				if (d == null) {
 					brilleGefragt = false;
 					brilleMelden(OHNE);
-					Thread.sleep(2000);
+					Thread.sleep(500);
 				} else if (!um.hasPermission(d)) {
 					brilleMelden(FRAGT);
 					if (!brilleGefragt) {
@@ -847,7 +867,7 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 					brilleMelden(VERBINDET);
 					brilleAuslesen(um, d);
 					brilleMelden(GESTOERT);
-					Thread.sleep(2000);
+					Thread.sleep(500);
 				}
 			} catch (InterruptedException ex) {
 				return;

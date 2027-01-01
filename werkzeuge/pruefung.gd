@@ -1887,17 +1887,31 @@ func _brille() -> void:
 	_soll((-b.z).y > 0.55 and absf((-b.z).x) < 0.1, "Kopf hoch: Blick nach oben (%s)" % -b.z)
 	b = halten.call(140.0, 0.0, 25.0)
 	_soll(b.x.y > 0.35 and (-b.z).z < -0.99, "Kopf geneigt: Bild geneigt (%s)" % b.x)
-	halten.call(140.0 + 80.0, 20.0, 0.0)
+	halten.call(140.0 + 80.0, 20.0, 15.0)
 	Eingabe.letzte_taste = 97
 	f.aktion("zurueck")
-	b = halten.call(140.0 + 80.0, 20.0, 0.0)
-	_soll(f._pause == null and absf((-b.z).x) < 0.1 and (-b.z).y > 0.28, "B stellt geradeaus, oben bleibt oben (%s)" % -b.z)
+	b = halten.call(140.0 + 80.0, 20.0, 15.0)
+	_soll(f._pause == null and b.is_equal_approx(Basis.IDENTITY), "B stellt ganz geradeaus: links/rechts, oben/unten, Neigung (%s)" % -b.z)
+	b = halten.call(140.0 + 110.0, 20.0, 15.0)
+	_soll((-b.z).x < -0.4, "Danach folgt der Blick dem Kopf weiter (%s)" % -b.z)
+	f._knopf("x")
+	b = halten.call(140.0 + 110.0, 20.0, 15.0)
+	_soll(not Einstellungen.umsehen and b.is_equal_approx(Basis.IDENTITY), "X schaltet das Umsehen aus, der Blick geht nach vorn (%s)" % -b.z)
+	await _foto("brille_aus", false)
+	f._knopf("x")
+	b = halten.call(140.0 + 110.0, 20.0, 15.0)
+	_soll(Einstellungen.umsehen and b.is_equal_approx(Basis.IDENTITY), "X schaltet es ein, dabei ist vorn, wohin der Kopf gerade schaut")
+	b = halten.call(140.0 + 70.0, 20.0, 15.0)
+	_soll((-b.z).x > 0.5, "Nach dem Einschalten folgt der Blick dem Kopf (%s)" % -b.z)
 	Eingabe.letzte_taste = 4
 	for i in 30: # Keine neuen Werte mehr: Brille abgezogen
 		OS.delay_msec(50)
 		f._process(1.0 / 60.0)
 	b = w.lage.inverse() * _haupt.stereo.global_basis
 	_soll((-b.z).z < -0.99, "Brille weg: Blick wieder vorn (%s)" % -b.z)
+	OS.delay_msec(1000)
+	b = halten.call(20.0, -10.0, 0.0)
+	_soll(b.is_equal_approx(Basis.IDENTITY), "Brille wieder da: vorn ist neu gestellt (%s)" % -b.z)
 	_haupt.optionen()
 	await get_tree().process_frame
 	for i in Brille.STATUS.size():

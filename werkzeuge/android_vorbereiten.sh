@@ -46,6 +46,20 @@ modul = """
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_pfade" />
         </provider>
+        <activity
+            android:name="de.weltraumspiel.geraet.BrilleActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/brille" />
+        </activity>
 
     </application>"""
 for alt, neu in (("\n    <application", merkmale), ("\n    </application>", modul)):
