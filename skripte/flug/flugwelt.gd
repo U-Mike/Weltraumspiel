@@ -1,6 +1,6 @@
 class_name Flugwelt
 extends Node3D
-## Der Flug selbst: Schiff, Kamera, Laser, Punkte. Die Seite "flug" zeigt an und steuert den Ablauf.
+## Der Flug selbst: Schiff, Kamera, Laser. Die Seite "flug" zeigt an und steuert den Ablauf.
 ## Laeuft nur, wenn schritt() gerufen wird. Pause heisst einfach: nicht rufen.
 ##
 ## Diese Klasse ist das gemeinsame Geruest. Schauplatz und Ablauf stehen in orbit.gd und saturn.gd,
@@ -40,10 +40,8 @@ const NICK_MAX := 0.95
 const FEUERPAUSE := 0.15
 const IMPULS_WEIT := 75.0
 const IMPULS_PAUSE := 12.0
-const COMBO_ZEIT := 6.0
 ## So viele Bilder lang wird alles einmal vorbereitet.
 const AUFWAERMEN := 6
-const COCKPIT_RANG := 29
 
 ## Wird bewegt: der Stereo-Knoten.
 var kopf: Stereo
@@ -73,9 +71,6 @@ var tempo := 16.0
 var schild := 1.0
 var boost := 1.0
 var impuls := 1.0
-var punkte := 0
-var combo := 0
-var bester_combo := 1
 var asteroiden := 0
 var kristalle := 0
 var zusammenstoesse := 0
@@ -100,8 +95,10 @@ var _keim := 0
 var _effekte := Effekte.new()
 var _schiff := Node3D.new()
 var _rumpf: MeshInstance3D
-var _cockpit := Node3D.new()
-var _schirme: ShaderMaterial
+## Rotoren der Racedrohne
+var _rotoren: Array[MeshInstance3D] = []
+var _drehzahl := 1.0
+var _rotorwinkel := 0.0
 var _flammen: Array[MeshInstance3D] = []
 var _staub: ShaderMaterial
 var _staub_weg := Vector3.ZERO
@@ -132,7 +129,6 @@ var _kamera_weit := 11.0
 var _ruetteln := 0.0
 var _treffer_licht := 0.0
 var _seit_treffer := 9.0
-var _combo_rest := 0.0
 var _feuer := 0.0
 var _rohr := 1
 var _schuesse: Array[Array] = []
@@ -177,14 +173,8 @@ func _ready() -> void:
 			f.position = Vector3(s * o.x, o.y, o.z)
 			_schiff.add_child(f)
 			_flammen.append(f)
-	add_child(_cockpit)
-	# Das Cockpit ist ein fertig ausgeleuchtetes Bild auf einem groben Relief (werkzeuge/cockpit_rechnen.py).
-	var bilder := {"farbe": load("res://grafik/%s_farbe.webp" % schiff["cockpit"]), "licht": load("res://grafik/%s_licht.webp" % schiff["cockpit"])}
-	_netz(schiff["cockpit"] + "_fest", bilder, _cockpit, "cockpit")
-	# Erst nach allem, was draussen durchsichtig ist (Nebel, Luft, Himmel, Namen). Sonst malt es ueber den weichen Rand, und der wird zur Treppe.
-	_netz(schiff["cockpit"] + "_rand", bilder, _cockpit, "cockpit_rand").material_override.render_priority = COCKPIT_RANG
-	var sch := _netz("cockpit_schirme", {"bild": load("res://grafik/schirme.png")}, _cockpit, "schirme")
-	_schirme = sch.material_override
+	_rotoren = Schiffe.rotoren(schiff["id"], _rumpf)
+	Klang.motor(schiff.get("ton", "triebwerk"))
 	_staub_bauen()
 	_welle = MeshInstance3D.new()
 	_welle.mesh = Himmel._kugel(1.0, 40, 20)
@@ -228,7 +218,6 @@ func _ring(nr: int, _wo: Vector3) -> void:
 	boost = minf(1.0, boost + 0.35)
 	var ton := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 28]
 	Klang.effekt("ring", pow(2.0, (ton[nr % ton.size()] - 7) / 12.0))
-	_gutschreiben(100)
 
 
 ## Wohin ein Spieler fliegt, der den Auftrag liest. Meist zeigt die Zielmarke dasselbe.
@@ -243,9 +232,8 @@ func _sonder_treffer(_nr: int) -> void:
 
 func _schild_leer() -> void:
 	schild = 0.5
-	punkte = maxi(0, punkte - 500)
 	_druckwelle()
-	meldung.emit("Schild zusammengebrochen!  -500", "schlecht")
+	meldung.emit("Schild zusammengebrochen!", "schlecht")
 
 
 ## Kamera im Vorspann. ende ist die normale Kamera, dort muss die Fahrt enden.
@@ -277,8 +265,8 @@ func _kamera_schau(blick: Transform3D) -> Transform3D:
 	return blick
 
 
-## Ob die Ansicht aus dem Cockpit gerade erlaubt ist.
-func _cockpit_erlaubt() -> bool:
+## Ob der freie Blick gerade erlaubt ist. Beim Landen schaut man immer von aussen zu.
+func _innen_erlaubt() -> bool:
 	return true
 
 
@@ -312,7 +300,7 @@ func grosser_balken() -> Array:
 	return []
 
 
-## Fuer die Ergebnistafel: titel, medaille, zeilen, rekord_name, fuss
+## Fuer die Ergebnistafel: titel und zeilen, nach einem Fehlschlag titel und grund
 func ergebnis() -> Dictionary:
 	return {}
 
@@ -403,10 +391,6 @@ func weglassen(teil: String) -> void:
 	_ohne_schiff = teil == "schiff"
 
 
-func vervielfacher() -> int:
-	return mini(1 + combo / 4, 5)
-
-
 func schritt(delta: float) -> void:
 	delta = minf(delta, 0.05) * zeitlupe
 	zeit += delta
@@ -429,7 +413,6 @@ func schritt(delta: float) -> void:
 	if k > 0:
 		kristalle += k
 		boost = minf(1.0, boost + 0.12 * k)
-		_gutschreiben(50 * k)
 		Klang.effekt("kristall", 1.0 + 0.06 * (kristalle % 6))
 	if strecke != null and not im_abspann:
 		strecke.schritt(ort)
@@ -585,7 +568,7 @@ func _drehen_frei(delta: float, e: Vector2, dreh := 0.0) -> void:
 	_looping_zaehlen(delta, e.y)
 
 
-## Einmal ganz herum gibt Punkte.
+## Zaehlt jeden ganzen Kreis.
 func _looping_zaehlen(delta: float, taste: float) -> void:
 	_seit_looping += delta
 	_kreis = _kreis + _rate.y * delta if taste != 0.0 else 0.0
@@ -599,7 +582,6 @@ func _looping_zaehlen(delta: float, taste: float) -> void:
 		loopings += 1
 		if _seit_looping > 15.0:
 			_seit_looping = 0.0
-			_gutschreiben(200)
 			meldung.emit("Looping!", "gut")
 			Klang.effekt("ring", 1.5)
 
@@ -624,10 +606,16 @@ func _werte_nachfuehren(delta: float) -> void:
 	_seit_treffer += delta
 	if _seit_treffer > 4.0:
 		schild = minf(1.0, schild + 0.05 * delta)
-	if combo > 0:
-		_combo_rest -= delta
-		if _combo_rest <= 0.0:
-			combo = 0
+
+
+## Wie stark die Racedrohne nach vorn kippt: 0 schwebt, 1 volle Fahrt.
+func _vortrieb() -> float:
+	return 0.3 + 0.7 * _antrieb()
+
+
+## Wie schnell sich Rotoren drehen: 0 steht, 1 fliegt.
+func _rotorlauf() -> float:
+	return 1.0
 
 
 ## Wie laut und hoch das Triebwerk ohne Boost brummt.
@@ -638,11 +626,6 @@ func ton() -> float:
 ## Wie kraeftig die Triebwerke gluehen: 0 bei Reisetempo, 1 bei vollem Tempo.
 func _antrieb() -> float:
 	return (tempo - reise) / (renn - reise)
-
-
-## Fuer die Anzeige im Cockpit, 0 bis 1.
-func _tempo_anteil() -> float:
-	return tempo / renn
 
 
 func boost_aktiv() -> bool:
@@ -716,13 +699,6 @@ func impuls_ausloesen() -> bool:
 
 # ---------------------------------------------------------------- Ereignisse
 
-func _gutschreiben(p: int) -> void:
-	combo += 1
-	_combo_rest = COMBO_ZEIT
-	bester_combo = maxi(bester_combo, vervielfacher())
-	punkte += p * vervielfacher()
-
-
 func _zerstoert(wo: Vector3, r: float, art: String) -> void:
 	var gross := r > 3.0
 	_effekte.blitz(wo, 2.0 + r * 1.9, zeit)
@@ -732,7 +708,6 @@ func _zerstoert(wo: Vector3, r: float, art: String) -> void:
 	if art == "stoss":
 		return
 	asteroiden += 1
-	_gutschreiben(roundi(r * 10.0) * (3 if art == "meteor" else 1))
 
 
 func _zusammenstoss(r: float) -> void:
@@ -740,7 +715,6 @@ func _zusammenstoss(r: float) -> void:
 	_seit_treffer = 0.0
 	_treffer_licht = 1.0
 	_ruetteln = 1.0
-	combo = 0
 	schild -= clampf(0.10 + r * 0.035, 0.12, 0.40) * [0.6, 1.0, 1.45][Einstellungen.schwierigkeit] / float(schiff["schild"])
 	Klang.effekt("treffer")
 	if schild <= 0.0:
@@ -760,20 +734,28 @@ func _meteore(anzahl := 9) -> void:
 
 func _darstellen(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("spielzeit", zeit)
-	var innen := Einstellungen.ansicht > 0 and not im_vorspann and not im_abspann and _cockpit_erlaubt()
+	var innen := Einstellungen.ansicht > 0 and not im_vorspann and not im_abspann and _innen_erlaubt()
 	_ruetteln = maxf(0.0, _ruetteln - delta * 2.2)
 	_treffer_licht = maxf(0.0, _treffer_licht - delta * 2.5)
 	var ruhig := Einstellungen.ruhige_kamera
 	var zittern := Vector3(sin(zeit * 61.0), cos(zeit * 53.0), 0) * _ruetteln * _ruetteln * (0.05 if ruhig else 0.22)
 	_schiff.transform = Transform3D(lage * Basis.from_euler(Vector3(_rate.y * 0.22, -_rate.x * 0.16, _roll)), ort)
 	# Beim freien Blick fehlt das Schiff auch beim Landen. Nur im Vor- und Abspann spielt es mit.
-	_schiff.visible = not innen and not _ohne_schiff and (Einstellungen.ansicht < 2 or im_vorspann or im_abspann)
-	_cockpit.visible = innen and Einstellungen.cockpit and not _ohne_schiff
+	_schiff.visible = not innen and not _ohne_schiff and (Einstellungen.ansicht == 0 or im_vorspann or im_abspann)
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("treffer", _treffer_licht)
 	var glut := 0.75 + 0.75 * _antrieb() + 0.06 * sin(zeit * 47.0)
 	(_rumpf.material_override as ShaderMaterial).set_shader_parameter("glut", 1.0 + maxf(glut, 0.0))
 	for f in _flammen:
 		f.scale = Vector3.ONE * (2.4 + 2.2 * maxf(glut - 0.5, 0.0)) * float(schiff["flamme"])
+
+	if not _rotoren.is_empty():
+		_drehzahl = lerpf(_drehzahl, _rotorlauf(), 1.0 - exp(-1.6 * delta))
+		_rotorwinkel = fposmod(_rotorwinkel + (26.0 * _drehzahl + (1.5 if _drehzahl > 0.05 else 0.0)) * delta, TAU)
+		var m := _rotoren[0].material_override as ShaderMaterial
+		m.set_shader_parameter("drehzahl", _drehzahl)
+		m.set_shader_parameter("winkel", _rotorwinkel)
+		# Wie in echt: Je schneller sie fliegt, desto weiter kippt die Drohne nach vorn.
+		_rumpf.rotation.x = lerpf(_rumpf.rotation.x, -0.42 * clampf(_vortrieb(), -0.5, 1.0) * _drehzahl, 1.0 - exp(-3.0 * delta))
 
 	# Die Kamera dreht verzoegert nach, dadurch schwingt das Schiff sichtbar in die Kurve.
 	var folge := 1.0 - exp(-(7.0 if innen else 4.2 + 3.5 * maxf(absf(_rate.y) - 0.7, 0.0)) * delta)
@@ -783,12 +765,6 @@ func _darstellen(delta: float) -> void:
 	var blick := Transform3D()
 	if innen:
 		blick = Transform3D(lage * Basis(Vector3.BACK, kipp), ort + lage * zittern)
-		_cockpit.transform = Transform3D(blick.basis * Basis.from_euler(Vector3(-_rate.y, _rate.x, 0) * 0.022), blick.origin)
-		_schirme.set_shader_parameter("werte", Vector4(schild, boost, impuls, _tempo_anteil()))
-		var wohin: Variant = zielort()
-		if wohin != null:
-			var r: Vector3 = (lage.inverse() * (wohin - ort)).normalized()
-			_schirme.set_shader_parameter("kurs", Vector2(r.x, -r.y).limit_length(1.0) if r.z < 0.0 else Vector2(r.x, -r.y).normalized())
 	else:
 		blick = Transform3D(_kamera_lage * Basis(Vector3.BACK, kipp), ort + _kamera_lage * (Vector3(0, 2.15, _kamera_weit) + zittern))
 	blick = _kamera_frei(blick)
@@ -798,6 +774,7 @@ func _darstellen(delta: float) -> void:
 		blick = _abspann(blick)
 	else:
 		blick = _kamera_schau(blick)
+	blick.basis *= Brille.blick()
 	if kopf != null:
 		kopf.global_transform = blick
 		kopf.bildebene = 15.0
@@ -840,7 +817,7 @@ func _vorbereiten(blick: Transform3D) -> void:
 		_alles_zeichnen(true)
 	_effekte.alles_zeigen()
 	felder.alles_zeigen()
-	for k: Node3D in [_welle, _kreuz, _rahmen, _pfeil, _marke_ziel, _cockpit]:
+	for k: Node3D in [_welle, _kreuz, _rahmen, _pfeil, _marke_ziel]:
 		k.visible = true
 		k.global_transform = Transform3D(blick.basis.scaled(Vector3.ONE * 0.002), blick * Vector3(0, 0, -5))
 	for k: Node3D in _spaeter:

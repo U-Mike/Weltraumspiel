@@ -166,7 +166,6 @@ func _teufel_schritt(delta: float) -> void:
 	if flach < 16.0 and -r.y < 110.0:
 		zaehler += 1
 		_ruetteln = 0.8
-		_gutschreiben(300)
 		boost = minf(1.0, boost + 0.4)
 		Klang.effekt("impuls", 0.7)
 		Klang.effekt("bergung")
@@ -204,7 +203,7 @@ func _rover_schritt() -> void:
 	if not _rover.visible:
 		return
 	_blinken(_roverlicht)
-	if ort.distance_to(_rover.position) < 48.0 and _entdeckt("Verschollener Rover", 1500):
+	if ort.distance_to(_rover.position) < 48.0 and _entdeckt("Verschollener Rover"):
 		funk.emit("FORSCHERIN", "Unser alter Rover! Er hat viel länger durchgehalten als geplant. Er funkt sogar noch!")
 		Klang.effekt("signal")
 	if _rover.position.z > ort.z + 300.0:
@@ -257,7 +256,7 @@ func _bogen_schritt() -> void:
 	_bogen_davor = r.z
 	if hindurch and absf(r.x) < 34.0 and r.y < 44.0:
 		_bogen_da = false
-		if _entdeckt("Durch den Felsbogen", 1000):
+		if _entdeckt("Durch den Felsbogen"):
 			funk.emit("FORSCHERIN", "Mitten hindurch! Diesen Bogen hat der Wind in Jahrmillionen geschliffen.")
 
 
@@ -287,9 +286,7 @@ func _sturm_schritt(delta: float) -> void:
 			_sturm = 260.0
 	if strecke.fertig():
 		restzeit = _sturm
-		var bonus := roundi(_sturm) * 5
-		punkte += bonus
-		meldung.emit("Dem Sturm entkommen!   Vorsprung +%d" % bonus, "gut")
+		meldung.emit("Dem Sturm entkommen!", "gut")
 		_steigflug_beginnen()
 
 
@@ -353,4 +350,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Im Tal der Mariner", [["Staubwirbel", "%d von %d" % [zaehler, TEUFELZAHL]], ["Vorsprung vor dem Sturm", "%d m" % roundi(restzeit)]], restzeit > 120.0, 2)
+	return _wertung("Im Tal der Mariner", [["Staubwirbel", "%d von %d" % [zaehler, TEUFELZAHL]], ["Vorsprung vor dem Sturm", "%d m" % roundi(restzeit)]], 2)

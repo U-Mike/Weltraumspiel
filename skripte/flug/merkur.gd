@@ -191,7 +191,6 @@ func _sonden_schritt(delta: float) -> void:
 	if _eruption < -ERUPTION:
 		_eruption = [31.0, 27.0, 23.0][Einstellungen.schwierigkeit]
 		if _hitze < 0.55:
-			_gutschreiben(250)
 			meldung.emit("Eruption überstanden!", "gut")
 	if not _da:
 		_pause -= delta
@@ -203,7 +202,6 @@ func _sonden_schritt(delta: float) -> void:
 		_da = false
 		_pause = 1.2
 		zaehler += 1
-		_gutschreiben(300)
 		boost = minf(1.0, boost + 0.4)
 		Klang.effekt("bergung")
 		Klang.effekt("signal", 1.2)
@@ -294,7 +292,6 @@ func _schirm_schritt(delta: float) -> void:
 		funk.emit("PARASOL", "Siehst du den leuchtenden Kranz? Das ist die Korona, die Hülle der Sonne. Über eine Million Grad heiß!")
 	if _weg >= 1.0:
 		restzeit = 1.0 - _hitze
-		_gutschreiben(800)
 		_geschafft()
 
 
@@ -311,7 +308,7 @@ func _wrack_stellen() -> void:
 func _verstecke_schritt() -> void:
 	if _wrack.visible:
 		_blinken(_wracklicht)
-		if ort.distance_to(_wrack.position) < 60.0 and _entdeckt("Alte Merkursonde", 1500):
+		if ort.distance_to(_wrack.position) < 60.0 and _entdeckt("Alte Merkursonde"):
 			funk.emit("DR. SOLEY", "Eine Sonde aus alter Zeit! Sie hat den Merkur jahrelang umrundet und ist am Ende hier gelandet.")
 		if _wrack.position.z > ort.z + 420.0 and abschnitt == SONDEN: # Rueckt nach, bis sie gefunden ist.
 			if "Alte Merkursonde" in entdeckungen:
@@ -319,7 +316,7 @@ func _verstecke_schritt() -> void:
 			else:
 				_wrack_stellen()
 	if _eis.visible:
-		if ort.distance_to(_eis.position) < 52.0 and _entdeckt("Eis auf dem heißesten Boden", 1200):
+		if ort.distance_to(_eis.position) < 52.0 and _entdeckt("Eis auf dem heißesten Boden"):
 			funk.emit("DR. SOLEY", "Wassereis, so nah an der Sonne! Wo nie Licht hinkommt, bleibt es für immer gefroren.")
 		_eis.visible = _eis.position.z < ort.z + 300.0
 
@@ -404,4 +401,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Im Schatten der Sonne", [["Messsonden", "%d von %d" % [zaehler, SONDENZAHL]], ["Kühl geblieben", "%d %%" % roundi(restzeit * 100.0)]], restzeit > 0.6, 2)
+	return _wertung("Im Schatten der Sonne", [["Messsonden", "%d von %d" % [zaehler, SONDENZAHL]], ["Kühl geblieben", "%d %%" % roundi(restzeit * 100.0)]], 2)

@@ -2,10 +2,7 @@ extends Seite
 ## Startbildschirm des Spiels mit dem zuletzt besuchten Planeten im Hintergrund.
 
 const HANGAR := preload("res://seiten/hangar.gd")
-const OPTIONEN := preload("res://seiten/optionen.gd")
-const TEILEN := preload("res://seiten/teilen.gd")
-const QUELLEN := preload("res://seiten/quellen.gd")
-const EINTRAEGE := 9
+const EINTRAEGE := 6
 const FLUG := preload("res://seiten/flug.gd")
 
 var _zeilen: Array[Label] = []
@@ -36,12 +33,8 @@ func start() -> void:
 	grund.size = Vector2(1250, 1080)
 	add_child(grund)
 	text("WELTRAUMSPIEL", Vector2(RAND, 110), 104, Color.WHITE)
-	var n := 0
-	for id in Karriere.FOLGE:
-		n += 1 if id != "orbit" and Karriere.geschafft(id) else 0
-	text("%d von %d Missionen geschafft" % [n, Karriere.FOLGE.size() - 1], Vector2(RAND + 6, 240), 42, AKZENT)
 	for i in EINTRAEGE:
-		_zeilen.append(text("", Vector2(RAND, 325 + i * 69), 48, BLASS, 1000))
+		_zeilen.append(text("", Vector2(RAND, 330 + i * 92), 56, BLASS, 1000))
 	_hinweis = text("", Vector2(RAND, 965), 36, BLASS)
 	Klang.musik("saturn" if haupt.menue_ort == "saturn" else "orbit")
 	_drehen()
@@ -69,8 +62,7 @@ func _drehen() -> void:
 
 
 func _zeichnen() -> void:
-	var e := ["Freier Flug", "Karriere", "Hangar:  %s" % Schiffe.DATEN[Spielstand.daten()["schiff"]]["name"], "Bild:  %s" % ("3D (zwei Bildhälften)" if Einstellungen.stereo else "2D"), "Einstellungen",
-		"Diagnose und Leistungstest", "Ergebnisse verschicken", "Quellen und Lizenzen", "Beenden"]
+	var e := ["Freier Flug", "Raumschiff:  %s" % Schiffe.DATEN[Spielstand.schiff()]["name"], "Missionen", "Bild:  %s" % ("3D (zwei Bildhälften)" if Einstellungen.stereo else "2D"), "Einstellungen", "Beenden"]
 	for i in EINTRAEGE:
 		_zeilen[i].text = ("›  " if i == haupt.menue_wahl else "    ") + e[i]
 		_zeilen[i].add_theme_color_override("font_color", Color.WHITE if i == haupt.menue_wahl else BLASS)
@@ -105,21 +97,12 @@ func _oeffnen() -> void:
 			var f: Seite = FLUG.new()
 			f.mission = "frei"
 			haupt.oeffnen(f)
-		1: haupt.karte()
-		2: haupt.oeffnen(HANGAR.new())
+		1: haupt.oeffnen(HANGAR.new())
+		2: haupt.karte()
 		3:
 			Einstellungen.verstellen("stereo", 1)
 			_zeichnen()
-		4:
-			var o: Seite = OPTIONEN.new()
-			o.zurueck = haupt.menue
-			haupt.oeffnen(o)
-		5: haupt.diagnose()
-		6:
-			var t: Seite = TEILEN.new()
-			t.heim = "menue"
-			haupt.oeffnen(t)
-		7: haupt.oeffnen(QUELLEN.new())
-		8:
+		4: haupt.optionen()
+		5:
 			_beenden_gefragt = true
 			_zeichnen()

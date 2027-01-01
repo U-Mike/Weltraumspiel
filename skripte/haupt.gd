@@ -6,6 +6,7 @@ const MENUE := preload("res://seiten/hauptmenue.gd")
 const UPDATE := preload("res://seiten/update.gd")
 const DIAGNOSE := preload("res://seiten/diagnose.gd")
 const KARTE := preload("res://seiten/karte.gd")
+const OPTIONEN := preload("res://seiten/optionen.gd")
 
 var stereo: Stereo
 var seite: Seite
@@ -17,6 +18,8 @@ var menue_wahl := 0
 ## Welcher Planet im Hauptmenue zu sehen ist: der zuletzt besuchte.
 var menue_ort := "erde"
 var diagnose_wahl := 0
+## Auf welcher Zeile die Einstellungen zuletzt standen.
+var optionen_wahl := 0
 ## Zuletzt gewaehlter Ort auf der Karrierekarte.
 var karte_wahl := ""
 
@@ -29,6 +32,7 @@ func _ready() -> void:
 	UPDATE.aufraeumen()
 	stereo = Stereo.new()
 	add_child(stereo)
+	Brille.abgleichen()
 	Eingabe.aktion.connect(func(n: String) -> void: seite.aktion(n))
 	Geraet.anzeige_geaendert.connect(_anzeige_geaendert)
 	get_window().size_changed.connect(_fenster_geaendert)
@@ -45,6 +49,10 @@ func menue() -> void:
 
 func karte() -> void:
 	oeffnen(KARTE.new())
+
+
+func optionen() -> void:
+	oeffnen(OPTIONEN.new())
 
 
 func diagnose() -> void:

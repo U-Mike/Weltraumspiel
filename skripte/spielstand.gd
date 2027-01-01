@@ -1,10 +1,9 @@
 extends Node
-## Dauerhafter Fortschritt: Guthaben, Medaillen, Entdeckungen und die Stelle, an der eine Mission weitergeht.
+## Dauerhafter Fortschritt: geschaffte Missionen, Entdeckungen, gewaehltes Schiff und die Stelle, an der eine Mission weitergeht.
 ## Gespeichert wird bei jeder Aenderung. Der Aufbau kennt schon mehrere Profile, die Auswahl folgt mit der Karriere.
 
 const DATEI := "user://spielstand.txt"
-const MEDAILLEN: Array[String] = ["geschafft", "BRONZE", "SILBER", "GOLD"]
-const _LEER := {"guthaben": 0, "missionen": {}, "entdeckungen": [], "sicherung": {}, "schiff": "pionier", "schiffe": {"pionier": {"ausbau": {}, "lack": 0, "lacke": [0]}}}
+const _LEER := {"missionen": {}, "entdeckungen": [], "sicherung": {}, "schiff": "pionier", "lacke": {}}
 
 var profil := 0
 var profile: Array = [_LEER.duplicate(true)]
@@ -18,9 +17,23 @@ func _ready() -> void:
 		if w is Dictionary and w.get("profile") is Array and not w["profile"].is_empty():
 			profile = w["profile"]
 			for p: Dictionary in profile:
-				p.merge(_LEER.duplicate(true))
+				_auffrischen(p)
 			profil = clampi(int(w.get("profil", 0)), 0, profile.size() - 1)
 			return
+
+
+## Bis 0.1.51 gab es Punkte, Medaillen, Credits und gekaufte Schiffe. Davon bleiben nur die Lackierungen.
+func _auffrischen(p: Dictionary) -> void:
+	p.merge(_LEER.duplicate(true))
+	for id: String in p.get("schiffe", {}):
+		p["lacke"][id] = int(p["schiffe"][id].get("lack", 0))
+	p.erase("schiffe")
+	p.erase("guthaben")
+	for m: Dictionary in p["missionen"].values():
+		m.erase("punkte")
+		m.erase("medaille")
+	if not p["schiff"] in Schiffe.LISTE:
+		p["schiff"] = "pionier"
 
 
 func daten() -> Dictionary:
@@ -45,19 +58,16 @@ func mission(name_: String) -> Dictionary:
 	return daten()["missionen"].get(name_, {})
 
 
-## Traegt ein Ergebnis ein. Liefert, was sich verbessert hat: neuer Rekord, Belohnung samt Bonus.
-func abschliessen(name_: String, punkte: int, medaille: int, lohn: int, gefunden: Array) -> Dictionary:
-	var m: Dictionary = mission(name_)
-	var erstes_mal := m.is_empty()
-	var aus := {"rekord": punkte > int(m.get("punkte", 0)), "alt": int(m.get("punkte", 0)), "lohn": lohn + (500 if erstes_mal else 0), "erstes_mal": erstes_mal}
-	daten()["missionen"][name_] = {"punkte": maxi(punkte, aus["alt"]), "medaille": maxi(medaille, int(m.get("medaille", 0))), "mal": int(m.get("mal", 0)) + 1}
-	daten()["guthaben"] += aus["lohn"]
+## Merkt sich eine geschaffte Mission. Liefert, ob es das erste Mal war.
+func abschliessen(name_: String, gefunden: Array) -> bool:
+	var m := mission(name_)
+	daten()["missionen"][name_] = {"mal": int(m.get("mal", 0)) + 1}
 	for e: String in gefunden:
 		if not e in daten()["entdeckungen"]:
 			daten()["entdeckungen"].append(e)
 	daten()["sicherung"].erase(name_)
 	sichern()
-	return aus
+	return m.is_empty()
 
 
 func zwischenstand(name_: String) -> Dictionary:
@@ -74,34 +84,8 @@ func zwischenstand_setzen(name_: String, stand: Dictionary) -> void:
 
 # ---------------------------------------------------------------- Schiffe
 
-func besitzt(id: String) -> bool:
-	return daten()["schiffe"].has(id)
-
-
-## Ausbau und Lack eines Schiffs. Fuer ein fremdes Schiff kommen die Grundwerte.
-func schiff(id: String) -> Dictionary:
-	return daten()["schiffe"].get(id, {"ausbau": {}, "lack": 0, "lacke": [0]})
-
-
-## Wie viele Missionen schon geschafft sind. Danach richtet sich, was zu kaufen ist.
-func geschafft() -> int:
-	return daten()["missionen"].size()
-
-
-func bezahlen(preis: int) -> bool:
-	if daten()["guthaben"] < preis:
-		return false
-	daten()["guthaben"] -= preis
-	return true
-
-
-func schiff_kaufen(id: String) -> bool:
-	if besitzt(id) or geschafft() < Schiffe.DATEN[id]["ab"] or not bezahlen(Schiffe.DATEN[id]["preis"]):
-		return false
-	daten()["schiffe"][id] = {"ausbau": {}, "lack": 0, "lacke": [0]}
-	daten()["schiff"] = id
-	sichern()
-	return true
+func schiff() -> String:
+	return daten()["schiff"]
 
 
 func schiff_waehlen(id: String) -> void:
@@ -109,20 +93,10 @@ func schiff_waehlen(id: String) -> void:
 	sichern()
 
 
-func ausbauen(id: String, was: String) -> bool:
-	var stufe: int = schiff(id)["ausbau"].get(was, 0)
-	if not besitzt(id) or stufe >= Schiffe.PREISE.size() or geschafft() < Schiffe.AUSBAU_AB[stufe] or not bezahlen(Schiffe.PREISE[stufe]):
-		return false
-	daten()["schiffe"][id]["ausbau"][was] = stufe + 1
-	sichern()
-	return true
+func lack(id: String) -> int:
+	return daten()["lacke"].get(id, 0)
 
 
-func lackieren(id: String, nr: int) -> bool:
-	if not besitzt(id) or (not nr in schiff(id)["lacke"] and not bezahlen(Schiffe.LACKE[nr][3])):
-		return false
-	if not nr in schiff(id)["lacke"]:
-		daten()["schiffe"][id]["lacke"].append(nr)
-	daten()["schiffe"][id]["lack"] = nr
+func lackieren(id: String, nr: int) -> void:
+	daten()["lacke"][id] = nr
 	sichern()
-	return true

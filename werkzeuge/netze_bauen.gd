@@ -6,7 +6,7 @@ extends SceneTree
 func _init() -> void:
 	var quelle: String = OS.get_cmdline_user_args()[0]
 	for n in DirAccess.get_files_at(quelle):
-		if not n.ends_with(".bin") or n.begins_with("sterne") or n.begins_with("cockpit"):
+		if not n.ends_with(".bin") or n.begins_with("sterne"):
 			continue
 		var d := FileAccess.open(quelle.path_join(n), FileAccess.READ)
 		var np := d.get_32()
@@ -48,23 +48,7 @@ func _init() -> void:
 			_sterne(quelle.path_join(n))
 	if FileAccess.file_exists(quelle.path_join("galaxie.punkte")):
 		_sterne(quelle.path_join("galaxie.punkte"), 1.0, 6000, "galaxie_sterne")
-	for n in DirAccess.get_files_at(quelle):
-		if n.begins_with("cockpit") and n.ends_with(".bin"):
-			_relief(quelle.path_join(n))
 	quit()
-
-
-## Relief aus cockpit_rechnen.py: Ort und Bildstelle, je drei Ecken ein Dreieck
-func _relief(datei: String) -> void:
-	var w := FileAccess.get_file_as_bytes(datei).to_float32_array()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(0, w.size(), 5):
-		st.set_uv(Vector2(w[i + 3], w[i + 4]))
-		st.add_vertex(Vector3(w[i], w[i + 1], w[i + 2]))
-	st.index()
-	var ziel := "res://netze/%s.res" % datei.get_file().get_basename()
-	print(ziel, " ", error_string(ResourceSaver.save(st.commit(), ziel, ResourceSaver.FLAG_COMPRESS)))
 
 
 ## Sterne aus himmel_erzeugen.py und sternhimmel_rechnen.py: Richtung, Groessenklasse, Farbe.

@@ -39,7 +39,8 @@
 | Räumliche Form der Nebel (`netze/nebel_*.res`), Lichtbahnen und Gasscheibe des Schwarzen Lochs | selbst gerechnet mit `werkzeuge/nebel_backen.py`. Die Tiefe der Nebel ist geschätzt, die Sterne darin und ein Teil der Sterne am Himmel ferner Orte sind erfunden. Die Lichtbahnen folgen der Schwarzschild-Metrik | eigenes Werk |
 | Milchstraße von außen und ihre Karte (`galaxie.jpg`, `netze/galaxie_sterne.res`) | „The Milky Way Galaxy“ (ssc2008-10a), Zeichnung nach Messungen: https://science.nasa.gov/resource/the-milky-way-galaxy/, umgerechnet mit `werkzeuge/galaxie_backen.py` | NASA/JPL-Caltech/R. Hurt (SSC/Caltech), frei verwendbar mit Nennung |
 | Sterne und Planeten auf der Karte der Milchstraße, Dicke der Scheibe, Himmel dort (`netze/sterne_innen/fern/rand/aussen.res`) | selbst erzeugt mit `skripte/flug/milchstrasse.gd` und `werkzeuge/sternhimmel_rechnen.py`, **frei erfunden** | eigenes Werk |
-| Cockpits (`cockpit_*`) und ihre Bildschirme (`schirme.png`) | eigener Entwurf, gerechnet mit `werkzeuge/cockpit_rechnen.py` und Blender Cycles; `werkzeuge/schirme_malen.py` (Schrift DejaVu Sans) | eigenes Werk |
+| Raumschiffe und Racedrohne (`netze/*.res`) | eigener Entwurf, gerechnet mit `werkzeuge/netze_erzeugen.py` | eigenes Werk |
+| Umsehen mit der VITURE-Brille: Datenformat der Brille | Projekt „viture-v2“ von Holger Bartnick, selbst nachgebaut in `GeraetPlugin.java`. Kein Teil stammt vom Hersteller | MIT, © Holger Bartnick |
 | Namensschilder der Planeten | selbst erzeugt mit `werkzeuge/schilder_malen.gd` aus der Schrift des Spiels | siehe Schrift |
 | Musik und alle Klänge | selbst erzeugt mit `werkzeuge/toene_erzeugen.py` und `werkzeuge/musik_erzeugen.py` | eigenes Werk |
 | App-Symbol, TV-Kachel | selbst erzeugt mit `werkzeuge/grafik_erzeugen.py` | eigenes Werk |
@@ -47,5 +48,5 @@
 Die NASA-Karten wurden mit `werkzeuge/himmel_erzeugen.py` verkleinert, farblich angepasst und zusammengefasst,
 die Bilder vom Saturn mit `werkzeuge/saturn_backen.py` entzerrt und zu Karten zusammengesetzt.
 Die Bilder der übrigen Planeten und Monde rechnet `werkzeuge/planeten_backen.py` zu Kugelkarten um. Wo ein Foto nur eine Seite zeigt, ist die
-Rückseite ergänzt und keine echte Karte. Das betrifft auch die kleinen Bilder der Karriere-Karte (`werkzeuge/karten_backen.py`). Daphnis und die Eisbrocken sind frei gestaltet.
+Rückseite ergänzt und keine echte Karte. Das betrifft auch die kleinen Bilder der Missionskarte (`werkzeuge/karten_backen.py`). Daphnis und die Eisbrocken sind frei gestaltet.
 Die NASA unterstützt oder empfiehlt dieses Spiel nicht.

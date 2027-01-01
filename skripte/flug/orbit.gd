@@ -50,12 +50,8 @@ func anzeige() -> Array[String]:
 
 
 func ergebnis() -> Dictionary:
-	var bonus := maxi(0, roundi((125.0 - flugzeit) * 20.0))
-	punkte += bonus
-	var m := 3 if punkte >= 18000 and strecke.treffer >= 16 else (2 if punkte >= 9000 and strecke.treffer >= 13 else (1 if strecke.treffer >= 9 else 0))
-	return {"titel": "Orbit-Runde", "medaille": m, "rekord_name": "rekord",
-		"zeilen": [["Ringe", "%d von %d" % [strecke.treffer, RINGE]], ["Asteroiden", str(asteroiden)], ["Kristalle", str(kristalle)],
-			["Bester Combo", "x%d" % bester_combo], ["Zeit", "%d s   (Bonus %d)" % [roundi(flugzeit), bonus]]]}
+	return {"titel": "Orbit-Runde", "zeilen": [["Ringe", "%d von %d" % [strecke.treffer, RINGE]], ["Asteroiden", str(asteroiden)], ["Kristalle", str(kristalle)],
+		["Zusammenstöße", str(zusammenstoesse)], ["Zeit", "%d:%02d Minuten" % [floori(flugzeit / 60.0), int(flugzeit) % 60]]]}
 
 
 ## Kamerafahrt am Anfang: Das Schiff verlaesst die Station, dann schwenkt der Blick zur Erde.

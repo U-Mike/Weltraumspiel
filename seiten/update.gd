@@ -90,10 +90,7 @@ func ende() -> void:
 
 func aktion(n: String) -> void:
 	if n == "zurueck":
-		var o: Seite = load("res://seiten/optionen.gd").new()
-		o.zurueck = haupt.menue
-		o.beim_update = true
-		haupt.oeffnen(o)
+		haupt.optionen()
 	elif n == "ok":
 		Klang.effekt("klick")
 		match zustand:

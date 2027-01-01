@@ -21,6 +21,9 @@ const FERNE := {
 ## Namen, die danach im Bild stehen: Sterne, ihre Begleiter und Planeten.
 static var _nummern := {}
 const MOND_PUNKT := ["Mond", Color(0.85, 0.85, 0.85), 0.8]
+## Schriftgroesse der Namen, 1.0 waeren etwa 41 Punkte. Der Name des angewaehlten Ziels ist etwas groesser.
+const SCHRIFT := 0.72
+const SCHRIFT_GEWAEHLT := 0.90
 const WEIT := 7500.0
 const PUNKT := 0.028
 const NAH := 4
@@ -150,7 +153,7 @@ func _stern_zeichnen() -> void:
 	var an := _nur in ["", _stern] and _hier != _stern
 	_schilder.set_instance_transform(11, Transform3D(Basis.IDENTITY, (richtungen[_stern] as Vector3) * WEIT))
 	_schilder.set_instance_color(11, GEWAEHLT if _markiert == _stern else RUHIG)
-	_schilder.set_instance_custom_data(11, Color(nummer(_sternname), _hoch["sonne"], 1.25 if _markiert == _stern else 1.0, 1.0 if an else 0.0))
+	_schilder.set_instance_custom_data(11, Color(nummer(_sternname), _hoch["sonne"], SCHRIFT_GEWAEHLT if _markiert == _stern else SCHRIFT, 1.0 if an else 0.0))
 
 
 ## Zeigt einen fernen Stern mit Punkt und Namen. Leer = keinen.
@@ -163,7 +166,7 @@ func anderer_stern(id: String, richtung: Vector3) -> void:
 	var l := Transform3D(Basis.IDENTITY, richtung * WEIT)
 	_schilder.set_instance_transform(10, l)
 	_schilder.set_instance_color(10, GEWAEHLT)
-	_schilder.set_instance_custom_data(10, Color(nummer(_anderer_name), 0.087, 1.25, 1.0 if id != "" else 0.0))
+	_schilder.set_instance_custom_data(10, Color(nummer(_anderer_name), 0.070, SCHRIFT_GEWAEHLT, 1.0 if id != "" else 0.0))
 	_punkte.set_instance_transform(22, l)
 	_punkte.set_instance_color(22, Color.WHITE)
 	var r := PUNKT * 0.7 if id != "" else 0.0
@@ -225,7 +228,7 @@ static func alle_namen() -> Array[String]:
 func _zeichnen(i: int) -> void:
 	var n := _reihe[i]
 	var an := (_nur == "" or _nur == n) and not _verdeckt.has(n)
-	var gross := 1.25 if n == _markiert else 1.0
+	var gross := SCHRIFT_GEWAEHLT if n == _markiert else SCHRIFT
 	var hoch: float = _hoch[n]
 	var kugel := n == "erde" and _mit_kugel
 	_schilder.set_instance_color(i, GEWAEHLT if n == _markiert else RUHIG)
@@ -234,7 +237,7 @@ func _zeichnen(i: int) -> void:
 	_punkte.set_instance_color(i, _fernziele[n][1])
 	_punkte.set_instance_custom_data(i, Color(r, r, 0, 0))
 	# Steht der Name weiter weg, fuehrt ein Strich zu ihm.
-	var strich := maxf(0.0, hoch - 0.075) if an and hoch > 0.10 else 0.0
+	var strich := maxf(0.0, hoch - 0.060) if an and hoch > 0.085 else 0.0
 	_punkte.set_instance_color(12 + i, GEWAEHLT if n == _markiert else RUHIG)
 	_punkte.set_instance_custom_data(12 + i, Color(0.0018 if strich > 0.0 else 0.0, strich * 0.5, 0.028 + strich * 0.5, 1))
 
@@ -249,20 +252,20 @@ func _verteilen(sonne: Vector3) -> Dictionary:
 	var punkte: Array[Array] = []
 	for a in alle:
 		var r: Vector3 = a[1]
-		punkte.append([a[0], rad_to_deg(atan2(r.x, -r.z)), rad_to_deg(asin(clampf(r.y, -1.0, 1.0))) * 0.0374, (a[2] as float) / 1080.0, cos(asin(clampf(r.y, -1.0, 1.0)))])
+		punkte.append([a[0], rad_to_deg(atan2(r.x, -r.z)), rad_to_deg(asin(clampf(r.y, -1.0, 1.0))) * 0.0374, (a[2] as float) * SCHRIFT / 1080.0, cos(asin(clampf(r.y, -1.0, 1.0)))])
 	punkte.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
 	var fertig: Array[Array] = []
 	for p in punkte:
-		var hoch := 0.075 if p[0] != "sonne" else maxf(0.075, tan(sonne_w) / 0.4663 + 0.065)
+		var hoch := 0.060 if p[0] != "sonne" else maxf(0.060, tan(sonne_w) / 0.4663 + 0.052)
 		var frei := false
 		while not frei and hoch < 1.2:
 			frei = true
 			for q in punkte:
 				# Auch die Punkte der anderen bleiben frei.
-				if q[0] != p[0] and absf(_quer(p, q)) < p[3] and absf(p[2] + hoch - q[2]) < 0.045:
+				if q[0] != p[0] and absf(_quer(p, q)) < p[3] and absf(p[2] + hoch - q[2]) < 0.034:
 					frei = false
 			for f in fertig:
-				if absf(_quer(p, f[0])) < p[3] + f[0][3] and absf(p[2] + hoch - f[1]) < 0.074:
+				if absf(_quer(p, f[0])) < p[3] + f[0][3] and absf(p[2] + hoch - f[1]) < 0.055:
 					frei = false
 			if not frei:
 				hoch += 0.012
@@ -424,6 +427,6 @@ func folgen(kamera: Vector3, wo_: Vector3, nah: float, gewaehlt := "") -> void:
 			if grund > 0.0:
 				_schilder.set_instance_transform(12 + i, Transform3D(Basis.IDENTITY, zu / d * clampf(d - float(k["radius"]) * 1.02, 1.0, 7500.0)))
 				_schilder.set_instance_color(12 + i, GEWAEHLT if k["name"] == gewaehlt else RUHIG)
-				_schilder.set_instance_custom_data(12 + i, Color(nummer(k["name"]), tan(w) / 0.4663 + 0.06, 1.25 if k["name"] == gewaehlt else 1.0, grund))
+				_schilder.set_instance_custom_data(12 + i, Color(nummer(k["name"]), tan(w) / 0.4663 + 0.048, SCHRIFT_GEWAEHLT if k["name"] == gewaehlt else SCHRIFT, grund))
 		if grund <= 0.0:
 			_schilder.set_instance_custom_data(12 + i, Color(0, 0, 0, 0))

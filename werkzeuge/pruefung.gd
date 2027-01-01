@@ -1,9 +1,9 @@
 extends Node
 ## Automatische Pruefung am PC: Rechenwerte der 3D-Kameras, Tastenlogik und
 ## Bildschirmfotos aller Seiten in 2D und 3D.
-## Aufruf: godot res://werkzeuge/pruefung.tscn -- ZIELORDNER [TEIL]
-## frei[:ORT,ORT] fliegt den freien Flug ab: Warp, Sinkflug, Landung, Start, zurueck. freifotos:ORT,ORT[:cockpit] macht Bilder davon.
-## TEIL: leer = Grundlagen, Karriere und alle Seiten. mission:NAME, laie:NAME, funde:NAME, fotos:NAME[:cockpit] pruefen eine Mission.
+## Aufruf: godot res://werkzeuge/pruefung.tscn -- ZIELORDNER TEIL
+## frei[:ORT,ORT] fliegt den freien Flug ab: Warp, Sinkflug, Landung, Start, zurueck. freifotos:ORT,ORT[:blick] macht Bilder davon.
+## TEIL: grundlagen, runde, missionen, reisen, seiten sind die allgemeinen Pruefungen. mission:NAME, laie:NAME, funde:NAME, fotos:NAME[:blick] pruefen eine Mission.
 
 const SEITEN := ["diagnose", "info", "tasten", "sensoren", "brille", "testbild", "ergebnis", "teilen", "optionen", "quellen", "einweisung", "karte", "hangar"]
 
@@ -26,11 +26,11 @@ func _ready() -> void:
 		"mission": await _mission(was[1])
 		"laie": await _laie(was[1], int(was[2]) if was.size() > 2 else 0, int(was[3]) if was.size() > 3 else 0)
 		"funde": await _entdeckungen(was[1])
-		"fotos": await _missionsfotos(was[1], was.size() > 2 and was[2] == "cockpit", int(was[-1]))
-		"saturn1", "saturn2", "saturn3cockpit": await _saturnfotos(was[0])
+		"fotos": await _missionsfotos(was[1], was.size() > 2 and was[2] == "blick", int(was[-1]))
+		"saturn1", "saturn2", "saturn3innen": await _saturnfotos(was[0])
 		"flug": await _flugfotos()
 		"frei": _frei(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray(Erkundung.ZIELE))
-		"freifotos": await _freifotos(PackedStringArray(was[1].split(",")), was.size() > 2 and was[2] == "cockpit")
+		"freifotos": await _freifotos(PackedStringArray(was[1].split(",")), was.size() > 2 and was[2] == "blick")
 		"tempo": _tempo()
 		"texte": _textlaengen()
 		"fernwarp": await _fernwarp(was.size() > 1)
@@ -46,17 +46,18 @@ func _ready() -> void:
 		"pfeile": await _pfeile(was[1].split(","), was.size() > 2)
 		"zielbilder": await _zielbilder(int(was[1]), int(was[2]))
 		"zielliste": await _zielliste(was[1].split(","), was.size() > 2)
-		"cockpitrand": await _cockpitrand(was[1].split(","))
-		"linien": await _linien(was[1].split(","))
-		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "cockpit")
+		"brille": await _brille()
+		"rechenzeit": await _rechenzeit(was[1])
+		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "blick")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
 		"ruckeln": await _ruckeln(was[1])
-		_:
-			await _grundlagen()
+		"grundlagen": await _grundlagen()
+		"runde":
 			await _runde()
 			_textlaengen()
-			await _karriere()
 			_spielstand()
+		"missionen": await _karriere()
+		"reisen":
 			_frei(["mars", "jupiter"])
 			_tempo()
 			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "erde", "0.6"]), false)
@@ -64,7 +65,8 @@ func _ready() -> void:
 			await _sterne(PackedStringArray(["proxima", "capella"]))
 			await _galaxie()
 			await _sternflug(PackedStringArray(["erde", "proxima"]), false)
-			await _fotos()
+		"seiten": await _fotos()
+		_: _soll(false, "Unbekannter Teil: %s" % was[0])
 	print("PRUEFUNG: %s" % ("BESTANDEN" if _fehler == 0 else "%d FEHLER" % _fehler))
 	get_tree().quit(0 if _fehler == 0 else 1)
 
@@ -80,6 +82,7 @@ func _grundlagen() -> void:
 	_schaerfe()
 	_kunstflug()
 	await _controller()
+	await _brille()
 
 
 func _soll(gut: bool, was: String) -> void:
@@ -158,8 +161,8 @@ func _tasten() -> void:
 	_haupt.menue_wahl = 0
 	taste.call(19, true)
 	taste.call(19, false)
-	_soll(_haupt.menue_wahl == 8, "Menue laeuft oben herum")
-	_haupt.diagnose_wahl = 2
+	_soll(_haupt.menue_wahl == 5, "Menue laeuft oben herum")
+	_haupt.diagnose_wahl = 3
 	_haupt.diagnose()
 	taste.call(23, true)
 	taste.call(23, false)
@@ -265,6 +268,7 @@ func _update() -> void:
 	u.aktion("ok")
 	await warten.call(u, a, ["bereit", "fehler"], 500000)
 	var halb: bool = u.zustand == "laedt" and FileAccess.file_exists(U.TEIL)
+	_haupt.optionen_wahl = _haupt.OPTIONEN.LISTE.map(func(x: Array) -> String: return x[0]).find("update")
 	u.aktion("zurueck")
 	_soll(halb and not FileAccess.file_exists(U.TEIL) and _haupt.seite._liste[_haupt.seite._wahl][0] == "update", "Abbrechen raeumt auf und fuehrt zurueck")
 	kunden.clear()
@@ -406,9 +410,7 @@ func _controller() -> void:
 	_haupt.menue_wahl = 0
 	# Einstellungen, Controller-Blatt: Dort verstellen die Sticks nichts.
 	_haupt.oeffnen(load("res://seiten/optionen.gd").new())
-	for i in 2:
-		_haupt.seite.aktion("hoch")
-	while _haupt.seite._liste[_haupt.seite._wahl][0] != "controller":
+	while _haupt.seite._liste[_haupt.seite._wahl][0] != "steuerung":
 		_haupt.seite.aktion("hoch")
 	_haupt.seite.aktion("ok")
 	var mode := Einstellungen.stick_mode
@@ -575,8 +577,8 @@ func _runde() -> void:
 			if t % 900 == 0:
 				f._ok_kurz()
 		var w: Flugwelt = f.welt
-		print("          Kurs %d: %d s, Punkte %d, Ringe %d, Asteroiden %d, Kristalle %d, Stoesse %d, Schild %.2f, Combo x%d, Rechenzeit %.2f ms je Bild" % [
-			keim, roundi(w.flugzeit), w.punkte, w.strecke.treffer, w.asteroiden, w.kristalle, w.zusammenstoesse, w.schild, w.bester_combo, (Time.get_ticks_usec() - start) / 1000.0 / t])
+		print("          Kurs %d: %d s, Ringe %d, Asteroiden %d, Kristalle %d, Stoesse %d, Schild %.2f, Rechenzeit %.2f ms je Bild" % [
+			keim, roundi(w.flugzeit), w.strecke.treffer, w.asteroiden, w.kristalle, w.zusammenstoesse, w.schild, (Time.get_ticks_usec() - start) / 1000.0 / t])
 		_soll(f._ergebnis != null and w.strecke.treffer >= 14 and w.asteroiden >= 8, "Runde laeuft bis zum Ergebnis")
 		var bewegt := w.ort
 		f._pause_an()
@@ -596,7 +598,7 @@ func _ab(id: String, nr: int) -> Dictionary:
 	if nr == 0:
 		return {}
 	var n: int = {"mond": 5, "mars": 5, "jupiter": 3, "saturn": 8, "merkur": 4, "venus": 4, "enceladus": 5, "uranus": 7, "neptun": 24, "pluto": 6}.get(id, 0)
-	return {"abschnitt": nr, "punkte": 1234, "zaehler": n if nr > 1 else 0}
+	return {"abschnitt": nr, "asteroiden": 12, "zaehler": n if nr > 1 else 0}
 
 
 ## Der Autopilot fliegt eine Mission in allen Schwierigkeiten ganz durch, dazu Fortsetzen und Scheitern.
@@ -621,7 +623,7 @@ func _mission(id: String) -> void:
 			var w: Missionsflug = f.welt
 			if w.abschnitt != ab:
 				ab = w.abschnitt
-				print("          %4d s  Abschnitt %d  Punkte %d  Stoesse %d  Schild %.2f" % [t / 60, ab + 1, w.punkte, w.zusammenstoesse, w.schild])
+				print("          %4d s  Abschnitt %d  Stoesse %d  Schild %.2f" % [t / 60, ab + 1, w.zusammenstoesse, w.schild])
 			if f._sprecher.text != "":
 				gesehen[f._nachricht.text] = true
 			if t % 30 == 0:
@@ -635,10 +637,10 @@ func _mission(id: String) -> void:
 			if w.gelaende != null and not w.im_abspann:
 				tief = minf(tief, w.ort.y - w.gelaende.hoehe(w.ort.x, w.ort.z))
 		var w: Missionsflug = f.welt
-		print("          %s, %s: %d s, Punkte %d, Ringe %d/%d, Zaehler %d, Asteroiden %d, Kristalle %d, Stoesse %d, Rest %.1f, Funk %d, Entdeckt %s, Grund %s, tiefster Flug %.1f, Rechenzeit %.2f ms je Bild" % [
-			Einstellungen.SCHWIERIGKEITEN[grad], w.schiff["id"], roundi(w.flugzeit), w.punkte, w.ringe_getroffen, w.ringe_gesamt, w.zaehler, w.asteroiden, w.kristalle,
+		print("          %s, %s: %d s, Ringe %d/%d, Zaehler %d, Asteroiden %d, Kristalle %d, Stoesse %d, Rest %.1f, Funk %d, Entdeckt %s, Grund %s, tiefster Flug %.1f, Rechenzeit %.2f ms je Bild" % [
+			Einstellungen.SCHWIERIGKEITEN[grad], w.schiff["id"], roundi(w.flugzeit), w.ringe_getroffen, w.ringe_gesamt, w.zaehler, w.asteroiden, w.kristalle,
 			w.zusammenstoesse, w.restzeit, gesehen.size(), w.entdeckungen, w.grund, tief, (Time.get_ticks_usec() - start) / 1000.0 / t])
-		_soll(f._ergebnis != null and w.fertig, "Mission laeuft bis zum Ende (%s), Medaille %s" % [Einstellungen.SCHWIERIGKEITEN[grad], w.ergebnis().get("medaille", "-")])
+		_soll(f._ergebnis != null and w.fertig, "Mission laeuft bis zum Ende (%s)" % Einstellungen.SCHWIERIGKEITEN[grad])
 		await _bilder(1)
 	Einstellungen.schwierigkeit = 1
 	Spielstand.profile = [Spielstand._LEER.duplicate(true)]
@@ -648,7 +650,7 @@ func _mission(id: String) -> void:
 		var f := _flug(5, id, _ab(id, nr))
 		for i in 500:
 			f._process(1.0 / 60.0)
-		_soll(f.welt.abschnitt >= nr and f.welt.punkte >= 1234 and not f.welt.gescheitert, "Fortsetzen ab Abschnitt %d" % (nr + 1))
+		_soll(f.welt.abschnitt >= nr and f.welt.asteroiden >= 12 and not f.welt.gescheitert, "Fortsetzen ab Abschnitt %d" % (nr + 1))
 		await _bilder(1)
 	# Scheitern: Schild so lange leeren, bis keine Reparatur mehr uebrig ist.
 	var f := _flug(5, id, _ab(id, letzter - 1))
@@ -659,7 +661,7 @@ func _mission(id: String) -> void:
 	f._process(1.0 / 60.0)
 	_soll(f._gescheitert and f._ergebnis != null, "Schild leer ohne Reparatur: gescheitert")
 	f.aktion("ok")
-	_soll(f._ergebnis == null and f.welt.abschnitt == letzter - 1 and f.welt.punkte == 1234 and not f.welt.gescheitert, "OK versucht es ab demselben Abschnitt")
+	_soll(f._ergebnis == null and f.welt.abschnitt == letzter - 1 and f.welt.asteroiden == 12 and not f.welt.gescheitert, "OK versucht es ab demselben Abschnitt")
 	_haupt.menue()
 	await _bilder(2)
 
@@ -779,8 +781,7 @@ func _entdeckungen(id: String) -> void:
 			funde = w.entdeckungen.size()
 			print("          %3d s  %s, Stoesse %d" % [t / 60, w.entdeckungen[-1], w.zusammenstoesse])
 	_soll(w.entdeckungen.size() == 2, "Beide Verstecke sind im Flug erreichbar")
-	var m := Spielstand.mission(id)
-	_soll(w.fertig and m.get("punkte", 0) == w.punkte and Spielstand.daten()["guthaben"] > 500, "Ergebnis und Credits landen im Spielstand (%s)" % Spielstand.daten()["guthaben"])
+	_soll(w.fertig and Karriere.geschafft(id), "Die geschaffte Mission steht im Spielstand")
 	_soll(Spielstand.daten()["entdeckungen"].size() == 2 and Spielstand.zwischenstand(id).is_empty(), "Entdeckungen gemerkt, Zwischenstand geleert")
 	await _bilder(2)
 	await _foto("ergebnis_" + id, false)
@@ -790,10 +791,10 @@ func _entdeckungen(id: String) -> void:
 
 ## Bilder aus jedem Abschnitt einer Mission.
 ## nur_nr = 0 heisst alle Abschnitte. Einzeln laesst sich das gut auf mehrere Aufrufe verteilen.
-func _missionsfotos(id: String, cockpit: bool, nur_nr := 0) -> void:
-	Einstellungen.cockpit = cockpit
+func _missionsfotos(id: String, innen: bool, nur_nr := 0) -> void:
+	Einstellungen.ansicht = int(innen)
 	Spielstand.profile = [Spielstand._LEER.duplicate(true)]
-	if cockpit:
+	if innen:
 		Spielstand.daten()["schiff"] = {"mond": "albatros", "mars": "falke", "guertel": "bueffel", "jupiter": "libelle", "merkur": "bueffel", "venus": "albatros", "enceladus": "libelle", "uranus": "falke", "neptun": "libelle", "pluto": "falke"}.get(id, "pionier")
 	for nr in Karriere.abschnitte(id).size():
 		if nur_nr > 0 and nr != nur_nr - 1:
@@ -806,13 +807,13 @@ func _missionsfotos(id: String, cockpit: bool, nur_nr := 0) -> void:
 			_bis(f, ziel - t)
 			t = ziel
 			await _foto("%d_%04.1f" % [nr + 1, ziel], false)
-			if ziel == 14.0 and not cockpit:
+			if ziel == 14.0 and not innen:
 				Einstellungen.stereo = true
 				_haupt.stereo.anwenden()
 				await _foto("%d" % (nr + 1), true)
 				Einstellungen.stereo = false
 				_haupt.stereo.anwenden()
-		if cockpit:
+		if innen:
 			continue
 		# Weiter bis zum Schluss des Abschnitts, die Filmszenen alle zwei Sekunden festhalten.
 		var naechstes := 0.0
@@ -822,7 +823,7 @@ func _missionsfotos(id: String, cockpit: bool, nur_nr := 0) -> void:
 			if f.welt.im_abspann and t >= naechstes:
 				naechstes = t + 1.6
 				await _foto("%d_ende_%05.1f" % [nr + 1, t], false)
-	Einstellungen.cockpit = false
+	Einstellungen.ansicht = 0
 
 
 ## Kein Text einer Mission darf laenger als zwei Zeilen sein, sonst fehlt am Bildschirm das Ende.
@@ -839,19 +840,19 @@ func _textlaengen() -> void:
 	_soll(zu_lang.is_empty(), "Funktexte passen in zwei Zeilen %s" % " / ".join(zu_lang))
 
 
-## Freischalten, Kaufen, Ausbauen, Lackieren. Alles nur mit der Fernbedienung bedient.
+## Freischalten der Missionen, Schiff und Farbe waehlen. Alles nur mit der Fernbedienung bedient.
 func _karriere() -> void:
-	print("Karriere und Hangar")
+	print("Missionen und Hangar")
 	var vorher: Array = Spielstand.profile.duplicate(true)
 	Spielstand.profile = [Spielstand._LEER.duplicate(true)]
 	_soll(Karriere.offen("orbit") and Karriere.offen("mond") and not Karriere.offen("mars") and not Karriere.offen("saturn") and Karriere.naechste() == "mond", "Am Anfang ist der Mond offen")
 	Spielstand.zwischenstand_setzen("saturn", {"abschnitt": 1})
 	_soll(Karriere.offen("saturn"), "Ein angefangener Saturn bleibt offen")
-	Spielstand.abschliessen("saturn", 100, 1, 0, [])
+	Spielstand.abschliessen("saturn", [])
 	_soll(Karriere.offen("saturn") and not Karriere.offen("jupiter"), "Ein geschaffter Saturn bleibt offen, Jupiter noch nicht")
-	Spielstand.abschliessen("mond", 100, 1, 0, [])
+	Spielstand.abschliessen("mond", [])
 	_soll(Karriere.offen("mars") and Karriere.offen("venus") and not Karriere.offen("merkur") and Karriere.naechste() == "venus" and Karriere.nachfolger("mond") == (["venus", "mars"] as Array[String]), "Mond geschafft oeffnet Venus und Mars")
-	Spielstand.abschliessen("neptun", 100, 1, 0, [])
+	Spielstand.abschliessen("neptun", [])
 	_soll(not Karriere.offen("pluto") and Karriere.fehlt("pluto") == PackedStringArray(["Merkur"]), "Pluto braucht Neptun und Merkur")
 	_haupt.karte_wahl = ""
 	_haupt.karte()
@@ -867,36 +868,20 @@ func _karriere() -> void:
 	_haupt.seite.aktion("zurueck")
 	var h: Seite = load("res://seiten/hangar.gd").new()
 	_haupt.oeffnen(h)
-	Spielstand.daten()["guthaben"] = 2300
 	h.aktion("rechts")
-	h.aktion("ok")
-	h.aktion("ok")
-	_soll(Spielstand.daten()["schiff"] == "albatros" and Spielstand.daten()["guthaben"] == 800, "Schiff gekauft und bezahlt (%d)" % Spielstand.daten()["guthaben"])
+	_soll(Spielstand.schiff() == "albatros", "Rechts waehlt das naechste Schiff, es gilt sofort")
 	h.aktion("runter")
+	h.aktion("runter")
+	_soll(Spielstand.lack("albatros") == 2 and Spielstand.lack("pionier") == 0, "Runter wechselt die Farbe, nur bei diesem Schiff")
+	h.aktion("links")
+	h.aktion("links")
+	_soll(Spielstand.schiff() == "renndrohne" and h._netz.get_child_count() == 4, "Alle sechs Schiffe sind von Anfang an da, die Racedrohne mit vier Rotoren")
 	h.aktion("ok")
-	h.aktion("ok")
-	_soll(Spielstand.schiff("albatros")["ausbau"].get("tempo", 0) == 1 and Spielstand.daten()["guthaben"] == 400, "Ausbau bezahlt, zu teure Stufe nicht")
-	while h._liste()[h._wahl - 1][0] != "lack":
-		h.aktion("runter")
-	h.aktion("rechts")
-	h.aktion("ok")
-	_soll(Spielstand.schiff("albatros")["lack"] == 1 and Spielstand.daten()["guthaben"] == 100, "Lackiert")
-	h.aktion("rechts")
-	h.aktion("ok")
-	_soll(Spielstand.schiff("albatros")["lack"] == 1, "Ohne Geld kein neuer Lack")
-	while h._wahl != 0:
-		h.aktion("hoch")
-	for i in 3:
-		h.aktion("rechts")
-	h.aktion("ok")
-	h.aktion("ok")
-	_soll(not Spielstand.besitzt("falke"), "Falke bleibt gesperrt")
-	var w := Schiffe.werte("albatros")
-	_soll(is_equal_approx(w["tempo"], 0.95 * 1.06), "Ausbau wirkt im Flug (%.3f)" % w["tempo"])
+	_soll(_haupt.seite.get_script().resource_path.ends_with("hauptmenue.gd"), "OK fuehrt ins Hauptmenue")
 	# Jedes Schiff fliegt eine Orbit-Runde.
 	for id in Schiffe.LISTE:
-		Spielstand.daten()["schiffe"][id] = {"ausbau": {}, "lack": 2, "lacke": [0, 2]}
-		Spielstand.daten()["schiff"] = id
+		Spielstand.lackieren(id, 2)
+		Spielstand.schiff_waehlen(id)
 		var f := _flug(21)
 		var t := 0
 		while t < 60 * 240 and f._ergebnis == null:
@@ -913,14 +898,22 @@ func _spielstand() -> void:
 	print("Spielstand")
 	var vorher: Array = Spielstand.profile.duplicate(true)
 	Spielstand.profile = [Spielstand._LEER.duplicate(true)]
-	Spielstand.zwischenstand_setzen("saturn", {"abschnitt": 2, "punkte": 77})
-	var e := Spielstand.abschliessen("probe", 1000, 2, 300, ["A", "A"])
-	_soll(e["lohn"] == 800 and Spielstand.daten()["guthaben"] == 800, "Erstbonus und Guthaben")
-	e = Spielstand.abschliessen("probe", 900, 3, 300, ["A"])
-	_soll(not e["rekord"] and Spielstand.mission("probe")["punkte"] == 1000 and Spielstand.mission("probe")["medaille"] == 3, "Bestwerte bleiben erhalten")
+	Spielstand.zwischenstand_setzen("saturn", {"abschnitt": 2, "zaehler": 7})
+	_soll(Spielstand.abschliessen("probe", ["A", "A"]) and not Spielstand.abschliessen("probe", ["A"]), "Das erste Mal wird erkannt")
 	Spielstand.profile = []
 	Spielstand._ready()
-	_soll(Spielstand.daten()["guthaben"] == 1100 and Spielstand.zwischenstand("saturn").get("punkte") == 77 and Spielstand.daten()["entdeckungen"] == ["A"], "Nach dem Neuladen ist alles noch da")
+	_soll(Spielstand.mission("probe")["mal"] == 2 and Spielstand.zwischenstand("saturn").get("zaehler") == 7 and Spielstand.daten()["entdeckungen"] == ["A"], "Nach dem Neuladen ist alles noch da")
+	# So sah der Stand bis 0.1.51 aus.
+	Spielstand.profile = [{"guthaben": 1200, "missionen": {"mond": {"punkte": 5000, "medaille": 2, "mal": 3}}, "entdeckungen": ["B"], "sicherung": {"mars": {"abschnitt": 1, "punkte": 50, "bester_combo": 3}},
+		"schiff": "falke", "schiffe": {"falke": {"ausbau": {"tempo": 2}, "lack": 4, "lacke": [0, 4]}}}]
+	Spielstand.sichern()
+	Spielstand.profile = []
+	Spielstand._ready()
+	var d: Dictionary = Spielstand.daten()
+	_soll(Spielstand.schiff() == "falke" and Spielstand.lack("falke") == 4 and Spielstand.mission("mond") == {"mal": 3} and not d.has("guthaben") and not d.has("schiffe"), "Ein alter Spielstand bleibt ohne Punkte und Credits erhalten")
+	var f := _flug(5, "mars", Spielstand.zwischenstand("mars"))
+	_soll((f.welt as Missionsflug).abschnitt == 1, "Ein alter Zwischenstand laesst sich fortsetzen")
+	_haupt.menue()
 	Spielstand.profile = vorher
 	Spielstand.sichern()
 
@@ -931,7 +924,7 @@ func _bis(f: Seite, sekunden: float) -> void:
 
 
 func _saturnfotos(was: String) -> void:
-	Einstellungen.cockpit = was.ends_with("cockpit")
+	Einstellungen.ansicht = int(was.ends_with("innen"))
 	if was == "saturn1":
 		_haupt.oeffnen(load("res://seiten/einweisung.gd").new())
 		await _foto("einweisung", false)
@@ -977,13 +970,13 @@ func _saturnfotos(was: String) -> void:
 				await _foto("b2", true)
 				Einstellungen.stereo = false
 				_haupt.stereo.anwenden()
-	Einstellungen.cockpit = false
+	Einstellungen.ansicht = 0
 
 
 func _flugfotos() -> void:
-	# Looping ueber den Saturnringen, aussen und im Cockpit
-	for cockpit: bool in [false, true]:
-		Einstellungen.cockpit = cockpit
+	# Looping ueber den Saturnringen, aussen und mit freiem Blick
+	for innen: bool in [false, true]:
+		Einstellungen.ansicht = int(innen)
 		var l := _flug(5, "saturn", {"abschnitt": 1})
 		l.welt.automatik = false
 		l.welt.vorspann_ueberspringen()
@@ -992,10 +985,10 @@ func _flugfotos() -> void:
 			l.welt.eingabe = Vector2(0, 1) if i > 300 else Vector2.ZERO
 			l._process(1.0 / 60.0)
 			if i > 300 and i % 60 == 0:
-				await _foto("looping_%s_%d" % ["innen" if cockpit else "aussen", i / 60], false)
-	Einstellungen.cockpit = false
+				await _foto("looping_%s_%d" % ["innen" if innen else "aussen", i / 60], false)
+	Einstellungen.ansicht = 0
 	for ansicht in 2:
-		Einstellungen.cockpit = ansicht == 1
+		Einstellungen.ansicht = ansicht
 		Einstellungen.stereo = false
 		var f := _flug(7)
 		var t := 0.0
@@ -1013,7 +1006,7 @@ func _flugfotos() -> void:
 		await _foto("flug%d" % ansicht, true)
 		Einstellungen.stereo = false
 		_haupt.stereo.anwenden()
-	Einstellungen.cockpit = false
+	Einstellungen.ansicht = 0
 
 
 func _fotos() -> void:
@@ -1035,6 +1028,10 @@ func _fotos() -> void:
 			if n == "info" or n == "ergebnis":
 				_haupt.seite.aktion("rechts")
 				await _foto(n + "_2", stereo)
+			if n == "hangar": # Eins nach links: die Racedrohne
+				_haupt.seite.aktion("links")
+				await _foto("hangar_drohne", stereo)
+				_haupt.seite.aktion("rechts")
 		var u: Seite = load("res://seiten/update.gd").new()
 		u.quelle = "http://127.0.0.1:9/" # Kein echter Zugriff, die Zustaende setzt die Pruefung selbst.
 		u.meine_version = "0.1.22"
@@ -1145,7 +1142,9 @@ func _frei(orte: PackedStringArray) -> void:
 			_soll(w.ebene < 0 and w._wechsel < 0.0 and w.tempo < 15.0, "%s: haelt davor an (%s) und taucht nicht von allein ein" % [name_, w.tempo_jetzt()])
 			var tat: String = "" if w.ok_tat().is_empty() else w.ok_tat()[0]
 			Eingabe.controller = true
-			_soll(w.auftrag().begins_with("A: ") and w.auftrag().ends_with("Menütaste: Auswahl"), "  oben steht: %s" % w.auftrag())
+			if k == 0:
+				var texte: Array = f._hud.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text != "").map(func(l: Label) -> String: return l.text)
+				_soll(texte.size() <= 5 and texte.all(func(x: String) -> bool: return not ":" in x and x.length() < 42), "  Anzeige ohne Hilfetexte: %s" % " | ".join(PackedStringArray(texte)))
 			f._ok_kurz()
 			Eingabe.controller = false
 			_soll(tat == "hinab:%d" % k and w._wechsel >= 0.0 and f._auswahl == null, "%s: OK taucht ein (%s)" % [name_, tat])
@@ -1626,7 +1625,6 @@ func _sternflug(x: PackedStringArray, bilder: bool) -> void:
 		_haupt.menue()
 
 
-## Alle drei Ansichten, das Cockpit bei verschiedenem Licht und in 3D: Schiff,Schiff ...
 ## Zeigen die Pfeile am Bildrand in jeder Lage zu allem, was nicht im Bild ist, ohne sich zu verdecken?
 func _pfeile(orte: PackedStringArray, bilder: bool) -> void:
 	print("Pfeile am Bildrand")
@@ -1638,13 +1636,12 @@ func _pfeile(orte: PackedStringArray, bilder: bool) -> void:
 		var falsch := PackedStringArray()
 		var eng := 0
 		var viele := 0
-		for ansicht in 3:
+		for ansicht in 2:
 			Einstellungen.ansicht = ansicht
 			for i in 12:
 				_frei_zeigen(f, Vector3(sin(i * 2.4), sin(i * 1.7) * 0.6, cos(i * 2.4)).normalized())
 				_frei_bis(f, func() -> bool: return false, 1.5)
 				var blick: Basis = _haupt.stereo.global_basis
-				var unten := -0.40 if w._cockpit.visible else -0.86
 				var da := 0
 				var kaesten: Array[Rect2] = []
 				for z in w._pfeil_ziele:
@@ -1652,7 +1649,7 @@ func _pfeile(orte: PackedStringArray, bilder: bool) -> void:
 					var hin: Vector3 = ((w.koerper[z[1]]["ort"] as Vector3) - w.wo()).normalized() if z[0] == "k" else w._richtung_zu(z[1])
 					var v: Vector3 = blick.inverse() * hin
 					var s: Array = pf._stand.get(name_, [Vector2.ZERO, 0.0])
-					var mitten := v.z < -0.05 and absf(v.x / v.z) < 1.6 * 0.4663 and -v.y / v.z < 0.9 * 0.4663 and -v.y / v.z > unten * 0.4663
+					var mitten := v.z < -0.05 and absf(v.x / v.z) < 1.6 * 0.4663 and -v.y / v.z < 0.9 * 0.4663 and -v.y / v.z > -0.9 * 0.4663
 					if mitten and s[1] > 0.0:
 						falsch.append("%s ist im Bild und hat einen Pfeil" % name_)
 					elif s[1] > 0.0:
@@ -1663,9 +1660,9 @@ func _pfeile(orte: PackedStringArray, bilder: bool) -> void:
 						falsch.append("%s liegt hinten und hat keinen Pfeil" % name_)
 				for k in Randpfeile.ANZAHL:
 					if pf._pfeile.get_instance_color(k).a > 0.0:
-						var o: Vector3 = blick.inverse() * pf._namen.get_instance_transform(k).origin / Randpfeile.WEIT / Randpfeile.TAN
-						kaesten.append(Rect2(o.x - 0.05, o.y - 0.03, 0.10, 0.06))
-						if absf(o.x) > 1.7 or absf(o.y) > 0.93:
+						var o: Vector3 = blick.inverse() * (pf.basis * pf._namen.get_instance_transform(k).origin) / Randpfeile.WEIT / Randpfeile.TAN
+						kaesten.append(Rect2(o.x - 0.05, o.y - 0.022, 0.10, 0.044))
+						if absf(o.x) > 1.75 or absf(o.y) > 0.97:
 							falsch.append("Name ausserhalb: %s" % o)
 				for a in kaesten.size():
 					for b in a:
@@ -1675,6 +1672,12 @@ func _pfeile(orte: PackedStringArray, bilder: bool) -> void:
 					await _foto("pf_%s_%d_%d" % [id, ansicht, i], false)
 		Einstellungen.ansicht = 0
 		_soll(falsch.is_empty() and eng == 0 and viele >= 3, "%s: bis zu %d Pfeile, %d verdeckt %s" % [id, viele, eng, falsch.slice(0, 4)])
+		f._knopf("y")
+		_frei_bis(f, func() -> bool: return false, 0.1)
+		_soll(not Einstellungen.pfeile and not pf.visible and Einstellungen.ansicht == 0, "Y blendet die Pfeile aus")
+		f._knopf("y")
+		_frei_bis(f, func() -> bool: return false, 0.1)
+		_soll(Einstellungen.pfeile and pf.visible, "Y blendet sie wieder ein")
 		_haupt.menue()
 
 
@@ -1833,51 +1836,72 @@ func _anzeige_neu(f: Seite) -> void:
 	_haupt.stereo.ui_neu(3)
 
 
-## Der weiche Rand des Cockpits muss nach allem Durchsichtigen draussen kommen, sonst sieht er dort wie eine Treppe aus.
-func _cockpitrand(orte: PackedStringArray) -> void:
-	for z: String in orte:
-		var f := _frei_neu(z.get_slice("+", 0))
-		var w: Erkundung = f._erkunden
-		Einstellungen.ansicht = 1
-		_frei_bis(f, func() -> bool: return false, 8.0)
-		if z.contains("+"):
-			_frei_waehlen(f, "hinab:0")
-			_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 20.0)
-		else: # Das Helle soll hinter dem Pult liegen.
-			var hin := ((w.koerper[0]["ort"] as Vector3) - w.ort).normalized()
-			_frei_zeigen(f, hin.rotated(hin.cross(Vector3.UP).normalized(), 0.22))
-		var hoechster := -999
-		var wer := ""
-		for k: Node in w.find_children("*", "GeometryInstance3D", true, false):
-			var g := k as GeometryInstance3D
-			if g.is_visible_in_tree() and g.material_override != null and not w._cockpit.is_ancestor_of(g) and not g.material_override.shader.resource_path.get_file().get_basename() in ["marke", "randpfeil", "schild_vorn"] and g.material_override.render_priority > hoechster:
-				hoechster = g.material_override.render_priority
-				wer = g.material_override.shader.resource_path.get_file()
-		_soll(hoechster < Flugwelt.COCKPIT_RANG and hoechster > -999, "%s: Cockpitrand liegt vor allem draussen (dort hoechstens %d, %s)" % [z, hoechster, wer])
-		await _foto("cr_%s" % z.replace("+", "_"), false)
-		Einstellungen.ansicht = 0
-		_haupt.menue()
+## Wie lange der Spielteil im freien Flug je Bild rechnet, ohne das Zeichnen. Zum Vergleich zweier Fassungen auf demselben Rechner.
+func _rechenzeit(ort: String) -> void:
+	var f := _frei_neu(ort)
+	_frei_bis(f, func() -> bool: return false, 8.0)
+	f._erkunden.gas_fest = 4
+	for an: bool in [true, false]:
+		Einstellungen.pfeile = an
+		var zeiten: Array[float] = []
+		for i in 1500:
+			f._erkunden.eingabe = Vector2(sin(i * 0.01), cos(i * 0.013))
+			var von := Time.get_ticks_usec()
+			f._process(1.0 / 60.0)
+			zeiten.append((Time.get_ticks_usec() - von) / 1000.0)
+		zeiten.sort()
+		print("RECHENZEIT %s, Pfeile %s: ueblich %.3f ms, langsamstes Hundertstel %.3f ms" % [ort, "an" if an else "aus", zeiten[750], zeiten[1485]])
+	Einstellungen.pfeile = true
+	_haupt.menue()
 
 
-## Laufen die Linien im Cockpit glatt? In jeder Schaerfe, 2D und 3D, das Schiff ein wenig in der Kurve.
-func _linien(schiffe: PackedStringArray) -> void:
-	for s in schiffe:
-		Spielstand.daten()["schiff"] = s
-		var f := _frei_neu("erde")
-		_frei_bis(f, func() -> bool: return false, 1.0)
-		Einstellungen.ansicht = 1
-		for drei in [false, true]:
-			Einstellungen.stereo = drei
-			_haupt.stereo.anwenden()
-			for stufe in ([0, 2, 4] if drei else [1, 2, 4, 6]):
-				_frei_bis(f, func() -> bool: return false, 0.1)
-				_haupt.stereo.stufe = stufe
-				await _foto("li_%s_%d" % [s, stufe], drei)
-		Einstellungen.stereo = false
-		_haupt.stereo.anwenden()
-		Einstellungen.ansicht = 0
-		_haupt.menue()
-	Spielstand.daten()["schiff"] = "pionier"
+## Umsehen mit der Brille: Stimmen Richtung und Mitte? Mit erfundenen Werten, denn eine Brille gibt es hier nicht.
+func _brille() -> void:
+	print("Umsehen mit der Brille")
+	var kopf := func(gier: float, nick: float, roll: float, nr: int) -> void:
+		var q := Basis.from_euler(Vector3(deg_to_rad(nick), deg_to_rad(gier), deg_to_rad(roll))).get_rotation_quaternion()
+		Geraet.probe_brille = PackedFloat32Array([Brille.VERBUNDEN, nr, q.w, q.x, q.y, q.z])
+	var f := _frei_neu("erde")
+	var w: Erkundung = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 2.0)
+	var nr := [0]
+	# Kopf halten: Die Werte kommen laufend neu, sonst gilt die Brille als weg.
+	var halten := func(gier: float, nick: float, roll: float) -> Basis:
+		for i in 12:
+			nr[0] += 1
+			kopf.call(gier, nick, roll, nr[0])
+			OS.delay_msec(60)
+			f._process(1.0 / 60.0)
+		return w.lage.inverse() * (_haupt.stereo.global_basis as Basis)
+	Einstellungen.ansicht = 1
+	var ohne: Basis = halten.call(140.0, 0.0, 0.0)
+	_soll(ohne.is_equal_approx(w.lage.inverse() * _haupt.stereo.global_basis) and (-ohne.z).z < -0.99, "Ausgeschaltet bleibt der Blick vorn")
+	Einstellungen.umsehen = true
+	Brille.abgleichen()
+	var b: Basis = halten.call(140.0, 0.0, 0.0)
+	_soll((-b.z).z < -0.99, "Wohin der Kopf am Anfang schaut, ist vorn (%s)" % -b.z)
+	b = halten.call(140.0 + 50.0, 0.0, 0.0)
+	_soll((-b.z).x < -0.7 and absf((-b.z).y) < 0.1, "Kopf nach links: Blick nach links (%s)" % -b.z)
+	await _foto("brille_links", false)
+	b = halten.call(140.0, 40.0, 0.0)
+	_soll((-b.z).y > 0.55 and absf((-b.z).x) < 0.1, "Kopf hoch: Blick nach oben (%s)" % -b.z)
+	b = halten.call(140.0, 0.0, 25.0)
+	_soll(b.x.y > 0.35 and (-b.z).z < -0.99, "Kopf geneigt: Bild geneigt (%s)" % b.x)
+	halten.call(140.0 + 80.0, 20.0, 0.0)
+	Eingabe.letzte_taste = 97
+	f.aktion("zurueck")
+	b = halten.call(140.0 + 80.0, 20.0, 0.0)
+	_soll(f._pause == null and absf((-b.z).x) < 0.1 and (-b.z).y > 0.28, "B stellt geradeaus, oben bleibt oben (%s)" % -b.z)
+	Eingabe.letzte_taste = 4
+	for i in 30: # Keine neuen Werte mehr: Brille abgezogen
+		OS.delay_msec(50)
+		f._process(1.0 / 60.0)
+	b = w.lage.inverse() * _haupt.stereo.global_basis
+	_soll((-b.z).z < -0.99, "Brille weg: Blick wieder vorn (%s)" % -b.z)
+	Einstellungen.umsehen = false
+	Einstellungen.ansicht = 0
+	Geraet.probe_brille = PackedFloat32Array()
+	_haupt.menue()
 
 
 func _ansichten(schiffe: PackedStringArray) -> void:
@@ -1886,13 +1910,12 @@ func _ansichten(schiffe: PackedStringArray) -> void:
 		var f := _frei_neu("erde")
 		var w: Erkundung = f._erkunden
 		_frei_bis(f, func() -> bool: return false, 1.0)
-		for i in 3:
-			_soll(Einstellungen.ansicht == i and w._schiff.visible == (i == 0) and w._cockpit.visible == (i == 1), "%s: %s" % [s, Einstellungen.ANSICHTEN[i]])
+		for i in 2:
+			_soll(Einstellungen.ansicht == i and w._schiff.visible == (i == 0), "%s: %s" % [s, Einstellungen.ANSICHTEN[i]])
 			await _foto("an_%s_%d" % [s, i], false)
 			f._knopf("lb")
 			_frei_bis(f, func() -> bool: return false, 0.1)
 		_soll(Einstellungen.ansicht == 0, "wieder von vorn")
-		Einstellungen.ansicht = 1
 		var hin: Vector3 = w.himmel.sonne
 		for x: Array in [["links", 1.0], ["rechts", -1.0], ["hinten", PI]]:
 			_frei_zeigen(f, hin.rotated(w.lage.y.normalized(), -x[1]))
@@ -1904,7 +1927,7 @@ func _ansichten(schiffe: PackedStringArray) -> void:
 			await _foto("an_%s_3d" % s, true)
 			Einstellungen.stereo = false
 			_haupt.stereo.anwenden()
-			Einstellungen.ansicht = 2
+			Einstellungen.ansicht = 1
 			_frei_waehlen(f, "warp:mond")
 			_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 20.0)
 			_frei_waehlen(f, "hinab:0")
@@ -2173,8 +2196,8 @@ func _frei_zeigen(f: Seite, hin: Vector3) -> void:
 
 
 ## Orte paarweise: von, nach. Bilder vom Anvisieren, OK druecken und vom ganzen Warp.
-func _warpfotos(orte: PackedStringArray, cockpit: bool) -> void:
-	Einstellungen.cockpit = cockpit
+func _warpfotos(orte: PackedStringArray, innen: bool) -> void:
+	Einstellungen.ansicht = int(innen)
 	for i in range(0, orte.size() - 1, 2):
 		var f := _frei_neu(orte[i])
 		var w: Erkundung = f._erkunden
@@ -2205,7 +2228,7 @@ func _warpfotos(orte: PackedStringArray, cockpit: bool) -> void:
 		_frei_bis(f, func() -> bool: return false, 1.0)
 		await _foto("%s_99" % n, false)
 		_haupt.menue()
-	Einstellungen.cockpit = false
+	Einstellungen.ansicht = 0
 
 
 ## Von jedem Ort aus der Blick zur Sonne und zum Erdabbild: Sind die Namen lesbar und nicht uebereinander?
@@ -2281,8 +2304,8 @@ func _ruckeln(ort: String) -> void:
 	_haupt.menue()
 
 
-func _freifotos(orte: PackedStringArray, cockpit: bool) -> void:
-	Einstellungen.cockpit = cockpit
+func _freifotos(orte: PackedStringArray, innen: bool) -> void:
+	Einstellungen.ansicht = int(innen)
 	for id in orte:
 		var f := _frei_neu("mars" if id == "erde" else "erde")
 		var w: Erkundung = f._erkunden
@@ -2343,4 +2366,4 @@ func _freifotos(orte: PackedStringArray, cockpit: bool) -> void:
 			if k == 0:
 				await _foto("%s_%d_zurueck_%s" % [id, 4 + k, name_], false)
 		_haupt.menue()
-	Einstellungen.cockpit = false
+	Einstellungen.ansicht = 0

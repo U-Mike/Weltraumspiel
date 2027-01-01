@@ -3,8 +3,7 @@ extends Seite
 
 
 func start() -> void:
-	heim = "menue"
-	kopf("Quellen und Lizenzen", "Zurück: Hauptmenü")
+	kopf("Quellen und Lizenzen", "Zurück: Menü")
 	var z := [
 		["Erde, Wolken, Nacht", "NASA Earth Observatory, Blue Marble (R. Stöckli), Black Marble 2012 (mit NOAA)"],
 		["Mond", "NASA Scientific Visualization Studio, CGI Moon Kit (LRO)"],
@@ -19,10 +18,11 @@ func start() -> void:
 		["Andere Sterne", "HYG-Datenbank v4.1, D. Nash, CC BY-SA 4.0.  Open Exoplanet Catalogue, MIT"],
 		["Nebel (Hubble)", "NASA, ESA, Hubble Heritage, Robberto, Hester, Loll, O'Dell, Meixner, McCullough"],
 		["Nebel (Webb)", "NASA, ESA, CSA, STScI; Bild: J. DePasquale, A. Koekemoer, A. Pagan"],
+		["Umsehen mit der Brille", "Datenformat nach dem Projekt viture-v2, © Holger Bartnick, MIT-Lizenz"],
 		["Technik, Schrift", "Godot Engine, MIT-Lizenz, © Godot-Mitwirkende.  Open Sans, SIL Open Font License"],
-		["Schiffe, Musik, Klänge", "eigenes Werk, aus Formeln erzeugt.  Cockpits: gerechnet mit Blender"],
+		["Schiffe, Musik, Klänge", "eigenes Werk, aus Formeln erzeugt"],
 	]
 	for i in z.size():
-		text(z[i][0], Vector2(RAND, 152 + i * 48), 33, BLASS, 460)
-		text(z[i][1], Vector2(RAND + 470, 154 + i * 48), 30, TEXT, 1290)
+		text(z[i][0], Vector2(RAND, 150 + i * 45), 33, BLASS, 460)
+		text(z[i][1], Vector2(RAND + 470, 152 + i * 45), 30, TEXT, 1290)
 	text("Die NASA unterstützt oder empfiehlt dieses Spiel nicht. Vollständige Liste: CREDITS.md im Projekt auf GitHub.", Vector2(RAND, 885), 30, BLASS)

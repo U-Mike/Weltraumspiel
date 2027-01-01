@@ -226,7 +226,6 @@ func _probe_gefangen() -> void:
 	_hilfe = 0.0
 	_auftrieb = 1.6
 	_ruetteln = 1.0
-	_gutschreiben(400)
 	boost = minf(1.0, boost + 0.5)
 	Klang.effekt("bergung")
 	_effekte.blitz(ort - lage.z * 14.0, 16.0, zeit, 0.6, Color(0.5, 0.85, 1.0))
@@ -251,7 +250,7 @@ func _rover_schritt() -> void:
 	if not _rover.visible:
 		return
 	_blinken(_roverlicht)
-	if ort.distance_to(_rover.position) < 58.0 and _entdeckt("Eingeschneiter Rover", 1500):
+	if ort.distance_to(_rover.position) < 58.0 and _entdeckt("Eingeschneiter Rover"):
 		funk.emit("DR. LINDQVIST", "Unser verlorener Rover! Er ist über und über mit frischem Eisschnee bedeckt.")
 		Klang.effekt("signal")
 	if _rover.position.z > ort.z + 300.0:
@@ -318,7 +317,6 @@ func _tunnel_schritt(delta: float) -> void:
 	_blume_schritt()
 	_kugel.rotate_y(delta * 0.6)
 	if strecke.fertig() and ort.distance_to(_kugel.position) < 34.0:
-		_gutschreiben(800)
 		Klang.effekt("bergung")
 		_effekte.blitz(_kugel.position, 26.0, zeit, 0.8, Color(0.3, 1.0, 0.8))
 		_kugel.visible = false
@@ -341,7 +339,7 @@ func _bloecke(delta: float) -> void:
 
 
 func _blume_schritt() -> void:
-	if _blume.visible and ort.distance_to(_blume.position) < 19.0 and _entdeckt("Leuchtende Eisblume", 1500):
+	if _blume.visible and ort.distance_to(_blume.position) < 19.0 and _entdeckt("Leuchtende Eisblume"):
 		funk.emit("DR. LINDQVIST", "Was leuchtet denn da? So einen Kristall hat noch nie jemand gesehen. Vielleicht lebt hier unten doch etwas!")
 
 
@@ -430,9 +428,7 @@ func _ausbruch_schritt(delta: float) -> void:
 			_schild_leer()
 			_wasser_weg = weg + 180.0
 	if strecke.fertig():
-		var bonus := roundi(restzeit * 1500.0)
-		punkte += bonus
-		meldung.emit("Geschafft!   Vorsprung +%d" % bonus, "gut")
+		meldung.emit("Geschafft!", "gut")
 		_wechseln(_hinaus)
 
 
@@ -543,4 +539,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Fontänen aus Eis", [["Eisproben", "%d von %d" % [zaehler, PROBEN]], ["Vorsprung vor dem Wasser", "%d %%" % roundi(restzeit * 100.0)]], restzeit > 0.3, 2)
+	return _wertung("Fontänen aus Eis", [["Eisproben", "%d von %d" % [zaehler, PROBEN]], ["Vorsprung vor dem Wasser", "%d %%" % roundi(restzeit * 100.0)]], 2)

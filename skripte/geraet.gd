@@ -11,6 +11,8 @@ const VITURE_USB := 0x35CA
 var _modul: Object = null
 ## Nur fuer Pruefungen: ersetzt die echten Stickwerte.
 var probe_sticks := PackedFloat32Array()
+## Nur fuer Pruefungen: ersetzt die Werte der Brille.
+var probe_brille := PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -99,6 +101,26 @@ func stickwerte() -> PackedFloat32Array:
 			w[i] = Input.get_joy_axis(pads[0], i as JoyAxis)
 		w[6] = 1.0
 	return w
+
+
+## Beginnt oder beendet das Lesen der Kopfhaltung. Beim ersten Mal fragt Android nach Erlaubnis.
+func brille_lesen(an: bool) -> void:
+	if _modul != null:
+		_modul.call("brilleLesen", an)
+
+
+## Kopfhaltung: Zustand (siehe Brille.STATUS), Zaehler, Quaternion w x y z.
+func brillenwerte() -> PackedFloat32Array:
+	if not probe_brille.is_empty():
+		return probe_brille
+	var w := PackedFloat32Array()
+	if _modul != null:
+		w = _modul.call("brillenwerte")
+	return w if w.size() == 6 else PackedFloat32Array([1, 0, 1, 0, 0, 0])
+
+
+func brillenfehler() -> String:
+	return str(_modul.call("brillenfehler")) if _modul != null else ""
 
 
 func controller() -> String:

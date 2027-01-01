@@ -1,12 +1,13 @@
 extends Seite
-## Xbox-Controller: Belegung waehlen und die Sticks live pruefen. Liegt als Blatt ueber den Einstellungen.
+## Steuerung: Belegung waehlen und die Sticks live pruefen. Liegt als Blatt ueber den Einstellungen.
 
 const LISTE := [["stick_mode", "Stick-Belegung"], ["stick_ziehen", "Nase hoch"], ["empfindlichkeit", "Empfindlichkeit"],
-	["freier_flug", "Loopings, Rollen, Rückenflug"], ["stick_aufrichten", "Von allein aufrichten"], ["lenkhilfe", "Lenkhilfe zum Ziel"]]
-const OBEN := 212.0
-const HOEHE := 52.0
-const RADIUS := 118.0
-const MITTEN: Array[Vector2] = [Vector2(330, 735), Vector2(820, 735)]
+	["freier_flug", "Loopings, Rollen, Rückenflug"], ["stick_aufrichten", "Von allein aufrichten"], ["lenkhilfe", "Lenkhilfe zum Ziel"],
+	["hoch_umkehren", "Fernbedienung: oben und unten tauschen"], ["autofeuer", "Laser feuert von allein"]]
+const OBEN := 196.0
+const HOEHE := 43.0
+const RADIUS := 104.0
+const MITTEN: Array[Vector2] = [Vector2(330, 766), Vector2(790, 766)]
 
 var zurueck: Callable
 var _wahl := 0
@@ -28,24 +29,27 @@ func start() -> void:
 	grund.color = Color(0.015, 0.03, 0.065)
 	grund.size = size
 	add_child(grund)
-	kopf("Xbox-Controller", "Steuerkreuz: wählen und ändern     B oder Zurück: fertig")
+	kopf("Steuerung und Controller", "Steuerkreuz: wählen und ändern     B oder Zurück: fertig")
 	_status = text("", Vector2(RAND, 140), 36, BLASS)
 	_balken = ColorRect.new()
 	_balken.color = Color(0.10, 0.32, 0.48)
 	_balken.size = Vector2(BREITE, HOEHE)
 	add_child(_balken)
 	for i in LISTE.size():
-		_namen.append(text(LISTE[i][1], Vector2(RAND + 30, OBEN + i * HOEHE), 40, BLASS, 900))
-		_werte.append(text("", Vector2(RAND + 1000, OBEN + i * HOEHE), 40, TEXT, 680))
+		_namen.append(text(LISTE[i][1], Vector2(RAND + 30, OBEN + i * HOEHE), 35, BLASS, 900))
+		_werte.append(text("", Vector2(RAND + 1000, OBEN + i * HOEHE), 35, TEXT, 680))
 	for i in 2:
 		_kreis(MITTEN[i], RADIUS, Color(0.10, 0.18, 0.28), AKZENT)
 		_punkte.append(_kreis(MITTEN[i], 26.0, AKZENT, AKZENT))
 		for k in 2:
-			var l := text("", MITTEN[i] + Vector2(-240, -RADIUS - 58 if k == 0 else RADIUS + 8), 34, TEXT, 480)
+			var l := text("", MITTEN[i] + Vector2(-240, -RADIUS - 48 if k == 0 else RADIUS + 8), 30, TEXT, 480)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_texte.append(l)
-	text("LT: Boost     RT: Laser\nRB oder X: Impulswelle\nLB oder Y: Ansicht wechseln\nA: wie OK          B, Menü: Pause\nFreier Flug, Menü: Ziel wählen", Vector2(1140, 565), 38, TEXT, 720)
-	_knoepfe = text("", Vector2(1140, 880), 36, GUT, 720)
+	text("Freier Flug", Vector2(1090, 556), 32, AKZENT, 720)
+	text("LT: schneller      LB: Ansicht wechseln\nY: Pfeile zu den Zielen an und aus\nA: Warp, hinab, landen, abheben\nMenütaste (drei Striche): Ziel wählen\nB: Blick mit der Brille geradeaus stellen", Vector2(1090, 596), 31, TEXT, 760)
+	text("Missionen", Vector2(1090, 808), 32, AKZENT, 720)
+	text("LT: Boost     RT: Laser     RB: Impulswelle\nLB: Ansicht     B, Menü: Pause", Vector2(1090, 848), 31, TEXT, 760)
+	_knoepfe = text("", Vector2(1090, 940), 32, GUT, 720)
 	_zeichnen()
 
 

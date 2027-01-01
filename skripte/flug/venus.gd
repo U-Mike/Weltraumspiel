@@ -212,7 +212,6 @@ func _tanks_schritt(delta: float) -> void:
 			zaehler += 1
 			_hub = minf(1.0, _hub + 0.30)
 			_pause = 2.5
-			_gutschreiben(500)
 			boost = 1.0
 			Klang.effekt("bergung")
 			_effekte.blitz(_stadt.position, 22.0, zeit, 0.6, Color(0.3, 1.0, 0.7))
@@ -234,7 +233,6 @@ func _tanks_schritt(delta: float) -> void:
 		_tank_da = false
 		_am_haken = true
 		last = 0.88
-		_gutschreiben(200)
 		Klang.effekt("ring", 1.4)
 		meldung.emit("Tank am Haken!  Zurück zur Stadt", "gut")
 
@@ -292,7 +290,6 @@ func _tauch_schritt(delta: float) -> void:
 		_probe[_probe_nr].visible = false
 		_probe_nr += 1
 		_kuehlung = minf(1.0, _kuehlung + 0.35)
-		_gutschreiben(400)
 		boost = minf(1.0, boost + 0.5)
 		Klang.effekt("bergung")
 		meldung.emit("Gesteinsprobe %d von %d" % [_probe_nr, PROBEN], "gut")
@@ -348,10 +345,10 @@ func _vulkan_schritt(delta: float, bricht_aus: bool) -> void:
 
 func _sonde_schritt() -> void:
 	_blinken(_sondenlicht)
-	if ort.distance_to(_sonde.position) < 52.0 and _entdeckt("Alte Venussonde", 1500):
+	if ort.distance_to(_sonde.position) < 52.0 and _entdeckt("Alte Venussonde"):
 		funk.emit("DR. ADEYEMI", "Eine Landesonde aus dem letzten Jahrhundert! Damals hielt so eine hier unten kaum zwei Stunden durch.")
 	var m := _vulkan()
-	if Vector2(ort.x - m.x, ort.z - m.z).length() < 70.0 and ort.y < _boden.hoehe(m.x, m.z) + 125.0 and _entdeckt("Blick in den Krater", 1200):
+	if Vector2(ort.x - m.x, ort.z - m.z).length() < 70.0 and ort.y < _boden.hoehe(m.x, m.z) + 125.0 and _entdeckt("Blick in den Krater"):
 		funk.emit("DR. ADEYEMI", "Bist du verrückt? Du fliegst direkt über den Krater! Aber diese Bilder sind unglaublich.")
 
 
@@ -491,4 +488,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Über den gelben Wolken", [["Heliumtanks", "%d von %d" % [zaehler, TANKZAHL]], ["Kühlmittel übrig", "%d %%" % roundi(restzeit * 100.0)]], restzeit > 0.35, 2)
+	return _wertung("Über den gelben Wolken", [["Heliumtanks", "%d von %d" % [zaehler, TANKZAHL]], ["Kühlmittel übrig", "%d %%" % roundi(restzeit * 100.0)]], 2)

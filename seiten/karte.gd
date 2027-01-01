@@ -1,8 +1,7 @@
 extends Seite
-## Karte des Sonnensystems. Links und rechts waehlen einen Ort, OK oeffnet die Einweisung.
+## Missionen auf einer Karte des Sonnensystems. Links und rechts waehlen einen Ort, OK oeffnet die Einweisung.
 
 const EINWEISUNG := "res://seiten/einweisung.gd" # Nicht vorab laden, die Einweisung laedt schon diese Seite.
-const FARBEN: Array[Color] = [Color(0.45, 0.95, 0.55), Color(0.86, 0.55, 0.32), Color(0.80, 0.86, 0.92), Color(1.0, 0.82, 0.25)]
 
 var _himmel: Himmel
 var _planeten := {}
@@ -31,9 +30,7 @@ func start() -> void:
 	grund.position = Vector2(0, 700)
 	grund.size = Vector2(1920, 380)
 	add_child(grund)
-	text("Karriere", Vector2(RAND, 50), 64, AKZENT)
-	var s := text("%d Credits" % Spielstand.daten()["guthaben"], Vector2(1210, 62), 46, WARNUNG, 600)
-	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	text("Missionen", Vector2(RAND, 50), 64, AKZENT)
 	_ort = _mittig(722, 68, Color.WHITE)
 	_titel = _mittig(808, 46, AKZENT)
 	_stand = _mittig(872, 40, TEXT)
@@ -140,8 +137,8 @@ func _zeichnen() -> void:
 		_stand.text = "Angefangen.  Du kannst weiterfliegen: %s" % Karriere.abschnitte(id)[Spielstand.zwischenstand(id)["abschnitt"]]
 		farbe = WARNUNG
 	elif not m.is_empty():
-		_stand.text = "%s   %d Punkte" % ["Geschafft" if m["medaille"] == 0 else "Medaille: " + Spielstand.MEDAILLEN[m["medaille"]], m["punkte"]]
-		farbe = FARBEN[m["medaille"]]
+		_stand.text = "Geschafft"
+		farbe = GUT
 	else:
 		_stand.text = "Zum Üben, immer offen" if id == "orbit" else "Neue Mission"
 		farbe = GUT
@@ -150,7 +147,7 @@ func _zeichnen() -> void:
 	for i in _punkte.size():
 		var p: String = Karriere.LISTE[i]
 		var pm := Spielstand.mission(p)
-		var f := Color(0.18, 0.24, 0.34) if not Karriere.offen(p) else (Color(0.45, 0.62, 0.80) if pm.is_empty() else FARBEN[pm["medaille"]])
+		var f := Color(0.18, 0.24, 0.34) if not Karriere.offen(p) else (Color(0.45, 0.62, 0.80) if pm.is_empty() else GUT)
 		_punkte[i].color = f
 		_punkte[i].size.y = 18.0 if i == _wahl else 8.0
 		_punkte[i].position.y = 947.0 if i == _wahl else 952.0

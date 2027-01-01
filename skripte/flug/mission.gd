@@ -6,7 +6,7 @@ extends Flugwelt
 ## Nach jedem Abschnitt, damit die Mission dort fortgesetzt werden kann.
 signal zwischenstand(stand: Dictionary)
 
-const STAND: Array[String] = ["abschnitt", "punkte", "asteroiden", "kristalle", "zusammenstoesse", "flugzeit", "ringe_getroffen", "ringe_gesamt", "bester_combo", "entdeckungen", "restzeit", "reparaturen", "zaehler"]
+const STAND: Array[String] = ["abschnitt", "asteroiden", "kristalle", "zusammenstoesse", "flugzeit", "ringe_getroffen", "ringe_gesamt", "entdeckungen", "restzeit", "reparaturen", "zaehler"]
 
 var abschnitt := 0
 var reparaturen: int = [99, 3, 1][Einstellungen.schwierigkeit]
@@ -205,12 +205,11 @@ func _schild_leer() -> void:
 	meldung.emit("Notreparatur!" + ("  Noch %d möglich" % reparaturen if reparaturen < 50 else ""), "schlecht")
 
 
-func _entdeckt(name_: String, punkte_: int) -> bool:
+func _entdeckt(name_: String) -> bool:
 	if name_ in entdeckungen:
 		return false
 	entdeckungen.append(name_)
-	punkte += punkte_
-	meldung.emit("Entdeckung:  %s   +%d" % [name_, punkte_], "gut")
+	meldung.emit("Entdeckung:  %s" % name_, "gut")
 	Klang.effekt("ring", 1.5)
 	return true
 
@@ -247,21 +246,15 @@ func _ringanzeige() -> Array[String]:
 	return ["Ring  %d / %d" % [mini(strecke.naechster + 1, strecke.orte.size()), strecke.orte.size()], ""]
 
 
-## Ergebnis mit Medaille nach Ringquote, Zusammenstoessen und einer Zusatzbedingung fuer Gold.
-func _wertung(titel: String, zeilen: Array, gold: bool, funde: int) -> Dictionary:
+## Was am Ende auf der Tafel steht.
+func _wertung(titel: String, zeilen: Array, funde: int) -> Dictionary:
 	if gescheitert:
 		return {"titel": "Mission gescheitert", "grund": grund}
-	var quote := float(ringe_getroffen) / maxf(ringe_gesamt, 1.0)
-	var m := 1
-	if quote >= 0.75 and zusammenstoesse <= 8:
-		m = 2
-	if quote >= 0.9 and zusammenstoesse <= 3 and gold:
-		m = 3
-	var lohn := roundi((400 + [0, 100, 250, 500][m] + kristalle * 5 + entdeckungen.size() * 150) * [0.8, 1.0, 1.4][Einstellungen.schwierigkeit])
 	zeilen.insert(1, ["Ringe", "%d von %d" % [ringe_getroffen, ringe_gesamt]])
 	zeilen.insert(2, ["Zusammenstöße", str(zusammenstoesse)])
 	zeilen.append(["Entdeckungen", "%d von %d" % [entdeckungen.size(), funde]])
-	return {"titel": titel, "medaille": m, "lohn": lohn, "zeilen": zeilen}
+	zeilen.append(["Zeit", "%d:%02d Minuten" % [floori(flugzeit / 60.0), int(flugzeit) % 60]])
+	return {"titel": titel, "zeilen": zeilen}
 
 
 ## Koerper, der erst spaeter vorkommt: unsichtbar, aber schon beim Laden vorgezeichnet.

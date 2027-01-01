@@ -36,13 +36,7 @@ func start() -> void:
 	text((d["ort"] as String).to_upper(), Vector2(RAND, 60), 40, AKZENT)
 	text(d["titel"], Vector2(RAND, 105), 80, Color.WHITE, 1000)
 	text(d["text"], Vector2(RAND, 222), 36, TEXT, 940)
-	var m := Spielstand.mission(mission)
-	var bisher := "Noch nicht geflogen"
-	if not m.is_empty():
-		bisher = "Bisher:  %s,  %d Punkte" % [Spielstand.MEDAILLEN[m["medaille"]], m["punkte"]]
-	if mission == "orbit":
-		bisher = "Rekord:  %d Punkte" % int(haupt.ergebnisse.get("rekord", 0))
-	text(bisher + "\nSchiff:  %s        Guthaben:  %d Credits" % [Schiffe.DATEN[Spielstand.daten()["schiff"]]["name"], Spielstand.daten()["guthaben"]], Vector2(RAND, 486), 36, WARNUNG, 900)
+	text("%s\nSchiff:  %s" % ["Schon geschafft" if Karriere.geschafft(mission) else "Noch nicht geschafft", Schiffe.DATEN[Spielstand.schiff()]["name"]], Vector2(RAND, 486), 36, WARNUNG, 900)
 	for i in 4:
 		_zeilen.append(text("", Vector2(RAND, 600 + i * 74), 52, BLASS, 1100))
 	if Eingabe.controller:

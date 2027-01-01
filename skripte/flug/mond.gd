@@ -168,7 +168,6 @@ func _geweckt() -> void:
 	_da = false
 	_pause = 1.2
 	zaehler += 1
-	_gutschreiben(300)
 	boost = minf(1.0, boost + 0.4)
 	Klang.effekt("bergung")
 	Klang.effekt("signal", 1.2)
@@ -192,7 +191,6 @@ func _sonder_treffer(nr: int) -> void:
 	_effekte.blitz(s.ort, 12.0, zeit)
 	_effekte.splittern(s.ort, s.radius, 12, zeit)
 	Klang.effekt("explosion_gross", 1.1, -2.0)
-	_gutschreiben(100)
 	felder.kristall(s.ort + Vector3.UP * 4.0, 1)
 	if not _steine_da():
 		meldung.emit("Station liegt frei!", "gut")
@@ -226,7 +224,6 @@ func _drohne_schritt(delta: float) -> void:
 		_drohne.position = ort + _kurs_jetzt() * Vector3(0, 0, -200.0)
 		_drohne_gier = _gier
 	if _funkstand >= 1.0:
-		_gutschreiben(600)
 		Klang.effekt("bergung")
 		meldung.emit("Drohne unter Kontrolle!", "gut")
 		funk.emit("BASIS LUNA", "Ich hab sie! Sie fliegt jetzt brav nach Hause.")
@@ -261,11 +258,11 @@ func _ring(nr: int, wo: Vector3) -> void:
 
 
 func _entdeckungen_suchen(delta: float) -> void:
-	if _lander_da and ort.distance_to(_lander.position) < 55.0 and _entdeckt("Altes Landegerät", 1500):
+	if _lander_da and ort.distance_to(_lander.position) < 55.0 and _entdeckt("Altes Landegerät"):
 		funk.emit("BASIS LUNA", "Eine Landestufe aus der Zeit der ersten Mondflüge! Ohne Wind liegt hier jede Spur noch wie am ersten Tag.")
 	_tief = _tief + delta if ort.y - gelaende.hoehe(ort.x, ort.z) < 13.0 and _unten > 3.0 else 0.0
 	if _tief > 4.0:
-		_entdeckt("Staubflieger: 4 Sekunden im Tiefflug", 800)
+		_entdeckt("Staubflieger: 4 Sekunden im Tiefflug")
 
 
 # ---------------------------------------------------------------- Kamera und Anzeige
@@ -327,4 +324,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Stille Signale", [["Messstationen", "%d von %d" % [zaehler, STATIONENZAHL]]], true, 2)
+	return _wertung("Stille Signale", [["Messstationen", "%d von %d" % [zaehler, STATIONENZAHL]]], 2)

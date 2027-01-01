@@ -217,7 +217,6 @@ func _diamanten_schritt(delta: float) -> void:
 			funk.emit("DR. FALK", "Schon die Hälfte! So ein Regen fällt hier vielleicht seit Milliarden Jahren.")
 		if zaehler >= _diamantziel:
 			restzeit = _dauer
-			_gutschreiben(600)
 			meldung.emit("Alle Diamanten eingesammelt!", "gut")
 			_geschafft()
 			return
@@ -300,7 +299,6 @@ func _auge_schritt(delta: float) -> void:
 		if ort.distance_to(_boje.position) < 24.0:
 			_geholt = true
 			_boje.scale = Vector3.ONE
-			_gutschreiben(600)
 			Klang.effekt("bergung")
 			_effekte.blitz(_boje.position, 18.0, zeit, 0.6, Color(1.0, 0.7, 0.3))
 			meldung.emit("Wetterstation am Haken!", "gut")
@@ -337,9 +335,7 @@ func _auge_schritt(delta: float) -> void:
 	if strecke.fertig():
 		_auge = maxf(_auge, 0.0)
 		restzeit = _auge
-		var bonus := roundi(_auge * 2000.0)
-		punkte += bonus
-		meldung.emit("Geschafft!   Vorsprung +%d" % bonus, "gut")
+		meldung.emit("Geschafft!", "gut")
 		funk.emit("DR. FALK", "Unglaublich! Jetzt können wir jeden Sturm vorhersagen. Danke, Pilot!")
 		last = 1.0
 		_steigflug_beginnen()
@@ -350,7 +346,7 @@ func _auge_schritt(delta: float) -> void:
 func _verstecke_schritt(delta: float) -> void:
 	if _riese.visible:
 		_riese.rotate_y(delta * 0.4)
-		if ort.distance_to(_riese.position) < 34.0 and _entdeckt("Der Riesendiamant", 1500):
+		if ort.distance_to(_riese.position) < 34.0 and _entdeckt("Der Riesendiamant"):
 			funk.emit("DR. FALK", "Der ist ja so groß wie ein Haus! Den lassen wir lieber, wo er ist. Aber das glaubt uns keiner.")
 			_effekte.blitz(_riese.position, 26.0, zeit, 0.8, Color(0.8, 0.95, 1.0))
 		if _vorbei(_riese.position, 300.0):
@@ -363,7 +359,7 @@ func _verstecke_schritt(delta: float) -> void:
 		_kugelblitz.scale = Vector3.ONE * (5.0 + sin(zeit * 13.0) * 0.6)
 		_kugelblitz.position.y += sin(zeit * 0.9) * 4.0 * delta
 		_kugelschein.scale = Vector3.ONE * (5.0 + sin(zeit * 17.0))
-		if ort.distance_to(_kugelblitz.position) < 42.0 and _entdeckt("Kugelblitz", 1500):
+		if ort.distance_to(_kugelblitz.position) < 42.0 and _entdeckt("Kugelblitz"):
 			funk.emit("DR. FALK", "Ein Kugelblitz! Über so etwas streiten Forscher seit Jahrhunderten. Und du fliegst einfach daran vorbei!")
 			boost = 1.0
 			Klang.effekt("impuls", 1.4)
@@ -451,4 +447,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Sturm am Rand", [["Diamanten", "%d von %d" % [zaehler, _diamantziel]], ["Vorsprung vor dem Sturm", "%d %%" % roundi(restzeit * 100.0)]], restzeit > 0.45, 2)
+	return _wertung("Sturm am Rand", [["Diamanten", "%d von %d" % [zaehler, _diamantziel]], ["Vorsprung vor dem Sturm", "%d %%" % roundi(restzeit * 100.0)]], 2)

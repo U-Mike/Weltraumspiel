@@ -86,19 +86,20 @@ foto 1_menue 2; laeuft Start
 seite() { warte_auf "SEITE-SICHTBAR $1" "${2:-1}" 60; } # $1 = Seite, $2 = zum wievielten Mal
 # Erst die Mond-Mission (2D), sie ist beim ersten Start auf der Karte vorgewaehlt. Der Emulator schafft nur wenige
 # Bilder je Sekunde, darum dauert der Vorspann lange.
-taste 20 23; seite karte; foto 2_karte 3; laeuft Karte
+taste 20 20 23; seite karte; foto 2_karte 3; laeuft Karte
 taste 23; seite einweisung; foto 2_einweisung 2; laeuft Einweisung
 taste 23; seite flug; foto 3_vorspann 4; foto 4_vorspann 20
 taste 23; foto 5_flug 25; laeuft Vorspann # OK ueberspringt den Rest des Vorspanns.
 adb shell input keyevent --longpress 23; taste 21 21 19 23; foto 6_flug 8; laeuft Lenken
-taste 4; warte_auf PAUSE-AN 1 20; taste 20 23; foto 7_pause 2; taste 4; foto 8_cockpit 3; laeuft Cockpit
-taste 4; warte_auf PAUSE-AN 2 20; taste 19 23; seite einweisung 2; taste 4; seite karte 2
+taste 4; warte_auf PAUSE-AN 1 20; taste 20 23; foto 7_pause 2; taste 4; foto 8_freier_blick 3; laeuft "Freier Blick"
+taste 4; warte_auf PAUSE-AN 2 20; taste 20 23 19 19 23 # Ansicht zurueck, dann verlassen
+seite einweisung 2; taste 4; seite karte 2
 # Auf der Karte eins nach links: Erde. Kurz in den Erdorbit.
 taste 21; sleep 3; taste 23; seite einweisung 3; taste 23; seite flug 2; foto 9_erdorbit 6; laeuft Erdorbit
 taste 4; warte_auf PAUSE-AN 3 20; taste 19 23; seite einweisung 4; taste 4; seite karte 3; taste 4; seite hauptmenue 2
-taste 20 23; seite hangar; taste 22; foto 9_hangar 3; laeuft Hangar; taste 4; seite hauptmenue 3
-taste 20 20 20 23; seite diagnose
-taste 20 23; seite info; foto 10_info 1; laeuft Geraete-Infos; taste 4
+taste 19 23; seite hangar; taste 21; foto 9_hangar 3; laeuft Hangar; taste 4; seite hauptmenue 3 # eins nach links: die Racedrohne
+taste 20 20 20 23; seite optionen; taste 19 23; seite diagnose
+taste 20 20 23; seite info; foto 10_info 1; laeuft Geraete-Infos; taste 4
 taste 20 23; seite tasten; taste 19 20 21 22 23 82; foto 11_tasten 1; laeuft Tasten-Test
 # Diese Seite verlaesst man nur durch langes Halten, das "input" nicht kann. Darum Neustart.
 adb shell am force-stop "$paket"
@@ -122,8 +123,8 @@ taste 82; warte_auf AUSWAHL-AN 9 20; nimm -2; warte_auf GALAXIE-AN 1 20; taste 1
 taste 23; warte_auf "WARP g_" 1 30; warte_auf "ANGEKOMMEN g_" 1 300; foto 54_erfundener_stern 12; laeuft "Erfundener Stern"
 taste 82; warte_auf AUSWAHL-AN 10 20; nimm -3; warte_auf "WARP aussen" 1 30; warte_auf "ANGEKOMMEN aussen" 1 300; foto 55_von_aussen 12; laeuft "Blick von aussen"
 taste 4; warte_auf PAUSE-AN 4 20; taste 19 23; seite hauptmenue 5
-taste 20 20 20 20 20 23; warte_auf "SEITE-SICHTBAR diagnose" 3 60
-taste 20 20 20 23; seite sensoren; foto 12_sensoren 2; laeuft Sensoren; taste 4
+taste 20 20 20 20 23; seite optionen 2; taste 19 23; seite diagnose 3
+taste 20 20 20 20 23; seite sensoren; foto 12_sensoren 2; laeuft Sensoren; taste 4
 taste 20 23; seite brille; laeuft Brille; taste 4
 taste 20 23; seite testbild; taste 23; foto 13_testbild_3d 3; laeuft 3D-Testbild; taste 4
 taste 20 23; warte_auf "LEISTUNG-STUFE 3" 1 90; foto 14_leistung_3d 1
@@ -135,8 +136,8 @@ adb forward tcp:18080 tcp:8080
 curl -sS -m 20 http://127.0.0.1:18080/ > "$ziel/bericht.html"
 grep -q "LEISTUNG" "$ziel/bericht.html" || { echo "FEHLER: Bericht im WLAN fehlt"; exit 1; }
 echo "--- Bericht:"; sed -n '/<textarea/,/<\/textarea/p' "$ziel/bericht.html" | cut -c1-200
-taste 4
-taste 4; sleep 2
+taste 4; sleep 1; taste 4; seite optionen 3
+taste 4; seite hauptmenue 6
 taste 4 4; sleep 3
 if adb shell pidof "$paket" > /dev/null; then echo "Hinweis: Prozess nach Beenden noch vorhanden"; else echo "App sauber beendet"; fi
 
@@ -145,7 +146,10 @@ echo "--- Controller"
 adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null; warte_auf APP-BEREIT 3 90
 python3 werkzeuge/controller_nachbilden.py > "$ziel/controller.json"
 adb push "$ziel/controller.json" /data/local/tmp/c.json > /dev/null
-taste 20 20 20 20 23; seite optionen; taste 19 19 19 19 19 19 23; warte_auf BLATT-CONTROLLER 1 20
+taste 20 20 20 20 23; seite optionen 4
+# Umsehen mit der Brille: Hier gibt es keine, aber Suchen und Beenden muessen gehen.
+taste 20 20 20 20 20 20 22; foto 31_umsehen 4; laeuft Umsehen; taste 22
+taste 20 20 20 20 20 20 23; warte_auf BLATT-CONTROLLER 1 20
 timeout 90 adb shell "hid /data/local/tmp/c.json" > "$ziel/hid.txt" 2>&1 &
 hid_nr=$!
 sleep 8; adb shell dumpsys input > "$ziel/eingabe.txt"
@@ -184,7 +188,7 @@ echo "--- Update"
 code() { adb shell dumpsys package "$paket" | grep -oE "versionCode=[0-9]+" | head -1 | cut -d= -f2; }
 starten() { adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null; }
 starten; warte_auf APP-BEREIT 4 90
-taste 20 20 20 20 23; seite optionen 2; taste 19 23
+taste 20 20 20 20 23; seite optionen 5; taste 19 19 23
 # Fehlt dem Testrechner kurz das Netz, sucht OK noch einmal, wie auf dem Geraet. Spaetestens danach muss es klappen.
 for i in 1 2 3; do
 	warte_auf "UPDATE-AKTUELL\|UPDATE-FEHLER" "$i" 90
@@ -224,7 +228,7 @@ adb uninstall "$paket" > /dev/null
 adb install "$veraltet"
 adb logcat -c
 starten; warte_auf APP-BEREIT 1 90
-taste 20 20 20 20 23; seite optionen; taste 19; foto 19_optionen 2; taste 23
+taste 20 20 20 20 23; seite optionen; taste 19 19; foto 19_optionen 2; taste 23
 warte_auf UPDATE-GEFUNDEN 1 60; foto 20_gefunden 1
 taste 23; foto 21_laedt 6; warte_auf UPDATE-BEREIT 1 600; foto 22_bereit 1
 python3 - "$apk" "$neue_version" > "$netz/neueste.json" <<'PY'
@@ -247,7 +251,7 @@ fi
 # Hier abbrechen, wie jemand, bei dem sich das Spiel dabei geschlossen hat. Die geladene Datei muss noch da sein.
 adb shell input keyevent 3; adb shell am force-stop "$paket"; sleep 2
 starten; warte_auf APP-BEREIT 2 90
-taste 20 20 20 20 23; seite optionen 3; taste 19 23; warte_auf UPDATE-BEREIT 3 60
+taste 20 20 20 20 23; seite optionen 3; taste 19 19 23; warte_auf UPDATE-BEREIT 3 60
 echo "Vorher: Version $(code)"
 taste 23; foto 26_dialog 6; knopf || { foto 98_dialog_fehlt 0; echo "FEHLER: Androids Dialog kam nicht"; exit 1; }
 foto 28_installiert 12

@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled;
-// Schiff, Cockpit und Station. Farbe und vorberechnete Schatten stecken in den Eckpunkten.
+// Schiff und Station. Farbe und vorberechnete Schatten stecken in den Eckpunkten.
 // Alpha: 0 = matt, 0.5 = glaenzend, 0.6 = Hauptlack, 0.7 = Zierlack, 1 = leuchtet selbst.
 #include "res://shader/licht.gdshaderinc"
 
@@ -15,7 +15,7 @@ varying mediump vec3 grund;
 varying mediump vec3 zusatz;
 varying mediump float s_;
 
-// Fast alles je Eckpunkt, denn Cockpit und Schiff fuellen einen grossen Teil des Bilds.
+// Fast alles je Eckpunkt, denn das Schiff fuellt einen grossen Teil des Bilds.
 void vertex() {
 	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);

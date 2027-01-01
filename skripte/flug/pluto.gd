@@ -224,7 +224,6 @@ func _feuer_schritt() -> void:
 		return
 	_leuchten[zaehler].visible = true
 	_effekte.blitz(q + Vector3.UP * 12.0, 24.0, zeit, 0.8, Color(1.0, 0.80, 0.45))
-	_gutschreiben(400)
 	boost = minf(1.0, boost + 0.5)
 	Klang.effekt("bergung", pow(2.0, [0, 2, 4, 7, 9, 12][zaehler] / 12.0))
 	zaehler += 1
@@ -290,7 +289,6 @@ func _sonder_treffer(nr: int) -> void:
 	var z := sonderziele[nr]
 	if z.leben > 0.0:
 		return
-	_gutschreiben(500)
 	_effekte.blitz(z.ort, 32.0, zeit, 0.7, Color(0.6, 0.85, 1.0))
 	_effekte.splittern(z.ort, 8.0, 18, zeit, _hin * _komet.tempo * 0.6)
 	Klang.effekt("explosion_gross", 0.8, 1.0)
@@ -307,8 +305,6 @@ func _sonder_treffer(nr: int) -> void:
 
 
 func _komet_besiegt() -> void:
-	var bonus := roundi(restzeit) * 40
-	punkte += bonus
 	_ende_komet = 3.4
 	zeitlupe = 0.22
 	_ruetteln = 1.0
@@ -324,7 +320,7 @@ func _komet_besiegt() -> void:
 	Klang.effekt("impuls", 0.6)
 	for i in Felder.KRISTALLE:
 		felder.kristall(_komet.position, 1)
-	meldung.emit("Komet zerstört!   Zeitbonus +%d" % bonus, "gut")
+	meldung.emit("Komet zerstört!", "gut")
 
 
 # ---------------------------------------------------------------- Truemmer
@@ -421,7 +417,6 @@ func _teil_getroffen(i: int) -> void:
 	if z.leben > 0.0:
 		return
 	_teil_weg(i)
-	_gutschreiben(300)
 	boost = minf(1.0, boost + 0.3)
 	_effekte.blitz(z.ort, 42.0, zeit, 0.7)
 	_effekte.splittern(z.ort, 9.0, 16, zeit)
@@ -504,10 +499,10 @@ func _abspann(ende: Transform3D) -> Transform3D:
 func _verstecke_schritt() -> void:
 	if _kapsel.visible:
 		_blinken(_kapsellicht)
-		if ort.distance_to(_kapsel.position) < 60.0 and _entdeckt("Die goldene Zeitkapsel", 1500):
+		if ort.distance_to(_kapsel.position) < 60.0 and _entdeckt("Die goldene Zeitkapsel"):
 			funk.emit("ZENTRALE", "Eine Zeitkapsel mit Musik und Grüßen von der Erde! Jemand war schon vor uns hier und hat sie versteckt.")
 			Klang.effekt("signal", 1.2)
-	if _vulkan.visible and Vector2(ort.x - _vulkan_ort.x, ort.z - _vulkan_ort.z).length() < 38.0 and ort.y < _vulkan_ort.y + 170.0 and _entdeckt("Ein Vulkan aus Eis", 1200):
+	if _vulkan.visible and Vector2(ort.x - _vulkan_ort.x, ort.z - _vulkan_ort.z).length() < 38.0 and ort.y < _vulkan_ort.y + 170.0 and _entdeckt("Ein Vulkan aus Eis"):
 		funk.emit("ZENTRALE", "Ein Eisvulkan, und er ist wach! Er spuckt keinen Feuerstein, sondern matschiges Eis. Unfassbar!")
 
 
@@ -600,4 +595,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Das ferne Herz", [["Lichter beschützt", "%d von %d" % [TEILE - _verloren, TEILE]], ["Zeit bis zum Einschlag", "%d s" % roundi(restzeit)]], restzeit > 25.0 and _verloren <= 2, 2)
+	return _wertung("Das ferne Herz", [["Lichter beschützt", "%d von %d" % [TEILE - _verloren, TEILE]], ["Zeit bis zum Einschlag", "%d s" % roundi(restzeit)]], 2)

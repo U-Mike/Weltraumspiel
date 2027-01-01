@@ -122,8 +122,6 @@ var system: Sonnensystem
 var _systeme := {}
 ## Andere Sterne: Kennung -> Weg dorthin vom Stern dieses Systems aus, in Lichtjahren im Himmelsnetz
 var _nachbarn := {}
-## Oben in der Mitte steht gerade Text (setzt die Flugseite).
-var mitte_belegt := false
 var _pfeil_ziele: Array[Array] = []
 var _pfeil_platz := ""
 var _pfeil_rest := 0.0
@@ -211,7 +209,6 @@ var _fuss := 1.2
 var _schau := Vector2(0.6, 0.22)
 var _schau_a := 0.0
 var _schau_ruht := 0.0
-var _gehoert := false
 var _gehoert_landung := false
 var _start_hoch := 0.0
 var _radien := {}
@@ -340,7 +337,8 @@ func _schauplatz() -> void:
 	vorspann_dauer = 0.0
 	tempo = reise
 	reparaturen = 99
-	_fuss = maxf(0.8, -_rumpf.mesh.get_aabb().position.y + 0.1)
+	(_kreuz.material_override as ShaderMaterial).set_shader_parameter("farbe", Color(0.55, 0.95, 1.0, 0.5))
+	_fuss = maxf(0.8 if _rotoren.is_empty() else 0.3, -_rumpf.mesh.get_aabb().position.y + 0.1)
 	wegweiser = Wegweiser.new()
 	add_child(wegweiser)
 	_warp_bauen()
@@ -893,10 +891,6 @@ func _unten_ankommen(i: int, tiefe: int) -> void:
 	_versetzen(Vector3(wo.x, maxf(EINFLUG, gelaende.gipfel(wo.x, wo.y, 60.0) + 90.0), wo.y), 0.0, -0.16 if gas >= 0.0 else 0.10)
 	phase = FLUG
 	_tief_gesagt = false
-	if b["fakt"] != "":
-		funk.emit("BORDCOMPUTER", b["fakt"])
-	if b.get("erfunden", false):
-		funk.emit("BORDCOMPUTER", "Wie es hier wirklich aussieht, weiß niemand. Diese Landschaft ist erfunden.")
 	print("UNTEN %s" % id)
 
 
@@ -973,7 +967,7 @@ func _funde_schritt() -> void:
 		k.visible = Vector2(x - ort.x, z - ort.z).length() < 1000.0
 		if not f[5] and k.position.distance_to(ort) < 170.0:
 			f[5] = true
-			funk.emit("BORDCOMPUTER", "Entdeckt:  %s." % f[4])
+			meldung.emit("Entdeckt:  %s" % f[4], "gut")
 			Klang.effekt("kristall")
 	# Nach sehr langem Geradeausflug wuerden die Zahlen ungenau. Ein Sprung um ganze Landschaften faellt nicht auf.
 	if absf(ort.x) > bx * 4.0 or absf(ort.z) > bz * 4.0:
@@ -997,7 +991,7 @@ func _umgebung(delta: float) -> float:
 			elif boden_weich and ort.y < gelaende.hoehe(ort.x, ort.z) + 7.0:
 				if not _tief_gesagt and ebene + 1 == (koerper[unter]["ebenen"] as Array).size():
 					_tief_gesagt = true
-					funk.emit("BORDCOMPUTER", "Tiefer geht es nicht. Der Druck dort unten würde jedes Schiff zerquetschen.")
+					meldung.emit("Tiefer geht es nicht", "warnung")
 		return super(delta)
 	if phase != FLUG:
 		return 0.0
@@ -1236,8 +1230,12 @@ func _antrieb() -> float:
 	return absf(gas) * 1.9 - 0.4 if gas != 0.0 else -0.5
 
 
-func _tempo_anteil() -> float:
-	return absf(gas)
+func _vortrieb() -> float:
+	return gas if phase == FLUG else (0.8 if phase in [REISE, SPRUNG, HUEPFER] else 0.0)
+
+
+func _rotorlauf() -> float:
+	return 0.0 if phase == GELANDET else 1.0
 
 
 ## Der Laser feuert hier nie von allein, nur mit RT am Controller.
@@ -1274,11 +1272,6 @@ func _ablauf(delta: float) -> void:
 		_klang_in -= delta
 		if _klang_in < 0.0:
 			Klang.effekt("warp")
-	if not _gehoert and _seit_ankunft > 1.2 and ebene < 0 and phase == FLUG:
-		_gehoert = true
-		funk.emit("BORDCOMPUTER", orts_werte(platz)["fakt"])
-		if orts_werte(platz).has("ehrlich"):
-			funk.emit("BORDCOMPUTER", orts_werte(platz)["ehrlich"])
 	match phase:
 		WENDE: _wende_schritt(delta)
 		SPRUNG: _sprung_schritt(delta)
@@ -1430,7 +1423,7 @@ func _fern_schritt(delta: float) -> void:
 			tempo_echt = 0.0 # Weiter geht es nicht, dann steht oben links auch kein Tempo.
 			if _heiss_rest <= 0.0:
 				_heiss_rest = 25.0
-				funk.emit("BORDCOMPUTER", "Näher geht es nicht. Hier würde das Schiff schmelzen." if wunder == "" else "Näher geht es nicht. Von dort drinnen kommt nichts mehr zurück.")
+				meldung.emit("Näher geht es nicht", "warnung")
 	var gross := _fern_wo()
 	if gross != platz:
 		_fern_umsteigen(gross)
@@ -1588,7 +1581,6 @@ func _fern_ankommen() -> void:
 
 func _da_sein() -> void:
 	_ort_vorladen(platz)
-	_gehoert = false
 	_seit_ankunft = 0.0
 	if not platz in besucht:
 		besucht.append(platz)
@@ -1889,7 +1881,6 @@ func _umsteigen(neu: Himmel) -> void:
 	var woanders := _woanders(ziel_id)
 	_himmel_tauschen(neu)
 	_felder_tauschen(_felder_fuer(ziel_id))
-	_gehoert = false
 	_ankommen(ziel_id)
 	if woanders:
 		_aufraeumen()
@@ -2004,7 +1995,6 @@ func _huepfer_schritt(delta: float) -> void:
 		_felder_tauschen(felder)
 		_im_ring = true
 		_brocken_im_ring()
-		_gehoert = false
 		_warp_fertig()
 		Klang.musik(orts_werte(ziel_id)["musik"])
 		print("ANGEKOMMEN %s" % ziel_id)
@@ -2066,7 +2056,7 @@ func _landung_beginnen() -> void:
 				best = kosten
 				_lande_ort = p
 	if best > 40.0:
-		funk.emit("BORDCOMPUTER", "Hier ist kein Platz zum Landen. Flieg ein Stück weiter und versuch es noch einmal.")
+		meldung.emit("Kein Platz zum Landen", "warnung")
 		Klang.effekt("klick", 0.6)
 		return
 	var x := _lande_ort.x
@@ -2119,7 +2109,6 @@ func _landung_schritt() -> void:
 		_ruetteln = 0.35
 		_schau_ruht = 9.0
 		Klang.triebwerk(0.0)
-		meldung.emit("Gelandet:  %s" % koerper[unter]["name"], "gut")
 		print("GELANDET %s" % boden_id())
 
 
@@ -2169,7 +2158,7 @@ func _start_schritt(delta: float) -> void:
 
 # ---------------------------------------------------------------- Bild
 
-func _cockpit_erlaubt() -> bool:
+func _innen_erlaubt() -> bool:
 	return not phase in [LANDUNG, GELANDET, START]
 
 
@@ -2220,7 +2209,7 @@ func _marken(delta: float, blick: Transform3D) -> void:
 
 ## Die naechsten Ziele, damit man auch weiss, was neben, ueber oder hinter dem Schiff liegt.
 func _randpfeile(delta: float, blick: Transform3D) -> void:
-	if phase != FLUG or ebene >= 0 or _wechsel >= 0.0 or wegweiser == null or not wegweiser.visible:
+	if not Einstellungen.pfeile or phase != FLUG or ebene >= 0 or _wechsel >= 0.0 or wegweiser == null or not wegweiser.visible:
 		wegweiser.pfeile.weg()
 		return
 	_pfeil_rest -= delta
@@ -2228,6 +2217,8 @@ func _randpfeile(delta: float, blick: Transform3D) -> void:
 		_pfeil_rest = 0.5
 		_pfeil_platz = platz
 		_pfeil_ziele = pfeilziele()
+	if not wegweiser.pfeile.mitdrehen(blick.basis, delta):
+		return
 	var von := wo() + blick.origin - ort
 	var liste: Array[Array] = []
 	for z in _pfeil_ziele:
@@ -2237,7 +2228,7 @@ func _randpfeile(delta: float, blick: Transform3D) -> void:
 			liste.append([k["name"], zu.normalized(), asin(clampf(float(k["radius"]) / zu.length(), 0.0, 1.0)), k["name"] == orts_werte(_anvisiert).get("name", "")])
 		elif _woanders(z[1]) or wegweiser.richtungen.has(z[1]):
 			liste.append([orts_werte(z[1])["name"], _richtung_zu(z[1]).normalized(), 0.0, z[1] == _anvisiert or z[1] == _stern_an])
-	wegweiser.pfeile.zeigen(blick.basis, liste, -0.40 if _cockpit.visible else -0.86, not mitte_belegt, delta)
+	wegweiser.pfeile.zeigen(liste)
 
 
 ## ["k", Nummer des Koerpers] oder ["z", Kennung], die naechsten zuerst. Zwischen den Sternen sind es die Nachbarsterne und immer die Sonne.
@@ -2278,31 +2269,12 @@ func _nachbarsterne() -> Array:
 
 # ---------------------------------------------------------------- Anzeige
 
-func begruessung() -> Array:
-	var t := "A" if Eingabe.controller else "OK"
-	return [["", "FREIER FLUG"], ["", "Auf einen Namen zufliegen, dann %s: Warp" % t], ["", "Sonst OK kurz: Ziel wählen" if not Eingabe.controller else "Menütaste: Ziel wählen"], ["", "OK halten: Tempo einstellen" if not Eingabe.controller else "Gas-Stick: Tempo   LB: Ansicht wechseln"]]
-
-
 func ortsname() -> String:
 	if phase in [WENDE, SPRUNG, REISE, HUEPFER]:
 		return "Kurs:  %s" % orts_werte(ziel_id)["name"]
 	if fern and not am_stern:
 		return "Weltraum"
 	return koerper[unter]["name"] if ebene >= 0 else orts_werte(platz)["name"]
-
-
-func auftrag() -> String:
-	if _wechsel >= 0.0:
-		return ""
-	match phase:
-		LANDUNG: return "Landeanflug"
-		GELANDET: return "Steuerkreuz: umsehen     OK: abheben oder Warp" if not Eingabe.controller else "Stick: umsehen     A: Abheben     Menütaste: Auswahl"
-		FLUG:
-			var tat := ok_tat()
-			if Eingabe.controller:
-				return "A: %s     Menütaste: Auswahl" % tat[1] if not tat.is_empty() else "Menütaste: Auswahl"
-			return "OK: %s" % (tat[1] if anvisiert() != "" else ("Landen oder Warp" if fester_boden() else ("Warp" if ebene >= 0 else "Ziel wählen")))
-	return ""
 
 
 ## Was OK gerade sofort tut: [Kennung, Worte]. Leer = nichts.
@@ -2395,16 +2367,13 @@ static func _ziffern(w: float) -> int:
 	return snappedi(roundi(w), stufe)
 
 
-## So genau, dass die Zahl beim Fliegen staendig weiterlaeuft.
+## Ohne Nachkommastellen, ausser bei wenigen Lichtjahren.
 static func _weit_text(km: float) -> String:
 	if km >= 0.1 * Sterne.LJ_KM:
 		var lj := km / Sterne.LJ_KM
 		return ("%.2f Lichtjahre" % lj).replace(".", ",") if lj < 1000.0 else "%s Lichtjahre" % punkte_zahl(roundi(lj))
 	if km >= 1e6:
-		var stellen := 3 if km < 1e9 else 2
-		var ganz := floori(km / 1e6)
-		var rest := floori((km / 1e6 - ganz) * pow(10.0, stellen))
-		return "%s,%s Mio. km" % [punkte_zahl(ganz), str(rest).pad_zeros(stellen)]
+		return "%s Mio. km" % punkte_zahl(roundi(km / 1e6))
 	var stufe := 1 if km < 1000.0 else (10 if km < 20000.0 else (100 if km < 200000.0 else 1000))
 	return "%s km" % punkte_zahl(snappedi(roundi(km), stufe))
 

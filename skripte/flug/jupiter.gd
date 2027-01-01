@@ -134,7 +134,7 @@ func _abschnitt_schritt(nr: int, delta: float) -> void:
 		_ballon_schritt()
 	match nr:
 		ANFLUG:
-			if _mond.visible and ort.distance_to(_mond.position) < 78.0 and _entdeckt("Unbekannter Kleinmond", 1200):
+			if _mond.visible and ort.distance_to(_mond.position) < 78.0 and _entdeckt("Unbekannter Kleinmond"):
 				funk.emit("DR. OKORO", "Der steht in keiner Liste! Jupiter hat fast hundert bekannte Monde. Jetzt einen mehr!")
 			if strecke.fertig():
 				_eintauchen(delta)
@@ -201,7 +201,6 @@ func _suche_schritt(delta: float) -> void:
 		_kapsel.visible = false
 		zaehler += 1
 		_pause = 2.0
-		_gutschreiben(400)
 		boost = minf(1.0, boost + 0.5)
 		Klang.effekt("bergung")
 		_effekte.blitz(_kapsel.position, 13.0, zeit, 0.5, Color(0.3, 1.0, 0.7))
@@ -233,7 +232,6 @@ func _sonde_schritt(delta: float) -> void:
 	_blinken(_sondenlicht, 5.0, 0.9)
 	var r := _sonde.position - ort
 	if r.length() < 24.0:
-		_gutschreiben(500)
 		Klang.effekt("bergung")
 		_effekte.blitz(_sonde.position, 14.0, zeit, 0.6, Color(0.3, 1.0, 0.7))
 		meldung.emit("Sonde am Haken!", "gut")
@@ -260,8 +258,7 @@ func _aufstieg_schritt(delta: float) -> void:
 		_scheitern("Die Hülle der Sonde hat dem Druck nicht standgehalten.")
 	elif strecke.fertig():
 		restzeit = _huelle
-		punkte += roundi(_huelle * 2000.0)
-		meldung.emit("Geschafft!   Hülle heil +%d" % roundi(_huelle * 2000.0), "gut")
+		meldung.emit("Geschafft!", "gut")
 		_steigflug_beginnen()
 
 
@@ -269,7 +266,7 @@ func _ballon_schritt() -> void:
 	if not _ballon.visible:
 		return
 	_blinken(_ballonlicht)
-	if ort.distance_to(_ballon.position + Vector3.UP * 14.0) < 50.0 and _entdeckt("Uralter Wetterballon", 1500):
+	if ort.distance_to(_ballon.position + Vector3.UP * 14.0) < 50.0 and _entdeckt("Uralter Wetterballon"):
 		funk.emit("DR. OKORO", "Den hat jemand vor Jahrzehnten hier ausgesetzt. Und er fliegt immer noch!")
 	if ort.distance_to(_ballon.position) > 1400.0:
 		_ballon.visible = false
@@ -352,4 +349,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Tauchgang im Riesen", [["Datenkapseln", "%d von %d" % [zaehler, KAPSELN]], ["Hülle der Sonde", "%d %%" % roundi(restzeit * 100.0)]], restzeit > 0.35, 2)
+	return _wertung("Tauchgang im Riesen", [["Datenkapseln", "%d von %d" % [zaehler, KAPSELN]], ["Hülle der Sonde", "%d %%" % roundi(restzeit * 100.0)]], 2)

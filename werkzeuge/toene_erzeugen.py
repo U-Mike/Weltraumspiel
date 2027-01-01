@@ -40,6 +40,14 @@ for f, s in ((55, 1), (82.5, .5), (110, .35), (165, .15), (55.25, .8), (110.5, .
 F = np.fft.rfftfreq(n, 1 / SR); S = np.fft.rfft(rng.standard_normal(n)) / np.sqrt(1 + (F / 260) ** 4); r = np.fft.irfft(S, n); r /= r.std()
 schreib('triebwerk', x + r * 1.3, .7)
 
+# Motoren der Renndrohne: vier fast gleich schnelle Rotoren mit drei Blaettern, sie schweben gegeneinander. Ohne Zufall aus rng, damit alles danach gleich bleibt.
+x = np.zeros(n)
+for f0, ph in ((146, 0.), (147.25, 1.3), (149.5, 2.9), (144.75, 4.4)):
+    w = 2 * np.pi * f0 * a + .5 * np.sin(2 * np.pi * .5 * a + ph) + ph
+    for k_ in range(1, 15): x += np.sin(k_ * w + ph * k_) * np.exp(-.24 * k_) * (1.5 if k_ % 3 == 0 else .8)
+S = np.fft.rfft(np.random.default_rng(3).standard_normal(n)) / np.sqrt(1 + (F / 2600) ** 4) * np.minimum(F / 500, 1); r = np.fft.irfft(S, n); r /= r.std()
+schreib('drohne', x / x.std() + r * .22, .6)
+
 # --- Musik: 96 s, nahtlose Schleife. Alles wird im Kreis gefaltet, so klingt der Schluss in den Anfang hinein.
 D = 96; N = D * SR; m = np.zeros((N, 2)); T = 6.0
 akk = [('d', [38, 50, 57, 62, 65, 69]), ('b', [34, 46, 53, 62, 65, 70]), ('f', [41, 53, 57, 60, 65, 69]), ('c', [36, 48, 55, 60, 64, 67]),

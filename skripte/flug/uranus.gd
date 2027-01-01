@@ -185,7 +185,6 @@ func _staffel_schritt(delta: float) -> void:
 		zaehler += 1
 		_relais_nr += 1
 		restzeit += maxf(_funke, 0.0)
-		_gutschreiben(200 + roundi(maxf(_funke, 0.0) * 300.0))
 		boost = minf(1.0, boost + 0.45)
 		Klang.effekt("ring", pow(2.0, [0, 2, 4, 7, 9, 12, 16][mini(zaehler, 7) - 1] / 12.0))
 		_effekte.blitz(ziel_, 20.0, zeit, 0.6, Color(0.4, 0.95, 1.0))
@@ -207,7 +206,6 @@ func _staffel_schritt(delta: float) -> void:
 		_erloschen += 1
 		_seit_treffer = 0.0
 		_treffer_licht = 0.6
-		combo = 0
 		Klang.effekt("warnung", 0.8)
 		meldung.emit("Funke erloschen!  Hier kommt ein neuer", "schlecht")
 		_neu_voraus()
@@ -275,7 +273,6 @@ func _tore_schritt(delta: float) -> void:
 	_pause = 1.3
 	if durch == _richtig:
 		zaehler += 1
-		_gutschreiben(400)
 		boost = minf(1.0, boost + 0.4)
 		Klang.effekt("ring", 1.0 + 0.07 * zaehler)
 		_effekte.blitz(ort - lage.z * 20.0, 30.0, zeit, 0.6, TOR[_richtig][1])
@@ -314,7 +311,7 @@ func _vorhaenge_schritt() -> void:
 
 func _verstecke_schritt() -> void:
 	if _mond.visible:
-		if ort.distance_to(_mond.position) < 74.0 and _entdeckt("Unbekannter Ringhirte", 1200):
+		if ort.distance_to(_mond.position) < 74.0 and _entdeckt("Unbekannter Ringhirte"):
 			funk.emit("KAPITÄN YILMAZ", "Ein Mond, den keine Karte kennt! Er hält die schmalen Ringe zusammen, wie ein Hirte seine Herde.")
 		if _vorbei(_mond.position, 400.0):
 			_mond.visible = false
@@ -322,7 +319,7 @@ func _verstecke_schritt() -> void:
 	if _sonde.visible:
 		_blinken(_sondenlicht)
 		_sonde.rotate_y(0.004)
-		if ort.distance_to(_sonde.position) < 48.0 and _entdeckt("Der ferne Besucher", 1500):
+		if ort.distance_to(_sonde.position) < 48.0 and _entdeckt("Der ferne Besucher"):
 			funk.emit("KAPITÄN YILMAZ", "Eine sehr alte Raumsonde! Nur ein einziges Mal kam früher eine hier vorbei, im Jahr 1986.")
 		if _vorbei(_sonde.position, 300.0):
 			if abschnitt <= TORE and not "Der ferne Besucher" in entdeckungen:
@@ -407,4 +404,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Der gekippte Planet", [["Relais und Tore", "%d von %d" % [RELAIS + TORZAHL, RELAIS + TORZAHL]], ["Fehler", str(_erloschen)]], _erloschen <= 1, 2)
+	return _wertung("Der gekippte Planet", [["Relais und Tore", "%d von %d" % [RELAIS + TORZAHL, RELAIS + TORZAHL]], ["Fehler", str(_erloschen)]], 2)

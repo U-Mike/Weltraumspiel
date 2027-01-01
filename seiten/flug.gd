@@ -4,11 +4,12 @@ extends Seite
 ## Hoechstens so lange bleibt das Bild am Anfang schwarz.
 const LADEN_MAX := 2.5
 ## Alle Schriftgroessen des Flugs samt Pause und Ergebnis. Fehlt hier eine, ruckelt es beim ersten Text in dieser Groesse.
-const SCHRIFTEN: Array[int] = [28, 34, 36, 38, 40, 44, 46, 50, 52, 54, 58, 62, 64]
+const SCHRIFTEN: Array[int] = [26, 28, 30, 31, 34, 36, 38, 40, 44, 46, 50, 52, 54, 58, 62, 64]
 const OPTIONEN := preload("res://seiten/optionen.gd")
 
 const EINWEISUNG := preload("res://seiten/einweisung.gd")
-const MEDAILLENFARBEN: Array[Color] = [AKZENT, Color(0.86, 0.55, 0.32), Color(0.80, 0.86, 0.92), Color(1.0, 0.82, 0.25)]
+## Wo im Bild oben im freien Flug etwas steht: eine schmale Zeile, als Anteil der Bildhoehe.
+const ZEILE := Vector2(0.026, 0.102)
 
 var welt: Flugwelt
 ## Kennung aus skripte/karriere.gd. "orbit" ist die Uebungsrunde ohne Abschnitte.
@@ -21,8 +22,9 @@ var fester_kurs := 0
 var _schaerfe: Schaerfe
 var _messung := Messung.new()
 var _hud := Control.new()
-var _punkte: Label
-var _combo: Label
+## Nur im freien Flug: wo man ist und wie schnell
+var _wo: Label
+var _fahrt: Label
 var _ring: Label
 var _rate: Label
 var _impuls: Label
@@ -57,7 +59,7 @@ var _lade_zeit := 0.0
 var _lade_schrift: Control
 var _haenger := PackedStringArray()
 var _flug_stufe := ""
-## Freier Flug ("frei"): Anzeige ohne Punkte, dafuer eine Auswahl fuer Warp und Landung.
+## Freier Flug ("frei"): nur eine kleine Zeile oben, dazu eine Auswahl fuer Warp und Landung.
 var _erkunden: Erkundung
 var _auswahl: Control
 var _auswahl_name: Label
@@ -136,7 +138,7 @@ func _starten() -> void:
 	_messung.leeren()
 	_frei = false
 	var anfang: Array[Array] = []
-	for z: Array in welt.begruessung():
+	for z: Array in [] if _erkunden != null else welt.begruessung():
 		anfang.append(_eintrag(z[0], z[1], AKZENT if anfang.is_empty() else TEXT))
 	_schlange = anfang + _schlange
 	_laufend = []
@@ -144,7 +146,8 @@ func _starten() -> void:
 	_nachricht_rest = 0.0
 	_nachricht.text = ""
 	_sprecher.text = ""
-	_funk_grund.visible = false
+	if _funk_grund != null:
+		_funk_grund.visible = false
 	_hud_stand = ""
 	Klang.musik(Erkundung.orts_werte(_erkunden.platz)["musik"] if _erkunden != null else Karriere.DATEN[mission]["musik"])
 
@@ -176,7 +179,7 @@ func _laden(delta: float) -> void:
 	_lade_zeit += delta
 	welt.schritt(0.0)
 	# Beide Arten von Streifen einmal zeichnen, sonst uebersetzt der Grafikchip die zweite erst im sichtbaren Bild.
-	haupt.stereo.ui_streifen = [Vector2(0.045, 0.185)]
+	haupt.stereo.ui_streifen = [ZEILE if _erkunden != null else Vector2(0.045, 0.185)]
 	if _lade_bilder <= Flugwelt.AUFWAERMEN + 2:
 		_messung.leeren()
 		return
@@ -193,6 +196,7 @@ func _laden(delta: float) -> void:
 			_lade_bilder = Flugwelt.AUFWAERMEN # Zwei Bilder zum Einschwingen.
 			return
 	_laedt = false
+	Brille.geradeaus()
 	_messung.leeren()
 	_schaerfe.neu_messen()
 	haupt.stereo.schleier(0.0)
@@ -202,18 +206,19 @@ func _laden(delta: float) -> void:
 ## Sagt der Ausgabe, wo die Anzeige gerade etwas zeigt.
 func _streifen_melden() -> void:
 	var s: Array[Vector2] = []
-	if _ergebnis == null:
+	if _auswahl != null:
+		s.append(Vector2(0.0, 1.0))
+	elif _erkunden != null:
+		s.append(ZEILE)
+		if _regler != null:
+			s.append(Vector2(0.890, 0.970))
+	elif _ergebnis == null:
 		s.append(Vector2(0.045, 0.185))
 		if _sprecher.text != "":
 			s.append(Vector2(0.200, 0.362))
 		elif _nachricht.text != "":
 			s.append(Vector2(0.220, 0.330))
-		if _auswahl != null:
-			s = [Vector2(0.0, 1.0)]
-		elif _regler != null:
-			s.append(Vector2(0.735, 0.945))
-		elif not Einstellungen.cockpit and _erkunden == null:
-			s.append(Vector2(0.905, 0.970))
+		s.append(Vector2(0.905, 0.970))
 	haupt.stereo.ui_streifen = s
 
 
@@ -224,13 +229,14 @@ func _haenger_merken() -> void:
 
 
 func _bauen() -> void:
-	_punkte = _schild("", Vector2(90, 60), 54, TEXT, 700)
-	_combo = _schild("", Vector2(90, 128), 46, WARNUNG, 700)
+	if mission == "frei":
+		_bauen_klein()
+		return
 	_ring = _schild("", Vector2(1130, 60), 54, TEXT, 700)
 	_ring.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_zusatz = _schild("", Vector2(1130, 128), 40, WARNUNG, 700)
 	_zusatz.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_rate = _schild("", Vector2(190, 140) if mission != "frei" else Vector2(790, 66), 28, BLASS, 380) # Im freien Flug steht links das Tempo.
+	_rate = _schild("", Vector2(90, 66), 28, BLASS, 380)
 	# Dunkler Streifen hinter dem Auftrag, sonst ist er vor hellem Boden nicht zu lesen.
 	_auftrag_grund = ColorRect.new()
 	_auftrag_grund.color = Color(0.01, 0.02, 0.05, 0.5)
@@ -276,6 +282,24 @@ func _bauen() -> void:
 		_balkenteile.append(b)
 
 
+## Freier Flug: links Ort und Tempo, rechts Entfernung und Ziel, dazwischen kurze Meldungen. Alles klein, damit viel Weltall zu sehen ist.
+func _bauen_klein() -> void:
+	_wo = _schild("", Vector2(64, 30), 30, TEXT, 560)
+	_fahrt = _schild("", Vector2(64, 68), 26, BLASS, 560)
+	_ring = _schild("", Vector2(1296, 30), 30, TEXT, 560)
+	_zusatz = _schild("", Vector2(1296, 68), 26, BLASS, 560)
+	_nachricht = _schild("", Vector2(560, 30), 30, TEXT, 800)
+	_rate = _schild("", Vector2(660, 70), 26, BLASS, 600)
+	for l: Label in [_ring, _zusatz]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for l: Label in [_nachricht, _rate]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for l: Label in [_wo, _fahrt, _ring, _zusatz, _nachricht, _rate]:
+		l.add_theme_constant_override("outline_size", 6)
+	_sprecher = Label.new() # Im freien Flug funkt niemand.
+	_hud.add_child(_sprecher)
+
+
 func _schild(t: String, wo: Vector2, gr: int, f: Color, breite: float) -> Label:
 	var l := text(t, wo, gr, f, breite)
 	l.reparent(_hud, false)
@@ -303,8 +327,6 @@ func _process(delta: float) -> void:
 	if not automatik:
 		_steuern(delta)
 	if _ergebnis == null or mission == "orbit":
-		if _erkunden != null:
-			_erkunden.mitte_belegt = _nachricht.text != ""
 		welt.schritt(delta)
 	_messung.bild()
 	_haenger_merken()
@@ -394,8 +416,11 @@ func _nachrichten(delta: float) -> void:
 		return
 	_sprecher.text = wer
 	_nachricht.text = was
-	_funk_grund.visible = wer != ""
-	if was != "":
+	if was != "" and _erkunden != null:
+		_nachricht.add_theme_color_override("font_color", _laufend[3])
+	elif _erkunden == null:
+		_funk_grund.visible = wer != ""
+	if was != "" and _erkunden == null:
 		# Funk ist laenger und steht darum kleiner, unter dem Namen des Sprechers.
 		_nachricht.add_theme_font_size_override("font_size", 58 if wer == "" else 44)
 		_nachricht.position.y = 250 if wer == "" else 260
@@ -411,6 +436,9 @@ static func _eintrag(wer: String, was: String, farbe: Color) -> Array:
 
 ## Kurze Meldungen zu einem Ereignis kommen sofort. Ein unterbrochener Funkspruch laeuft danach weiter.
 func _melden(t: String, art: String) -> void:
+	if _erkunden != null and t == _nachricht.text:
+		_nachricht_rest = 1.8 # Steht schon da.
+		return
 	if not _laufend.is_empty() and _nachricht_rest > 1.2 and _laufend[0] != "":
 		_laufend[2] = _nachricht_rest + 0.6
 		_schlange.push_front(_laufend)
@@ -434,24 +462,28 @@ func _zwischenstand(stand: Dictionary) -> void:
 
 ## Die Oberflaeche kostet beim Neuzeichnen Zeit, darum nur bei sichtbarer Aenderung.
 func _hud_zeichnen() -> void:
-	var v := welt.vervielfacher()
-	var werte := [snappedf(welt.schild, 0.02), snappedf(welt.boost, 0.04), snappedf(welt.impuls, 0.05)]
 	var rate := ""
 	if Einstellungen.bildrate_zeigen:
 		var a := haupt.stereo.aufloesung()
 		_messung.kuerzen()
 		rate = "%d Bilder/s   %d x %d" % [roundi(_messung.schnitt() / 2.0) * 2, a.x, a.y]
 	var rechts := welt.anzeige()
+	if _erkunden != null:
+		var neu := [_erkunden.ortsname(), _erkunden.tempo_jetzt(), rechts[0], rechts[1], rate]
+		if str(neu) != _hud_stand:
+			_hud_stand = str(neu)
+			for i in neu.size():
+				([_wo, _fahrt, _ring, _zusatz, _rate][i] as Label).text = neu[i]
+			haupt.stereo.ui_neu(1)
+		return
+	var werte := [snappedf(welt.schild, 0.02), snappedf(welt.boost, 0.04), snappedf(welt.impuls, 0.05)]
 	var gross := welt.grosser_balken()
 	var auftrag := welt.auftrag()
 	var film := welt.im_vorspann or welt.im_abspann
-	var fahrt := _erkunden.tempo_jetzt() if _erkunden != null else ""
-	var stand := "%s|%s|%d|%d|%s|%s|%s|%s" % [werte, film, welt.punkte, v, rechts, rate, gross, auftrag] if _erkunden == null else "%s|%s|%s|%s" % [_erkunden.ortsname() + fahrt, rechts, rate, auftrag]
+	var stand := "%s|%s|%s|%s|%s|%s" % [werte, film, rechts, rate, gross, auftrag]
 	if stand == _hud_stand:
 		return
 	_hud_stand = stand
-	_punkte.text = _tausend(welt.punkte) if _erkunden == null else _erkunden.ortsname()
-	_combo.text = fahrt if _erkunden != null else ("x%d" % v if v > 1 else "")
 	_ring.text = rechts[0]
 	_zusatz.text = rechts[1]
 	_rate.text = rate
@@ -460,16 +492,15 @@ func _hud_zeichnen() -> void:
 	_auftrag_grund.size = Vector2(breit, 56)
 	_auftrag_grund.position = Vector2(960.0 - breit / 2.0, 142)
 	_auftrag_grund.visible = auftrag != "" and not film
-	for l: Control in [_punkte, _combo, _ring, _zusatz, _rate, _auftrag]:
+	for l: Control in [_ring, _zusatz, _rate, _auftrag]:
 		l.visible = not film
 	for l: Control in [_gross_name, _gross_grund, _gross]:
 		l.visible = not film and not gross.is_empty()
 	if not gross.is_empty():
 		_gross_name.text = gross[0]
 		_gross.size = Vector2(592.0 * clampf(gross[1], 0.0, 1.0), 18)
-	# Im Cockpit stehen diese Werte auf den Schirmen im Pult.
 	for b in _balkenteile:
-		b.visible = not Einstellungen.cockpit and not film and _erkunden == null
+		b.visible = not film
 	var i := 0
 	for n: String in _balken:
 		var b: ColorRect = _balken[n]
@@ -477,11 +508,6 @@ func _hud_zeichnen() -> void:
 		b.color = [SCHLECHT if welt.schild < 0.3 else GUT, WARNUNG, AKZENT if welt.impuls >= 1.0 else Color(0.2, 0.42, 0.55)][i]
 		i += 1
 	haupt.stereo.ui_neu(1)
-
-
-static func _tausend(n: int) -> String:
-	var t := str(n)
-	return t if t.length() < 4 else t.left(-3) + "." + t.right(3)
 
 
 func _knopf(n: String) -> void:
@@ -502,6 +528,10 @@ func _knopf(n: String) -> void:
 	elif n == "rb" or n == "x":
 		if not welt.impuls_ausloesen():
 			Klang.effekt("klick", 0.6)
+	elif _erkunden != null and n == "y":
+		Einstellungen.verstellen("pfeile", 1)
+		Klang.effekt("klick", 1.2 if Einstellungen.pfeile else 0.9)
+		print("PFEILE %s" % ("AN" if Einstellungen.pfeile else "AUS"))
 	elif n in ["lb", "y", "ansicht"]:
 		Einstellungen.verstellen("ansicht", 1)
 
@@ -521,7 +551,7 @@ func _ok_kurz() -> void:
 			Klang.effekt("klick", 1.6)
 			_regler_aus()
 		elif _auswahl == null and not _erkunden.ok_tat().is_empty() and (Eingabe.controller or _erkunden.anvisiert() != ""):
-			# Oben in der Mitte steht, was OK gerade tut: Warp zum anvisierten Ziel, hinab, landen oder abheben.
+			# OK tut gleich das Naheliegende: Warp zum anvisierten Ziel, hinab, landen oder abheben.
 			Klang.effekt("klick", 1.6)
 			_ziel_nehmen(_erkunden.ok_tat()[0])
 		elif _auswahl == null:
@@ -585,7 +615,9 @@ func aktion(n: String) -> void:
 			if _erkunden.tempo_stufe(1 if n == "hoch" else -1):
 				Klang.effekt("klick", 0.8 + 0.09 * absi(_erkunden.gas_fest))
 			_regler_zeichnen()
-	elif n == "zurueck" and (_erkunden == null or Eingabe.letzte_taste != 97): # B am Controller oeffnet im freien Flug kein Menue.
+	elif n == "zurueck" and _erkunden != null and Eingabe.letzte_taste == 97: # B am Controller oeffnet im freien Flug kein Menue.
+		Brille.geradeaus()
+	elif n == "zurueck":
 		_pause_an()
 
 
@@ -594,29 +626,21 @@ func aktion(n: String) -> void:
 func _regler_an() -> void:
 	_regler = Control.new()
 	_hud.add_child(_regler)
-	var grund := ColorRect.new()
-	grund.color = Color(0.01, 0.025, 0.06, 0.80)
-	grund.position = Vector2(480, 805)
-	grund.size = Vector2(960, 205)
-	_regler.add_child(grund)
-	_regler_zahl = _auf_tafel(_regler, "", Vector2(500, 812), 62, Color.WHITE, 920)
+	_regler_zahl = _auf_tafel(_regler, "", Vector2(660, 966), 30, Color.WHITE, 600)
+	_regler_zahl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var hinten := ColorRect.new()
-	hinten.color = Color(0.1, 0.16, 0.24, 0.9)
-	hinten.position = Vector2(560, 906)
-	hinten.size = Vector2(800, 26)
+	hinten.color = Color(0.1, 0.16, 0.24, 0.8)
+	hinten.position = Vector2(760, 1016)
+	hinten.size = Vector2(400, 12)
 	_regler.add_child(hinten)
 	_regler_balken = ColorRect.new()
-	_regler_balken.color = AKZENT
-	_regler_balken.position = Vector2(564, 910)
+	_regler_balken.position = Vector2(960, 1018)
 	_regler.add_child(_regler_balken)
 	var strich := ColorRect.new()
 	strich.color = Color.WHITE
-	strich.position = Vector2(958.0, 900)
-	strich.size = Vector2(4, 38)
+	strich.position = Vector2(958, 1012)
+	strich.size = Vector2(4, 20)
 	_regler.add_child(strich)
-	var hilfe := _auf_tafel(_regler, "Hoch: schneller     Runter: langsamer     OK: fertig", Vector2(500, 948), 34, BLASS, 920)
-	for l: Label in [_regler_zahl, hilfe]:
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_regler_rest = 3.0
 	Klang.effekt("klick", 1.3)
 	_regler_zeichnen()
@@ -628,10 +652,9 @@ func _regler_zeichnen() -> void:
 		return
 	_regler_zahl.text = _erkunden.tempo_text()
 	# Links vom Strich geht es rueckwaerts.
-	var null_ := 396.0
-	var bis := null_ + 39.6 * _erkunden.gas_fest
-	_regler_balken.position.x = 564.0 + minf(null_, bis)
-	_regler_balken.size = Vector2(absf(bis - null_), 18)
+	var bis := 19.8 * _erkunden.gas_fest
+	_regler_balken.position.x = 960.0 + minf(0.0, bis)
+	_regler_balken.size = Vector2(absf(bis), 8)
 	_regler_balken.color = AKZENT if _erkunden.gas_fest >= 0 else WARNUNG
 	haupt.stereo.ui_neu()
 
@@ -811,6 +834,7 @@ func _pause_aus() -> void:
 	_pause = null
 	_hud.visible = true
 	Eingabe.verwerfen()
+	Brille.geradeaus()
 	_messung.leeren()
 	_schaerfe.uebernehmen()
 	if _erkunden == null or _erkunden.phase != Erkundung.GELANDET:
@@ -894,34 +918,23 @@ func _ergebnis_zeigen() -> void:
 		Klang.effekt("warnung", 0.7)
 	else:
 		var zeilen: Array = e["zeilen"]
-		_auf_tafel(_ergebnis, "%s:  %s" % [e["titel"], Spielstand.MEDAILLEN[e["medaille"]]], Vector2(460, 165), 62, MEDAILLENFARBEN[e["medaille"]])
-		zeilen.append(["Punkte", _tausend(welt.punkte)])
+		_auf_tafel(_ergebnis, "%s:  geschafft!" % e["titel"], Vector2(460, 165), 62, GUT)
 		for i in zeilen.size():
-			_auf_tafel(_ergebnis, zeilen[i][0], Vector2(460, 272 + i * 62), 44, BLASS, 560)
-			_auf_tafel(_ergebnis, zeilen[i][1], Vector2(1040, 272 + i * 62), 44, TEXT, 480)
-		var alt := int(haupt.ergebnisse.get("rekord", 0))
-		var lohn := ""
-		if e.has("lohn"):
-			var s := {"alt": 0, "lohn": e["lohn"]} if automatik else Spielstand.abschliessen(mission, welt.punkte, e["medaille"], e["lohn"], (welt as Missionsflug).entdeckungen)
-			alt = s["alt"]
+			_auf_tafel(_ergebnis, zeilen[i][0], Vector2(460, 290 + i * 62), 44, BLASS, 560)
+			_auf_tafel(_ergebnis, zeilen[i][1], Vector2(1040, 290 + i * 62), 44, TEXT, 480)
+		if not automatik and Spielstand.abschliessen(mission, (welt as Missionsflug).entdeckungen if welt is Missionsflug else []):
 			var frei := PackedStringArray()
-			if s.get("erstes_mal", false):
-				for n in Karriere.nachfolger(mission):
-					frei.append(Karriere.DATEN[n]["ort"])
-			lohn = "+%d Credits%s        Guthaben:  %s" % [s["lohn"], "  (Erstbonus 500)" if s.get("erstes_mal", false) else "", _tausend(Spielstand.daten()["guthaben"])]
+			for n in Karriere.nachfolger(mission):
+				frei.append(Karriere.DATEN[n]["ort"])
 			if not frei.is_empty():
-				lohn += "\nNeue Mission frei:  %s" % " und ".join(frei)
-			elif mission == Karriere.FOLGE[-1] and s.get("erstes_mal", false):
-				lohn += "\nKarriere geschafft!  Das ganze Sonnensystem kennt deinen Namen."
-		else:
-			haupt.ergebnisse["rekord"] = maxi(alt, welt.punkte)
-		_auf_tafel(_ergebnis, "Neuer Rekord!" if welt.punkte > alt else "Rekord:  %s" % _tausend(alt), Vector2(460, 708), 44, GUT if welt.punkte > alt else BLASS)
-		_auf_tafel(_ergebnis, lohn, Vector2(460, 766), 40, WARNUNG)
+				_auf_tafel(_ergebnis, "Neue Mission frei:  %s" % " und ".join(frei), Vector2(460, 790), 40, WARNUNG)
+			elif mission == Karriere.FOLGE[-1]:
+				_auf_tafel(_ergebnis, "Alle Missionen geschafft!", Vector2(460, 790), 40, WARNUNG)
 		_auf_tafel(_ergebnis, "OK: noch einmal     Runter: frei weiterfliegen     Zurück: Karte" if mission == "orbit" else "OK: noch einmal von vorn     Zurück: Karte", Vector2(460, 886), 34, BLASS)
 		Klang.effekt("bergung", 0.8)
 	Eingabe.verwerfen()
 	haupt.stereo.ui_neu()
-	print("RUNDE-FERTIG %d" % welt.punkte)
+	print("RUNDE-FERTIG")
 
 
 func _ergebnis_weg() -> void:
@@ -940,8 +953,8 @@ func _protokoll() -> void:
 		for g: String in _schaerfen:
 			haupt.ergebnisse[_flug_stufe + ("" if g == "all" else "_" + g)] = (_schaerfen[g] as Schaerfe).merken()
 	var liste: Array = haupt.ergebnisse.get("fluege", [])
-	liste.append("%s  %s  %d s, %s, %s, Tiefe %d, Schaerfe %s, Verlauf %s | %.1f Bilder/s, zaeh %.1f | %d Punkte, Ringe %d, Asteroiden %d, Kristalle %d, Zusammenstoesse %d" % [
-		Time.get_time_string_from_system(), mission, roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", ["Aussen", "Cockpit", "Frei"][Einstellungen.ansicht],
+	liste.append("%s  %s  %d s, %s, %s, Tiefe %d, Schaerfe %s, Verlauf %s | %.1f Bilder/s, zaeh %.1f | Ringe %d, Asteroiden %d, Kristalle %d, Zusammenstoesse %d" % [
+		Time.get_time_string_from_system(), mission, roundi(welt.flugzeit), "3D" if Einstellungen.stereo else "2D", ["Aussen", "Frei"][Einstellungen.ansicht],
 		Einstellungen.tiefe, Einstellungen.QUALITAETEN[Einstellungen.qualitaet], _schaerfe.verlauf, _messung.schnitt(), _messung.ein_prozent(),
-		welt.punkte, welt.ringe_getroffen, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if welt.loopings == 0 else ", Loopings %d" % welt.loopings) + ("" if welt.notiz() == "" else " | " + welt.notiz()) + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
+		welt.ringe_getroffen, welt.asteroiden, welt.kristalle, welt.zusammenstoesse] + ("" if welt.loopings == 0 else ", Loopings %d" % welt.loopings) + ("" if welt.notiz() == "" else " | " + welt.notiz()) + ("" if _haenger.is_empty() else " | Haenger: " + ", ".join(_haenger)))
 	haupt.ergebnisse["fluege"] = liste.slice(-12)

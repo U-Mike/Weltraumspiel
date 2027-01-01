@@ -152,7 +152,7 @@ func _erz_schritt(delta: float) -> void:
 	if _sonde.visible:
 		_sonde.rotate_y(delta * 0.2)
 		_blinken(_sondenlicht)
-		if ort.distance_to(_sonde.position) < 42.0 and _entdeckt("Vergessene Raumsonde", 1500):
+		if ort.distance_to(_sonde.position) < 42.0 and _entdeckt("Vergessene Raumsonde"):
 			funk.emit("CERES", "Eine alte Forschungssonde! Im Gürtel ist so viel Platz, dass sie nie einen Brocken getroffen hat.")
 		if _sonde.position.z > ort.z + 300.0:
 			_sonde.visible = false
@@ -207,7 +207,6 @@ func _geleit_schritt(delta: float) -> void:
 	if noch == 0:
 		_welle_nr += 1
 		if _welle_nr >= WELLEN.size():
-			_gutschreiben(500)
 			_geschafft()
 			return
 		_uebrig = WELLEN[_welle_nr]
@@ -246,14 +245,12 @@ func _sonder_treffer(nr: int) -> void:
 	if nr < ERZZAHL:
 		_erz_netze[nr].visible = false
 		_erz_da += 1
-		_gutschreiben(200)
 		felder.kristall(s.ort, 4)
 		meldung.emit("Golderz %d von %d" % [_erz_da, ERZZAHL], "gut")
 		if _erz_da == ERZZAHL:
-			_entdeckt("Goldrausch: alle Erzbrocken", 1000)
+			_entdeckt("Goldrausch: alle Erzbrocken")
 		return
 	(_angriff[nr - ERZZAHL]["netz"] as MeshInstance3D).visible = false
-	_gutschreiben(roundi(150 + s.radius * 10.0))
 	if s.radius > 8.0:
 		felder.kristall(s.ort, 5)
 		for i in 5:
@@ -323,7 +320,6 @@ func _riese_schritt(delta: float) -> void:
 	var wo := _brocken.position + l.origin
 	if ort.distance_to(wo) < 36.0:
 		zaehler += 1
-		_gutschreiben(300)
 		boost = minf(1.0, boost + 0.25)
 		Klang.effekt("bergung")
 		_effekte.blitz(wo + l.basis.y * 8.0, 10.0, zeit, 0.5, Color(1.0, 0.5, 0.15))
@@ -387,7 +383,6 @@ func _sprengfilm(delta: float) -> void:
 			kopf.schleier(0.0)
 		im_abspann = false
 		tempo = reise
-		_gutschreiben(1000)
 		if restzeit < 90.0:
 			_zusammenstoss(6.0)
 			meldung.emit("Zu nah dran!", "schlecht")
@@ -520,4 +515,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Schild für Ceres", [["Sprengladungen", "%d von %d" % [zaehler, LADUNGEN]]], zaehler >= LADUNGEN - 1, 2)
+	return _wertung("Schild für Ceres", [["Sprengladungen", "%d von %d" % [zaehler, LADUNGEN]]], 2)

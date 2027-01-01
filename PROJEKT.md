@@ -12,11 +12,11 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 | 1 | Diagnose-App | fertig, Bericht vom Gerät liegt vor (28.12.2026) |
 | 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | fertig. Nutzer am 28.12.2026: läuft flüssig, Fliegen macht Spaß, Lenkung gut, 3D-Tiefe angenehm, Neige-Anzeige stimmt |
 | 3 | Eine fertige Saturn-Mission | fertig, vom Nutzer abgenommen (29.12.2026: „Mission passt“) |
-| 4.1 | Karriere-Karte, Hangar mit fünf Schiffen, Ausbau und Lack, Missionen Mond, Mars, Asteroidengürtel, Jupiter | gebaut, wartet auf den Test des Nutzers |
+| 4.1 | Karriere-Karte, Hangar (seit 0.1.52 sechs Schiffe, alle frei, kein Ausbau, keine Punkte), Missionen Mond, Mars, Asteroidengürtel, Jupiter | gebaut, wartet auf den Test des Nutzers |
 | 4.2 | Missionen Merkur, Venus, Enceladus, Uranus, Neptun, Pluto | gebaut, wartet auf den Test des Nutzers |
 | 5.1 | **Freier Flug zwischen den Planeten. Laut Nutzer (30.12.2026) soll das die Hauptnutzung des Spiels sein** | gebaut, wartet auf den Test des Nutzers |
 | 5.2 | Rennen, Erfolge (die tägliche Herausforderung will der Nutzer **nicht**) | offen |
-| 6 | Neigen und Kopfbewegung, nur falls Phase 1 sie bestätigt | offen |
+| 6 | Kopfbewegung der Brille („Umsehen“) | gebaut mit 0.1.52, ohne echte Brille geprüft, wartet auf den Test des Nutzers |
 | 7 | Feinschliff, Leistung, Fehler | offen |
 
 ## Gerät (aus dem Diagnosebericht des Nutzers)
@@ -43,13 +43,13 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 - `android_modul/`: Java-Modul „Geraet“ (Gerätedaten, rohe Tasten, Sensoren, USB, Bildschirme). `werkzeuge/android_vorbereiten.sh`
   setzt es in Godots Bauvorlage ein. Der Ordner `android/` entsteht dabei und gehört nicht ins Repository.
 - `seiten/`: Bildschirmseiten. `hauptmenue`, `flug` (Anzeige, Pause, Ergebnis), `optionen`, `quellen`, Rest Diagnose.
-- `skripte/flug/flugwelt.gd`: Schiff, Kamera, Laser, Punkte. Läuft nur über `schritt(delta)`, Pause heißt: nicht rufen.
+- `skripte/flug/flugwelt.gd`: Schiff, Kamera, Laser. Läuft nur über `schritt(delta)`, Pause heißt: nicht rufen.
   `felder.gd` Asteroiden, Bruchstücke, Kristalle; `strecke.gd` Ringe; `effekte.gd` Laser und Splitter; `himmel.gd` Ferne.
   `flugwelt.gd` ist nur das Grundgerüst, die Schauplätze sind `orbit.gd` und `saturn.gd` (überschreiben `_schauplatz`, `_ablauf` und weitere).
 - **Saturn-Mission** (`skripte/flug/saturn.gd`): Abstieg durch Ringe, acht Eisproben, Slalom an Daphnis in der Keeler-Lücke, Eisriese mit
   sechs Schwachstellen und Zeitgrenze (`eisriese.gd`), Heimflug. Dazu zufällige Ereignisse und zwei versteckte Entdeckungen. Nach jedem
   Abschnitt wird gesichert (`stand()`), bei leerem Schild oder abgelaufener Zeit geht es ab dem letzten Abschnitt weiter.
-- `skripte/spielstand.gd`: Guthaben, Medaillen, Entdeckungen, Zwischenstände. Mehrere Profile sind im Aufbau schon vorgesehen.
+- `skripte/spielstand.gd`: geschaffte Missionen, Entdeckungen, Zwischenstände, Schiff und Farbe. Alte Spielstände mit Guthaben und Medaillen werden beim Laden umgestellt. Mehrere Profile sind im Aufbau schon vorgesehen.
 - Saturn: Licht und Ringschatten stecken fertig in `grafik/saturn.jpg` (`werkzeuge/saturn_backen.py`). Ändert sich dort die Lage von
   Sonne oder Planet, müssen die Konstanten in `himmel.gd` mitgeändert werden. Die Ringebene liegt immer auf Höhe 0.
 - `skripte/schaerfe.gd`: automatische Auflösung. `skripte/klang.gd`: Musik und Effekte.
@@ -81,11 +81,11 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 
 ## Prüfen und bauen
 
-- Am PC: `godot --headless --import`, dann `godot res://werkzeuge/pruefung.tscn -- ZIELORDNER`
-  (prüft Kameras, Tastenlogik, Sternenhimmel und drei ganze Flugrunden, macht Fotos aller Seiten).
-  Ein weiteres Wort hinter ZIELORDNER wählt anderes (NAME = ein Ort aus `Karriere.LISTE` außer orbit): `mission:NAME` Autopilot in allen drei
+- Am PC: `godot --headless --import`, dann `godot res://werkzeuge/pruefung.tscn -- ZIELORDNER TEIL`.
+  TEIL: `grundlagen`, `runde`, `missionen`, `reisen`, `seiten` (diese fünf laufen vor jedem Bau gleichzeitig), `brille`, `pfeile:ORT,…`, `rechenzeit:ORT`, `texte`,
+  oder (NAME = ein Ort aus `Karriere.LISTE` außer orbit): `mission:NAME` Autopilot in allen drei
   Schwierigkeiten samt Fortsetzen und Scheitern, `laie:NAME[:ABSCHNITT[:KEIM]]` ungeübter Spieler, `funde:NAME` Verstecke und Spielstand,
-  `fotos:NAME[:cockpit][:ABSCHNITT]` Bilder, `flug` Fotos aus dem Erdorbit, `frei[:ORT,ORT]` freier Flug durch alle Orte, `freifotos:ORT,ORT[:cockpit]` Bilder davon. Mehrere Läufe dürfen gleichzeitig laufen, höchstens vier.
+  `fotos:NAME[:blick][:ABSCHNITT]` Bilder, `flug` Fotos aus dem Erdorbit, `frei[:ORT,ORT]` freier Flug durch alle Orte, `freifotos:ORT,ORT[:blick]` Bilder davon. Mehrere Läufe dürfen gleichzeitig laufen, höchstens vier.
 - Einzelbilder ohne Spielablauf: `godot res://werkzeuge/schau.tscn -- ZIELORDNER BEFEHL` (Aufruf steht in der Datei).
 - GitHub Actions (`.github/workflows/apk.yml`) baut bei jedem Push, prüft die APK, bedient sie im Android-TV-Emulator
   (Android 11) und legt sie als Release ab. Version ist `0.1.<Baunummer>`, der Versionscode ist die Baunummer.
@@ -219,6 +219,17 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   Zielliste mit Bildern und Angaben (`zielliste.gd`, `bildfeld.gd`, `zielbild.gd`; auch auf Sternkarte und Karte der Milchstraße), Pfeile am Bildrand zu den nächsten sechs Zielen
   (`randpfeile.gd`). Dabei gefunden und behoben: verwischte Streifen auf Venus, Neptun und Mars. Offen: echte Rundum-Karten für Mars und Ganymed gäbe es bei der NASA als
   Globus-Schnittbogen (PIA02992, PIA03781), dort sind aber Gitter und Namen aufgedruckt.
+- **Rückmeldung zu 0.1.51 (wörtlich):** „ich brauche keine Cockpits mehr. Die Pfeile und die Beschriftung der nächstgelegenen Ziele am Rand des Bildschirms muss dezenter aussehen und soll mit
+  der Y Taste des Xbox Controllers ein-und ausschaltbar sein. es soll kein Punkte System mehr geben. Alle Raumschiffe sollen zur Verfügung stehen. Zusätzlich soll es eine Racedrohne geben. die
+  ganzen Hilfe Texte während des freien Fluges sollen verschwinden. generell alle Texte, welche angezeigt werden während des freien Fluges in kleinerer Schrift damit so viel wie möglich Weltall
+  zu sehen ist. die Anzeige in Millionen Kilometer kann gerundet werden. räume die App ein bisschen auf und optimiere sie. Konnte man sich nun frei umsehen mithilfe der Brille?“
+  Gebaut mit 0.1.52:
+  - Cockpits samt Bildern, Netzen, Shadern und Werkzeugen gelöscht. Keine Punkte, Medaillen, Credits und Ausbauten mehr. Das Ergebnis einer Mission nennt nur noch, was geschah.
+  - Alle sechs Schiffe und alle Farben frei, neu die Racedrohne `renndrohne` („Kolibri“, erfunden, das steht im Hangar). Rotoren: `Schiffe.ROTOREN`, `shader/rotor.gdshader`, Klang `toene/drohne.ogg`.
+  - Freier Flug: keine Hilfetexte, kein Bordcomputer. Eine kleine Zeile oben (`seiten/flug.gd`, `_bauen_klein`), Namen der Planeten in 0,72-facher Größe, Mio. km ohne Komma.
+  - Pfeile klein und blass (`randpfeile.gd`), Y schaltet sie aus und ein, auch in den Einstellungen. Die Kamera dreht sie in jedem Bild mit, verteilt werden sie in jedem zweiten.
+  - Hauptmenü mit sechs Einträgen. Update, Controller, Diagnose und Quellen stehen unter Einstellungen.
+  - Umsehen mit der Brille: siehe Abschnitt VITURE.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
@@ -247,14 +258,11 @@ Andere Sterne:
 
 Ganze Milchstraße und Ansichten:
 - `skripte/flug/milchstrasse.gd`: Zu jeder Stelle der Karte entsteht aus festen Zufallszahlen immer derselbe Stern (`g_<a>_<b>_<k>`) mit denselben Planeten (`…_p<n>`). Nichts wird gespeichert.
-  Alles darin ist erfunden, das steht auf der Karte und sagt der Bordcomputer. Koordinaten der Karte: Lichtjahre von der Mitte, rechts und unten, Sonne bei (0, 26.700).
+  Alles darin ist erfunden, das steht auf der Karte und in der Auswahl der Ziele. Koordinaten der Karte: Lichtjahre von der Mitte, rechts und unten, Sonne bei (0, 26.700).
 - `skripte/flug/galaxiekarte.gd`: Karte mit Fadenkreuz, rastet auf fünf echten Orten ein. `aussen` ist ein eigener „Stern“ über der Scheibe (`AUSSICHT`), gezeichnet von `shader/galaxie.gdshader`,
   `galaxiekern.gdshader` und 3600 Lichtpunkten (`galaxie_backen.py`, danach `netze_bauen.gd`).
 - Namen ausgedachter Sterne stehen nicht in `schilder.png`. `wegweiser.gd` schreibt sie im Flug in 20 Felder (Nummern ab 200), das älteste wird überschrieben.
-- **Ansichten:** `Einstellungen.ansicht` 0 hinter dem Schiff, 1 Cockpit, 2 freier Blick (`cockpit` gibt es weiter als Abkürzung). LB oder Y wechselt. Beim freien Blick fehlt das Schiff auch am Boden.
-- **Cockpits:** `werkzeuge/cockpit_rechnen.py` baut sie in Blender (`pip install bpy`, eigenes Python) und rechnet ein Bild vom Platz des Piloten. Im Spiel liegt es auf einem groben Relief
-  (`netze/cockpit*_fest.res`, Ränder mit Durchblick `_rand.res`). `_licht.webp` sagt je Stelle, wie hell die Sonne von links, rechts, oben scheint, `shader/cockpit.gdshaderinc` mischt nach dem echten
-  Sonnenstand. Die Zeiger der runden Uhren sind gemalt, nur die drei Bildschirme leben. Ein Cockpit rechnet etwa 6 bis 15 Minuten, zum Ausprobieren Breite 640 und 10 Proben.
+- **Ansichten:** `Einstellungen.ansicht` 0 hinter dem Schiff, 1 freier Blick ohne Schiff. LB wechselt. Die Cockpits sind auf Wunsch seit 0.1.52 weg (zuletzt im Stand 40ecbc8).
 - Prüfung: `galaxie`, `sternflug:VON,NACH[:b]`, `galaxiefotos`, `ansichten:SCHIFF,…`.
 
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
@@ -292,7 +300,7 @@ Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unt
   Der Landeplatz wird selbst gesucht: eben, in der Sonne, nicht im Wasser.
 - Eigene Landschaft hat nur die Erde. Io, Europa, Ganymed, Titan, Phobos, Ceres und Charon benutzen die Höhen anderer Welten mit eigener Farbe (`ton` in `Gelaende.WERTE`).
 - Geprüft am PC: Warp zu allen 12 Orten, Hinflug, Landung, Start und Rückkehr bei allen 18 Körpern (`frei`), alle Orte in einem Flug samt Speicher (`rundreise`),
-  Tempo, Warpdauer und Anvisieren (`tempo`), Bilder (`freifotos:ORT[:cockpit]`, `warpfotos:VON,NACH[:cockpit]`, `schilderfotos:ORT`), Hänger (`ruckeln:ORT`).
+  Tempo, Warpdauer und Anvisieren (`tempo`), Bilder (`freifotos:ORT[:blick]`, `warpfotos:VON,NACH[:blick]`, `schilderfotos:ORT`), Hänger (`ruckeln:ORT`).
   Gemessen vorher → jetzt: Zittern 2,5 → 0,02; Rechenzeit im schlimmsten Bild (Venus) 249 → 1 ms.
   **Nicht geprüft:** Bildrate und Ladezeit am Gerät, OK-Halten für den Regler am Gerät (der Emulator kann nicht halten), Klang (niemand hat ihn gehört).
 
@@ -314,16 +322,14 @@ Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unt
 - **Nicht geprüft:** Bildrate der neuen Fassung, ob die Führung jetzt reicht, Schwierigkeit und Klang am echten Gerät.
 - Reserve, falls es ruckelt: Projekteinstellung `use_nearest_mipmap_filter` (halber Aufwand je Textur, evtl. sichtbare Kanten in den Ringen).
 
-## VITURE SDK für Kopfbewegung (Recherche für Phase 6)
+## VITURE: Umsehen mit der Brille (seit 0.1.52)
 
-Quelle: Suchergebnisse zu viture.com/developer. Die Seiten selbst waren gesperrt, vor Phase 6 im Original nachlesen.
-
-- Android wird unterstützt, laut Herstellerseite für armeabi-v7a und arm64-v8a. Viture Pro 2 steht dort mit 3DOF.
-- Android verlangt: Brille über `UsbManager` suchen, Berechtigung vom Nutzer holen, geöffnete Verbindung ans SDK übergeben.
-  Voraussetzung ist also, dass die Diagnose die Brille unter „USB-Geräte“ zeigt.
-- Lizenz: Download nur nach Anfrage beim Hersteller und Zustimmung zu einer Vereinbarung. Laut einem fremden Projekt darf das
-  SDK nicht weitergegeben werden. Dieses Repository ist öffentlich, das SDK dürfte dann nicht hinein.
-  Vereinbarung vor Phase 6 lesen, auch ob eine öffentliche APK das SDK enthalten darf.
+- Bis 0.1.51 konnte man sich **nicht** umsehen. Jetzt: Einstellungen → „Umsehen mit der Brille“, ab Werk aus. Android fragt einmal um Erlaubnis. B stellt im freien Flug die Mitte neu.
+- Ohne das SDK des Herstellers (nur auf Anfrage, darf wohl nicht in ein öffentliches Repository). Das Datenformat stammt aus dem offenen Projekt viture-v2 (MIT, Holger Bartnick).
+- `GeraetPlugin.java`, Abschnitt „Brille“: liest die Lage über USB in einem eigenen Faden. `skripte/brille.gd`: macht daraus die Drehung der Kamera. Ohne neue Werte geht der Blick weich nach vorn.
+- Diagnose → „Brille und Bildschirm“ und der Bericht zeigen den Stand der Verbindung.
+- Am Gerät des Nutzers ist die Brille am USB zu sehen (0x35CA:0x1301), genau dieses Modell (VITURE Pro 2) wurde im fremden Projekt vermessen.
+- **Nicht geprüft:** echte Brille. Geprüft sind die Rechnung mit gespielten Kopfbewegungen (`brille`) und das Lesen eines nachgebauten Datenpakets.
 
 ## Zugänge der Bauumgebung
 

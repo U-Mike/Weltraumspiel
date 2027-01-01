@@ -244,7 +244,6 @@ func _probe_geborgen() -> void:
 	_gut_da = false
 	_gut_netz.visible = false
 	zaehler += 1
-	_gutschreiben(300)
 	boost = minf(1.0, boost + 0.4)
 	Klang.effekt("bergung")
 	meldung.emit("Eisprobe %d von %d geborgen" % [zaehler, PROBENZAHL], "gut")
@@ -289,7 +288,7 @@ func _sonde_schritt(delta: float) -> void:
 		_piep = 1.4
 		Klang.effekt("signal", 1.0, -4.0 - d * 0.045)
 	if d < 45.0 and not "Verschollene Ringsonde" in entdeckungen:
-		_entdeckt("Verschollene Ringsonde", 1500)
+		_entdeckt("Verschollene Ringsonde")
 		funk.emit("ZENTRALE", "Das ist eine alte Ringsonde! Seit Jahrzehnten verschollen. Gut gemacht!")
 
 
@@ -325,7 +324,7 @@ func _daphnis_beginnen() -> void:
 func _daphnis_schritt() -> void:
 	_daphnis.rotation = Vector3(0.1, _dauer * 0.03, 0)
 	if ort.distance_to(_daphnis.position) < DAPHNIS_RADIUS + 15.0:
-		_entdeckt("Streifflug an Daphnis", 1000)
+		_entdeckt("Streifflug an Daphnis")
 	if strecke.fertig():
 		_geschafft()
 
@@ -411,7 +410,6 @@ func _sonder_treffer(nr: int) -> void:
 	var z := sonderziele[nr]
 	if z.leben > 0.0:
 		return
-	_gutschreiben(400)
 	_effekte.blitz(z.ort, 26.0, zeit, 0.7)
 	_effekte.splittern(z.ort, 7.0, 18, zeit, _station_hin * _riese.tempo * 0.6)
 	Klang.effekt("explosion_gross", 0.85, 1.0)
@@ -437,8 +435,6 @@ func _zerplatzen(anzahl: int, wucht: float) -> void:
 
 
 func _riese_besiegt() -> void:
-	var bonus := roundi(restzeit) * 40
-	punkte += bonus
 	_ende_riese = 2.6
 	zeitlupe = 0.25
 	_ruetteln = 1.0
@@ -450,7 +446,7 @@ func _riese_besiegt() -> void:
 	Klang.effekt("impuls", 0.6)
 	for i in Felder.KRISTALLE:
 		felder.kristall(_riese.position, 1)
-	meldung.emit("Eisriese zerstört!   Zeitbonus +%d" % bonus, "gut")
+	meldung.emit("Eisriese zerstört!", "gut")
 
 
 func _daphnis_weg() -> void:
@@ -538,4 +534,4 @@ func grosser_balken() -> Array:
 
 
 func ergebnis() -> Dictionary:
-	return _wertung("Eis der Ringe", [["Eisproben", "%d von %d" % [zaehler, PROBENZAHL]], ["Station gerettet mit", "%d s Vorsprung" % roundi(restzeit)]], restzeit >= 25.0, 2)
+	return _wertung("Eis der Ringe", [["Eisproben", "%d von %d" % [zaehler, PROBENZAHL]], ["Station gerettet mit", "%d s Vorsprung" % roundi(restzeit)]], 2)

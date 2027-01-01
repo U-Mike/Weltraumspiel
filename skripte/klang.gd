@@ -12,6 +12,7 @@ var _musik: AudioStreamPlayer
 var _musik_name := ""
 var _blende: Tween
 var _triebwerk: AudioStreamPlayer
+var _motor := "triebwerk"
 var _schub := 0.0
 
 
@@ -28,10 +29,22 @@ func _ready() -> void:
 		_stuecke[n] = load("res://toene/musik_%s.ogg" % n)
 		(_stuecke[n] as AudioStreamOggVorbis).loop = true
 	_triebwerk = _neu()
-	_triebwerk.stream = load("res://toene/triebwerk.ogg")
-	(_triebwerk.stream as AudioStreamOggVorbis).loop = true
+	_triebwerk.stream = _schleife(_motor)
 	Einstellungen.geaendert.connect(_anpassen)
 	_anpassen()
+
+
+func _schleife(n: String) -> AudioStreamOggVorbis:
+	var s: AudioStreamOggVorbis = load("res://toene/%s.ogg" % n)
+	s.loop = true
+	return s
+
+
+## Welches Geraeusch der Antrieb macht: "triebwerk" oder "drohne"
+func motor(n: String) -> void:
+	if n != _motor and _triebwerk != null:
+		_motor = n
+		_triebwerk.stream = _schleife(n)
 
 
 func _neu() -> AudioStreamPlayer:
@@ -76,7 +89,7 @@ func triebwerk(schub: float) -> void:
 	_schub = schub
 	if schub > 0.0 and Einstellungen.effekte > 0:
 		_triebwerk.pitch_scale = 0.75 + 0.35 * schub
-		_triebwerk.volume_db = _db(Einstellungen.effekte) - 17.0 + 5.0 * schub
+		_triebwerk.volume_db = _db(Einstellungen.effekte) - (17.0 if _motor == "triebwerk" else 23.0) + 5.0 * schub
 		if not _triebwerk.playing:
 			_triebwerk.play()
 	else:

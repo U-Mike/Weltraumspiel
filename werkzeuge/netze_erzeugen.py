@@ -228,6 +228,41 @@ def falke():
     return n
 
 
+# Mitten der Rotoren der Renndrohne, wie Schiffe.ROTOREN im Spiel
+ROTOREN = ((1.75, .50, -1.55), (1.75, .50, 1.55))
+
+
+def renndrohne():
+    """Renndrohne: Rahmen aus Kohlefaser in X-Form, vier Motoren, lackierte Haube mit schraeger Kamera, Akku, Antennen.
+    Die Rotoren fehlen hier, sie drehen sich im Spiel (Schiffe.rotoren)."""
+    n = Netz(True); KOHLE = (.045, .05, .06)
+    n.kasten((0, -.03, .05), (.92, .09, 3.1), KOHLE, .5, fase=.03)                                            # Grundplatte
+    n.kasten((0, .36, .25), (.80, .06, 2.5), KOHLE, .5)
+    k = [oval(w, h, y, z, 16, 2.6) for z, w, h, y in [(-1.95, .20, .16, .24), (-1.75, .33, .27, .26), (-1.2, .44, .38, .32), (-.5, .46, .44, .40), (.1, .42, .38, .40), (.55, .30, .22, .38)]]
+    n.gitter(k, lambda i, j: ORANGE if i == 2 else KOHLE if j > 10 else WEISS, .5); n.deckel(k[-1], DUNKEL)     # Haube
+    n.deckel(k[0], DUNKEL, 0, um=True)
+    n.rohr((0, .26, -1.80), (0, .38, -2.16), .17, .15, DUNKEL, 14, .5)                                         # Kamera, schraeg nach oben
+    n.rohr((0, .375, -2.15), (0, .40, -2.23), .125, .09, GLAS, 14, .5)
+    n.kasten((0, .58, 1.02), (.64, .40, 1.35), ORANGE, .5, fase=.06)                                           # Akku mit Halteband
+    n.kasten((0, .585, 1.02), (.68, .44, .26), DUNKEL); n.kasten((0, .55, 1.74), (.3, .14, .12), (.75, .60, .10))
+    n.kasten((0, .16, 1.60), (.62, .10, .05), (1., .12, .05), 1.)                                              # Ruecklicht
+    ab = len(n.p)
+    n.kasten((.34, .24, -1.86), (.05, .34, .46), KOHLE, .5)                                                    # Wangen neben der Kamera
+    for x, y, z in ROTOREN:
+        w = np.degrees(np.arctan2(x, z)); m = np.array((x, 0, z))
+        n.kasten(m * .5 + (0, .01, 0), (.36, .12, np.hypot(x, z)), KOHLE, .5, (0, w, 0), fase=.04)             # Arm
+        n.kasten(m * .56 + (0, .085, 0), (.16, .03, 1.15), ORANGE, .5, (0, w, 0))
+        n.kasten(m * .56 + (0, -.065, 0), (.07, .03, 1.5), CYAN if z < 0 else (1., .12, .05), 1., (0, w, 0))   # Lichtstreifen darunter
+        n.rohr((x, -.24, z), (x, .02, z), .12, .27, KOHLE, 14, .5)                                              # Fuss
+        n.rohr((x, .05, z), (x, .17, z), .25, .25, (.55, .28, .10), 18)                                        # Wicklung
+        n.rohr((x, .17, z), (x, .39, z), .33, .33, WEISS, 18, .5, enden=False); n.rohr((x, .39, z), (x, .44, z), .33, .24, WEISS, 18, .5)
+        n.rohr((x, .44, z), (x, .60, z), .085, .05, GRAU, 8, .5)
+    for z in (-.55, .35, 1.25): n.rohr((.36, .01, z), (.36, .34, z), .045, .045, ORANGE, 8, .5)                # Abstandshalter
+    n.rohr((.20, .36, 1.5), (.62, 1.15, 2.05), .03, .025, DUNKEL, 6); n.rohr((.60, 1.12, 2.03), (.66, 1.24, 2.10), .11, .09, ORANGE, 10, .5)
+    n.spiegeln(ab)
+    return n
+
+
 def station():
     """Raumstation. Durch die offene Mitte (Radius 6) startet das Schiff laengs Z."""
     n = Netz(); w6 = lambda r, z, k=12: [[r * np.cos(t), r * np.sin(t), z] for t in (np.arange(k) + .5) * 2 * np.pi / k]
@@ -589,7 +624,7 @@ def fertig(name, n, weit, uvmass):
 
 ziel = sys.argv[1]
 if __name__ == '__main__':
-    auftraege = [('schiff', schiff(), 1.6, .5), ('albatros', albatros(), 1.6, .5), ('libelle', libelle(), 1.6, .5), ('bueffel', bueffel(), 1.6, .5), ('falke', falke(), 1.6, .5), ('station', station(), 14, .11),
+    auftraege = [('schiff', schiff(), 1.6, .5), ('albatros', albatros(), 1.6, .5), ('libelle', libelle(), 1.6, .5), ('bueffel', bueffel(), 1.6, .5), ('falke', falke(), 1.6, .5), ('renndrohne', renndrohne(), 1.2, .5), ('station', station(), 14, .11),
                  ('fels_a', fels(5, 3, 7), .6, .55), ('fels_b', fels(8, 3, 9), .6, .55), ('fels_mittel', fels(21, 2, 5), .6, .55), ('fels_klein', fels(33, 1, 2), 0, .55), ('ring', ring(), 0, 1), ('eis_klein', fels(14, 0, 0, 4), 0, .55),
                  ('eisriese', fels(77, 3, 4, 13, (1.1, .9, 1.)), .5, .55), ('daphnis', fels(58, 3, 12, 3, (1.25, .82, .95)), .4, .55), ('sonde', sonde(), 1.2, .5), ('kristall', kristall(), 0, 1),
                  ('messstation', messstation(), 1.2, .5), ('landestufe', landestufe(), 1.6, .4), ('rover', rover(), 1., .5), ('drohne', drohne(), 1.2, .5), ('kapsel', kapsel(), 1.5, .3), ('bogen', bogen(), 22, .035), ('saeule', saeule(), 0, 1), ('brocken', brocken(), 0, .02),
