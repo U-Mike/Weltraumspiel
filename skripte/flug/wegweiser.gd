@@ -4,7 +4,7 @@ extends Node3D
 ## Haengt an der Kamera, denn die fernen Planeten sind unerreichbar weit weg.
 
 ## Reihenfolge wie im Bild grafik/schilder.png (werkzeuge/schilder_malen.gd).
-const NAMEN: Array[String] = ["Merkur", "Venus", "Erde", "Mond", "Mars", "Phobos", "Ceres", "Jupiter", "Io", "Europa", "Ganymed", "Saturn", "Enceladus", "Titan", "Uranus", "Neptun", "Pluto", "Charon", "Sonne"]
+const NAMEN: Array[String] = ["Merkur", "Venus", "Erde", "Mond", "Mars", "Phobos", "Ceres", "Jupiter", "Io", "Europa", "Ganymed", "Saturn", "Enceladus", "Rhea", "Titan", "Uranus", "Neptun", "Pluto", "Charon", "Sonne"]
 ## Ziel: [Name, Farbe des Punkts, Groesse]
 const FERNE := {
 	"merkur": ["Merkur", Color(0.86, 0.80, 0.72), 0.75],
@@ -20,7 +20,6 @@ const FERNE := {
 }
 ## Namen, die danach im Bild stehen: Sterne, ihre Begleiter und Planeten.
 static var _nummern := {}
-const MOND_PUNKT := ["Mond", Color(0.85, 0.85, 0.85), 0.8]
 ## Schriftgroesse der Namen, 1.0 waeren etwa 41 Punkte. Der Name des angewaehlten Ziels ist etwas groesser.
 const SCHRIFT := 0.58
 const SCHRIFT_GEWAEHLT := 0.72
@@ -29,8 +28,6 @@ const PUNKT := 0.028
 const NAH := 4
 const RUHIG := Color(0.74, 0.90, 1.0)
 const GEWAEHLT := Color(1.0, 0.86, 0.42)
-## Echter Radius der Erde, vom Mond aus gesehen, im Bogenmass.
-const ERDE_VOM_MOND := 0.0166
 
 ## Fernes Ziel -> Richtung im Raum
 var richtungen := {}
@@ -58,10 +55,6 @@ var _markiert := ""
 var _nur := ""
 ## Ferne Ziele, deren Name gerade in einem nahen Planeten oder Mond haengen wuerde
 var _verdeckt := {}
-var _erdkugel: MeshInstance3D
-## Vom Mond aus: Erde als Kugel statt als Punkt
-var _mit_kugel := false
-var _kugel_gross := ERDE_VOM_MOND
 ## Im Fernflug: der Ort, dessen Planet als Kugel zu sehen ist. Von weitem wird auch er zum Punkt.
 var _platz := ""
 var _hier := ""
@@ -125,14 +118,14 @@ func aufstellen(von: String, system: Sonnensystem, himmel: Himmel, koerper: Arra
 	_reihe.clear()
 	_verdeckt.clear()
 	var dreh := system.lage(von, himmel.sonne)
-	var hier: String = {"mond": "", "enceladus": "saturn"}.get(von, von)
+	var hier: String = Sonnensystem.MONDE[von][0] if Sonnensystem.MONDE.has(von) else von
 	for n: String in _fernziele:
 		if n != hier:
 			richtungen[n] = hier_[n] if hier_.has(n) else (dreh * system.richtung(von, n)).normalized()
 			_reihe.append(n)
 	richtungen[_stern] = himmel.sonne
-	_erde_vom_mond(von, himmel.sonne)
 	_hoch = _verteilen(himmel.sonne)
+	_hoch_rest = 0.0
 	for i in _schilder.instance_count:
 		_schilder.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	for i in _punkte.instance_count:
@@ -230,10 +223,9 @@ func _zeichnen(i: int) -> void:
 	var an := (_nur == "" or _nur == n) and not _verdeckt.has(n)
 	var gross := SCHRIFT_GEWAEHLT if n == _markiert else SCHRIFT
 	var hoch: float = _hoch[n]
-	var kugel := n == "erde" and _mit_kugel
 	_schilder.set_instance_color(i, GEWAEHLT if n == _markiert else RUHIG)
 	_schilder.set_instance_custom_data(i, Color(nummer(_fernziele[n][0]), hoch + (0.012 if n == _markiert else 0.0), gross, 1.0 if an else 0.0))
-	var r: float = 0.0 if kugel or not an else PUNKT * (_fernziele[n][2] as float)
+	var r: float = 0.0 if not an else PUNKT * (_fernziele[n][2] as float)
 	_punkte.set_instance_color(i, _fernziele[n][1])
 	_punkte.set_instance_custom_data(i, Color(r, r, 0, 0))
 	# Steht der Name weiter weg, fuehrt ein Strich zu ihm.
@@ -282,7 +274,16 @@ func fern_an(platz: String) -> void:
 
 
 ## Fernflug: Mit dem Schiff wandern auch die Richtungen. punkt: wie deutlich der Planet dieses Orts schon ein Punkt ist.
-func unterwegs(neu: Dictionary, sonne: Vector3, punkt: float, erde: float, delta: float) -> void:
+func unterwegs(neu: Dictionary, sonne: Vector3, punkt: float, delta: float) -> void:
+	nachfuehren(neu, sonne, delta)
+	_platz_punkt = punkt
+	_punkte.set_instance_transform(10, Transform3D(Basis.IDENTITY, (richtungen[_platz] as Vector3) * WEIT))
+	_punkte.set_instance_color(10, _platz_werte()[1])
+	_platz_zeichnen()
+
+
+## Die Planeten stehen jetzt woanders am Himmel.
+func nachfuehren(neu: Dictionary, sonne: Vector3, delta: float) -> void:
 	richtungen = neu
 	_hoch_rest -= delta
 	if _hoch_rest <= 0.0:
@@ -297,18 +298,10 @@ func unterwegs(neu: Dictionary, sonne: Vector3, punkt: float, erde: float, delta
 		_punkte.set_instance_transform(12 + i, l)
 		_zeichnen(i)
 	_stern_zeichnen()
-	_platz_punkt = punkt
-	_punkte.set_instance_transform(10, Transform3D(Basis.IDENTITY, (richtungen[_platz] as Vector3) * WEIT))
-	_punkte.set_instance_color(10, _platz_werte()[1])
-	_platz_zeichnen()
-	if _mit_kugel:
-		_kugel_gross = erde
-		_erdkugel.position = (richtungen["erde"] as Vector3) * WEIT
-		_erdkugel.scale = Vector3.ONE * minf(erde, 0.5) / ERDE_VOM_MOND
 
 
 func _platz_werte() -> Array:
-	return _fernziele[_platz] if _fernziele.has(_platz) else ([_sternname, Color.WHITE, 0.0] if _platz == _stern else MOND_PUNKT)
+	return _fernziele[_platz] if _fernziele.has(_platz) else [_sternname, Color.WHITE, 0.0]
 
 
 func _platz_zeichnen() -> void:
@@ -318,22 +311,6 @@ func _platz_zeichnen() -> void:
 
 static func _quer(a: Array, b: Array) -> float:
 	return wrapf(a[1] - b[1], -180.0, 180.0) * 0.0374 * (a[4] as float)
-
-
-## Vom Mond aus ist die Erde kein Punkt, sondern eine kleine Kugel. Sie zeigt der Sonne dieselbe Seite wie die grosse Erde.
-func _erde_vom_mond(von: String, sonne: Vector3) -> void:
-	_mit_kugel = von == "mond"
-	if not _mit_kugel:
-		if _erdkugel != null:
-			_erdkugel.visible = false
-		return
-	if _erdkugel == null:
-		_erdkugel = Himmel._koerper(Himmel._kugel(tan(ERDE_VOM_MOND) * WEIT, 32, 16), "erde", Himmel.erdwerte(), Vector3.ZERO, self)
-	_erdkugel.visible = true
-	_kugel_gross = ERDE_VOM_MOND
-	_erdkugel.position = (richtungen["erde"] as Vector3) * WEIT
-	var alt := Basis(Vector3(0.35, 0.1, 1.0).normalized(), 0.55) * Basis(Vector3.UP, deg_to_rad(107.0))
-	_erdkugel.basis = Basis(Quaternion(Himmel.SONNE_ERDE.normalized(), sonne)) * alt
 
 
 func markieren(n: String) -> void:
@@ -353,8 +330,6 @@ func nur(n: String) -> void:
 	if n == _nur:
 		return
 	_nur = n
-	if _mit_kugel:
-		_erdkugel.visible = n in ["", "erde"]
 	for i in _reihe.size():
 		_zeichnen(i)
 	_stern_zeichnen()
@@ -372,7 +347,7 @@ func ferne(w: float) -> void:
 func winkel(n: String) -> float:
 	if n == _stern:
 		return maxf(sonne_w, 0.0024)
-	return _kugel_gross if n == "erde" and _mit_kugel else 0.0024
+	return 0.0024
 
 
 ## Der Punkt des Ziels waechst waehrend der Reise ein wenig.

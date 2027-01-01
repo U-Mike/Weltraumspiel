@@ -9,9 +9,10 @@ global uniform vec3 stein_b;
 global uniform vec3 sonnenlicht;  // Farbe des Sterns, meist unsere Sonne
 
 // Planeten drehen sich nach Osten. umlauf = Umdrehungen je Sekunde, unter 0 = andersherum. Verschoben wird nur die Karte:
-// Licht, Luftsaum und Ringe bleiben stehen, und es kostet je Bildpunkt nichts.
-vec2 gedreht(highp vec2 uv, highp float umlauf) {
-	return vec2(uv.x - fract(spielzeit * umlauf), uv.y);
+// Licht, Luftsaum und Ringe bleiben stehen, und es kostet je Bildpunkt nichts. Im freien Flug laeuft die Zeit verschieden schnell,
+// dort ist umlauf 0 und das Spiel setzt drehung selbst (0 bis 1, siehe drehen in himmel.gd).
+vec2 gedreht(highp vec2 uv, highp float umlauf, highp float drehung) {
+	return vec2(uv.x - fract(spielzeit * umlauf) - drehung, uv.y);
 }
 
 // Farben und Karten sind hier schon so abgestuft wie auf dem Bildschirm. Echte Lichtmengen muessen erst umgerechnet werden,

@@ -18,7 +18,7 @@ const SEITE := 1.752
 const OBEN := 0.974
 const UNTEN := -0.974
 ## In den oberen Ecken stehen Tempo und Entfernung. Pfeile an der Seite bleiben darunter, Pfeile am oberen Rand dazwischen.
-const ECKE_TIEF := 0.84
+const ECKE_TIEF := 0.80
 const ECKE_BREIT := 1.10
 
 var _wegweiser: Wegweiser

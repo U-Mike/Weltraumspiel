@@ -10,10 +10,11 @@ uniform float nacht = 0.008; // Resthelligkeit der Nachtseite
 uniform vec3 stauchung = vec3(1.0);
 uniform vec3 ton = vec3(1.0); // faerbt die Karte um
 uniform highp float umlauf = 0.0;
+uniform highp float drehung = 0.0;
 varying mediump vec3 licht;
 varying mediump vec3 luft;
 void vertex() {
-	UV = gedreht(UV, umlauf);
+	UV = gedreht(UV, umlauf, drehung);
 	vec3 n = normalize(mat3(MODEL_MATRIX) * (NORMAL / stauchung));
 	vec3 v = normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	float rand = 1.0 - max(dot(n, v), 0.0);

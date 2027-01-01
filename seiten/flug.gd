@@ -25,6 +25,7 @@ var _hud := Control.new()
 ## Nur im freien Flug: wo man ist und wie schnell
 var _wo: Label
 var _fahrt: Label
+var _zeit: Label
 var _ring: Label
 var _rate: Label
 var _nachricht: Label
@@ -287,6 +288,7 @@ func _bauen() -> void:
 func _bauen_klein() -> void:
 	_wo = _schild("", Vector2(18, 4), 24, TEXT, 560)
 	_fahrt = _schild("", Vector2(18, 34), 21, BLASS, 560)
+	_zeit = _schild("", Vector2(18, 61), 19, BLASS, 560)
 	_ring = _schild("", Vector2(1342, 4), 24, TEXT, 560)
 	_zusatz = _schild("", Vector2(1342, 34), 21, BLASS, 560)
 	_nachricht = _schild("", Vector2(560, 56), 24, TEXT, 800) # Unter den Pfeilen am oberen Rand
@@ -295,7 +297,7 @@ func _bauen_klein() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for l: Label in [_nachricht, _rate]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for l: Label in [_wo, _fahrt, _ring, _zusatz, _nachricht, _rate]:
+	for l: Label in [_wo, _fahrt, _zeit, _ring, _zusatz, _nachricht, _rate]:
 		l.add_theme_constant_override("outline_size", 6)
 	_sprecher = Label.new() # Im freien Flug funkt niemand.
 	_hud.add_child(_sprecher)
@@ -379,7 +381,8 @@ func _steuern(delta := 1.0 / 60.0) -> void:
 			_erkunden.gas_stick = 0.0
 			_erkunden.gas_sperre = true
 		return
-	welt.stick = Eingabe.stick_lenkt
+	# Im freien Flug stellt das Steuerkreuz des Controllers die Zeit. Gelenkt wird dort nur mit den Sticks.
+	welt.stick = Eingabe.stick_lenkt or _erkunden != null and Eingabe.kreuz_am_controller and _erkunden.phase != Erkundung.GELANDET
 	if welt.stick:
 		var s := Eingabe.sticks()
 		welt.eingabe = Vector2(s.x, s.y)
@@ -487,11 +490,11 @@ func _hud_zeichnen() -> void:
 		rate = "%d Bilder/s   %d x %d" % [roundi(_messung.schnitt() / 2.0) * 2, a.x, a.y]
 	var rechts := welt.anzeige()
 	if _erkunden != null:
-		var neu := [_erkunden.ortsname(), _erkunden.tempo_jetzt(), rechts[0], rechts[1], rate]
+		var neu := [_erkunden.ortsname(), _erkunden.tempo_jetzt(), rechts[0], rechts[1], rate, _erkunden.zeit_worte() if Eingabe.controller else ""]
 		if str(neu) != _hud_stand:
 			_hud_stand = str(neu)
 			for i in neu.size():
-				([_wo, _fahrt, _ring, _zusatz, _rate][i] as Label).text = neu[i]
+				([_wo, _fahrt, _ring, _zusatz, _rate, _zeit][i] as Label).text = neu[i]
 			haupt.stereo.ui_neu(1)
 		return
 	var werte := [snappedf(welt.schild, 0.02), snappedf(welt.boost, 0.04)]
@@ -592,7 +595,7 @@ func _ok_kurz() -> void:
 
 
 func _ok_lang(an: bool) -> void:
-	if an and _erkunden != null and _pause == null and not _laedt and _auswahl == null and _regler == null and _erkunden.phase == Erkundung.FLUG:
+	if an and _erkunden != null and _pause == null and not _laedt and _auswahl == null and _regler == null and _erkunden.phase == Erkundung.FLUG and Eingabe.letzte_taste != 96: # Mit dem Controller gibt der Stick Gas.
 		_regler_an()
 
 
@@ -626,6 +629,9 @@ func aktion(n: String) -> void:
 			_auswahl_nr = _karte.nachbar(_auswahl_nr, n) if _karte != null else _liste.nachbar(_auswahl_nr, n)
 			Klang.effekt("klick")
 			_auswahl_zeichnen()
+	elif _erkunden != null and n in Eingabe.RICHTUNGEN and Eingabe.kreuz_am_controller:
+		if Eingabe.dauer(n) < 0.1: # Wer die Taste haelt, schaltet trotzdem nur eine Stufe.
+			_zeit_schalten(n)
 	elif _regler != null and n in ["hoch", "runter", "zurueck"]:
 		if n == "zurueck":
 			_regler_aus()
@@ -638,6 +644,20 @@ func aktion(n: String) -> void:
 		Brille.geradeaus()
 	elif n == "zurueck":
 		_pause_an()
+
+
+# ---------------------------------------------------------------- Freier Flug: Zeit
+
+## Hoch = die Zeit laeuft schneller, Runter = langsamer, Links oder Rechts = wieder normal.
+func _zeit_schalten(n: String) -> void:
+	if not _erkunden.zeit_frei():
+		return
+	if n in ["links", "rechts"]:
+		_erkunden.zeit_normal()
+		Klang.effekt("klick", 1.0)
+	elif _erkunden.zeit_schalten(1 if n == "hoch" else -1):
+		Klang.effekt("klick", 0.8 + 0.12 * _erkunden.zeitstufe)
+	print("ZEIT %d" % _erkunden.zeitstufe)
 
 
 # ---------------------------------------------------------------- Freier Flug: Tempo

@@ -1,7 +1,7 @@
 class_name Sonnensystem
 extends RefCounted
 ## Wo die Planeten heute wirklich stehen. Bahnelemente: JPL, "Approximate Positions of the Planets" (gueltig 1800 bis 2050),
-## Ceres aus der JPL-Datenbank kleiner Koerper, der Mond aus den groessten Gliedern der Mondbahn.
+## Ceres aus der JPL-Datenbank kleiner Koerper. Laeuft die Zeit im freien Flug schneller, ruecken alle weiter (stellen).
 ## Alle Orte in Kilometern, Mitte Sonne, x zum Fruehlingspunkt, z senkrecht auf der Erdbahn.
 
 const AE := 149597870.7
@@ -21,6 +21,8 @@ const BAHNEN := {
 ## Mittlere Anomalie von Ceres am Julianischen Tag 2459600,5 und Bewegung in Grad je Tag.
 const CERES := [2459600.5, 291.3755993, 0.21424735]
 const SCHIEFE := 23.43928
+## Diese Monde sind eigene Ziele. Auf der grossen Karte stehen sie dort, wo ihr Planet steht: [Planet, echter Abstand in km].
+const MONDE := {"mond": ["erde", 384400.0], "enceladus": ["saturn", 238000.0]}
 
 ## Julianischer Tag, fuer den gerechnet wird.
 var tag := 0.0
@@ -33,6 +35,8 @@ var fern := {}
 var ziele: Array[String] = []
 ## Weiter weg vom Stern geht es ohne Warp nicht (Kilometer).
 var rand := 8.0e9
+## Andere Sterne: Planet -> [Abstand in km, Umlaufzeit in Tagen, Stand zu Beginn]
+var _bahnen := {}
 
 
 ## unix: Sekunden seit 1970. Geht die Uhr des Geraets offensichtlich falsch, gilt der Tag, an dem das Spiel entstand.
@@ -47,10 +51,20 @@ func _init(unix := Time.get_unix_time_from_system(), stern_ := "sonne") -> void:
 		return
 	fern = Wegweiser.FERNE
 	ziele.assign(Erkundung.ZIELE)
+	stellen(tag)
+
+
+## Rechnet alle Orte fuer diesen Julianischen Tag neu.
+func stellen(neu: float) -> void:
+	tag = neu
+	if stern != "sonne":
+		for id in ziele:
+			orte[id] = _kreisbahn(id)
+		return
 	for n: String in BAHNEN:
 		orte[n] = _kepler(n)
-	orte["mond"] = _dazu(orte["erde"], _mond())
-	orte["enceladus"] = orte["saturn"]
+	for m: String in MONDE:
+		orte[m] = orte[MONDE[m][0]]
 
 
 ## Kreisbahnen mit echtem Abstand und echter Umlaufzeit. Wo auf ihrer Bahn die Planeten gerade stehen, ist geschaetzt.
@@ -64,16 +78,23 @@ func _anderer_stern() -> void:
 			if p[0] != stern:
 				continue
 			var r: float = float(p[2]) * AE
-			var w := TAU * (fposmod(tag / float(p[3]), 1.0) + float(hash(id) % 1000) / 1000.0)
-			orte[id] = PackedFloat64Array([r * cos(w), r * sin(w), 0.0])
+			_bahnen[id] = [r, float(p[3]), float(hash(id) % 1000) / 1000.0]
+			orte[id] = _kreisbahn(id)
 			fern[id] = [p[1], Sterne.punktfarbe(id), 1.7 if tafel == Sterne.BEGLEITER else (0.8 if float(p[4]) < 12000.0 else 1.15)]
 			ziele.append(id)
 			weit_ = maxf(weit_, r * 3.0)
 	rand = weit_
 
 
-static func _dazu(a: PackedFloat64Array, b: PackedFloat64Array) -> PackedFloat64Array:
-	return PackedFloat64Array([a[0] + b[0], a[1] + b[1], a[2] + b[2]])
+func _kreisbahn(id: String) -> PackedFloat64Array:
+	var b: Array = _bahnen[id]
+	var w := TAU * (fposmod(tag / (b[1] as float), 1.0) + (b[2] as float))
+	return PackedFloat64Array([b[0] * cos(w), b[0] * sin(w), 0.0])
+
+
+## So viele Tage dauert hier ein Jahr. 0 = unsere Planeten oder ein Stern.
+func jahr(id: String) -> float:
+	return _bahnen[id][1] if _bahnen.has(id) else 0.0
 
 
 func _kepler(n: String) -> PackedFloat64Array:
@@ -99,20 +120,6 @@ func _kepler(n: String) -> PackedFloat64Array:
 	return PackedFloat64Array([x1 * cos(knoten) - y1 * cos(i) * sin(knoten), x1 * sin(knoten) + y1 * cos(i) * cos(knoten), y1 * sin(i)])
 
 
-## Vom Erdmittelpunkt aus, auf rund ein halbes Grad genau.
-func _mond() -> PackedFloat64Array:
-	var d := tag - 2451545.0
-	var l := 218.316 + 13.176396 * d
-	var m := deg_to_rad(134.963 + 13.064993 * d)
-	var f := deg_to_rad(93.272 + 13.229350 * d)
-	var s := deg_to_rad(357.529 + 0.98560028 * d)
-	var e := deg_to_rad(297.850 + 12.190749 * d)
-	var lon := deg_to_rad(l + 6.289 * sin(m) + 1.274 * sin(2.0 * e - m) + 0.658 * sin(2.0 * e) + 0.214 * sin(2.0 * m) - 0.186 * sin(s))
-	var lat := deg_to_rad(5.128 * sin(f) + 0.281 * sin(m + f) + 0.278 * sin(m - f))
-	var r := 385001.0 - 20905.0 * cos(m) - 3699.0 * cos(2.0 * e - m) - 2956.0 * cos(2.0 * e)
-	return PackedFloat64Array([r * cos(lat) * cos(lon), r * cos(lat) * sin(lon), r * sin(lat)])
-
-
 ## Richtung von a nach b.
 func richtung(a: String, b: String) -> Vector3:
 	var p: PackedFloat64Array = orte[a]
@@ -125,8 +132,9 @@ func richtung(a: String, b: String) -> Vector3:
 
 
 func km(a: String, b: String) -> float:
-	if "enceladus" in [a, b] and "saturn" in [a, b]:
-		return 238000.0
+	for m: String in [a, b]:
+		if MONDE.has(m) and MONDE[m][0] in [a, b]:
+			return MONDE[m][1]
 	var p: PackedFloat64Array = orte[a]
 	var q: PackedFloat64Array = orte.get(b, PackedFloat64Array([0, 0, 0]))
 	return sqrt(pow(q[0] - p[0], 2) + pow(q[1] - p[1], 2) + pow(q[2] - p[2], 2))

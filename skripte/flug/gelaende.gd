@@ -24,6 +24,7 @@ const WERTE := {
 	"titan": {"netz": "mond", "bild": "mond", "ton": Vector3(1.10, 0.62, 0.24), "kruemmung": 0.00001, "rand": Vector2(1400, 1600), "dunst": Vector2(40, 1000), "dunstfarbe": Color(0.80, 0.50, 0.18), "kornkraft": 0.5, "kornmass": 53.0},
 	"phobos": {"netz": "mond", "bild": "mond", "ton": Vector3(0.66, 0.55, 0.48), "kruemmung": 0.00022, "kornkraft": 0.8, "kornmass": 53.0},
 	"ceres": {"netz": "merkur", "bild": "merkur", "ton": Vector3(0.50, 0.54, 0.60), "kruemmung": 0.00014, "kornkraft": 0.8, "kornmass": 51.0},
+	"rhea": {"netz": "mond", "bild": "mond", "ton": Vector3(1.22, 1.24, 1.30), "kruemmung": 0.00008, "kornkraft": 0.6, "kornmass": 53.0},
 	"charon": {"netz": "mond", "bild": "mond", "ton": Vector3(0.86, 0.76, 0.74), "kruemmung": 0.00010, "kornkraft": 0.7, "kornmass": 53.0},
 	"saturn": {"netz": "jupiter", "bild": "venus", "ton": Vector3(1.02, 1.02, 1.15), "kruemmung": 0.00003, "dunst": Vector2(100, 1150), "dunstfarbe": Color(0.92, 0.82, 0.58), "kornkraft": 0.0},
 	"uranus": {"netz": "jupiter", "bild": "neptun", "ton": Vector3(2.3, 1.75, 1.05), "kruemmung": 0.00003, "dunst": Vector2(80, 1100), "dunstfarbe": Color(0.56, 0.86, 0.90), "kornkraft": 0.0},

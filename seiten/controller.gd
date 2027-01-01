@@ -45,11 +45,11 @@ func start() -> void:
 			var l := text("", MITTEN[i] + Vector2(-240, -RADIUS - 48 if k == 0 else RADIUS + 8), 30, TEXT, 480)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_texte.append(l)
-	text("Freier Flug", Vector2(1090, 544), 32, AKZENT, 720)
-	text("LT: schneller     LB: Ansicht     Y: Pfeile\nA: Warp, hinab, landen\nMenütaste: Ziele in diesem Sonnensystem\nRB: Sternkarte, noch einmal: Milchstraße\nX: Umsehen mit der Brille     B: Blick geradeaus", Vector2(1090, 582), 30, TEXT, 760)
-	text("Missionen", Vector2(1090, 810), 32, AKZENT, 720)
-	text("LT: Boost     RT: Laser     LB: Ansicht\nX: Umsehen     B, Menü: Pause", Vector2(1090, 848), 31, TEXT, 760)
-	_knoepfe = text("", Vector2(1090, 940), 32, GUT, 720)
+	text("Freier Flug", Vector2(1090, 536), 32, AKZENT, 720)
+	text("Steuerkreuz hoch, runter: Zeit schneller, langsamer\nSteuerkreuz links oder rechts: Zeit wieder normal\nA: Warp, hinab, landen     LT: schneller\nMenütaste: Ziele     RB: Sternkarte, Milchstraße\nLB: Ansicht     Y: Pfeile     B: Blick geradeaus\nX: Umsehen mit der Brille", Vector2(1090, 574), 27, TEXT, 780)
+	text("Missionen", Vector2(1090, 824), 32, AKZENT, 720)
+	text("LT: Boost     RT: Laser     LB: Ansicht\nX: Umsehen     B, Menü: Pause", Vector2(1090, 862), 29, TEXT, 760)
+	_knoepfe = text("", Vector2(1090, 950), 32, GUT, 720)
 	_zeichnen()
 
 

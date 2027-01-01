@@ -50,6 +50,7 @@ func _ready() -> void:
 		"motorton": _motorton()
 		"bremsen": _bremsen()
 		"drehung": await _drehung(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray())
+		"zeitlauf": await _zeitlauf(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray())
 		"rechenzeit": await _rechenzeit(was[1])
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "blick")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
@@ -66,7 +67,8 @@ func _ready() -> void:
 			_motorton()
 			_bremsen()
 			await _drehung(PackedStringArray(["erde"]))
-			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "erde", "0.6"]), false)
+			await _zeitlauf(PackedStringArray())
+			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "venus", "0.6"]), false)
 			await _fernwarp(false)
 			await _sterne(PackedStringArray(["proxima", "capella"]))
 			await _galaxie()
@@ -1149,10 +1151,21 @@ func _frei(orte: PackedStringArray) -> void:
 		for k in w.koerper.size():
 			var name_: String = w.koerper[k]["name"]
 			# Von Hand hinfliegen: Dicht davor bleibt das Schiff stehen. Hinab geht es erst mit OK.
+			# Ist der Weg versperrt, erst um den Koerper davor herum.
+			for n in 3:
+				var hin: Vector3 = (w.koerper[k]["ort"] as Vector3) - w.ort
+				var davor := w._im_weg(w.ort, hin.normalized(), hin.length(), k, 1.35)
+				if davor < 0:
+					break
+				w.ort = (w.koerper[davor]["ort"] as Vector3) + hin.normalized() * (float(w.koerper[davor]["radius"]) * 1.4 + 300.0)
 			w.umweg = w.koerper[k]["ort"]
 			w.gas_fest = 6
-			t = _frei_bis(f, func() -> bool: return w._ueber(w.koerper[k], w.ort) < w._eintritt(w.koerper[k]) + 12.0 and w._davor() == k, 120.0)
-			_frei_bis(f, func() -> bool: return false, 4.0)
+			t = _frei_bis(f, func() -> bool:
+				w.umweg = w.koerper[k]["ort"] # Monde wandern.
+				return w._ueber(w.koerper[k], w.ort) < w._eintritt(w.koerper[k]) + 12.0 and w._davor() == k, 120.0)
+			_frei_bis(f, func() -> bool:
+				w.umweg = w.koerper[k]["ort"]
+				return false, 4.0)
 			_soll(w.ebene < 0 and w._wechsel < 0.0 and w.tempo < 15.0, "%s: haelt davor an (%s) und taucht nicht von allein ein" % [name_, w.tempo_jetzt()])
 			var tat: String = "" if w.ok_tat().is_empty() else w.ok_tat()[0]
 			Eingabe.controller = true
@@ -1348,13 +1361,15 @@ func _tempo() -> void:
 		w.gas_fest = 5
 		f._ok_kurz()
 		_soll(ziel == x[1] and w.ziel_id == x[1] and w.phase == Erkundung.WENDE and f._auswahl == null, "%s: %s anvisiert (%s), OK startet sofort" % [x[0], x[1], ziel])
+		# Ein kurzer Sprung geht zum Platz vor dem Ziel, nicht auf seine Mitte. Dahin darf sich die Nase drehen.
+		var schwenk := rad_to_deg(hin.angle_to(w._hin))
 		var gekippt := 0.0
 		var t := 0.0
 		while w.phase in [Erkundung.WENDE, Erkundung.SPRUNG] and t < 9.0:
 			f._process(1.0 / 60.0)
 			t += 1.0 / 60.0
 			gekippt = maxf(gekippt, rad_to_deg(w.lage.x.angle_to(quer)))
-		_soll(gekippt < 12.0, "%s: Schiff bleibt schraeg wie es war (%.0f Grad anders)" % [x[1], gekippt])
+		_soll(gekippt < 8.0 + schwenk, "%s: Schiff bleibt schraeg wie es war (%.0f Grad anders, Nase schwenkt %.0f)" % [x[1], gekippt, schwenk])
 		t += _frei_bis(f, func() -> bool: return w.platz == x[1] and w.phase == Erkundung.FLUG, 20.0)
 		_frei_bis(f, func() -> bool: return false, 0.5)
 		_soll(w.platz == x[1] and t <= 15.2 and w.lage.is_finite() and w.tempo == 0.0 and w.gas_fest == 0, "%s: angekommen nach %.1f s, %s" % [x[1], t, w.tempo_jetzt()])
@@ -1716,7 +1731,7 @@ func _pfeile(orte: PackedStringArray, bilder: bool) -> void:
 
 ## Nimmt die Bilder fuer die Zielliste auf (werkzeuge/zielbilder.sh). teil: jedes wievielte Bild dieser Lauf macht.
 func _zielbilder(teil: int, von: int) -> void:
-	Einstellungen.ansicht = 2
+	Einstellungen.ansicht = 1
 	var alle := Zielbild.alle()
 	var boden := {}
 	for id: String in Erkundung.ORTE:
@@ -1778,7 +1793,7 @@ func _zielbilder(teil: int, von: int) -> void:
 		var bild := get_viewport().get_texture().get_image()
 		RenderingServer.render_loop_enabled = false
 		_zielbild_sichern(bild, n)
-		Einstellungen.ansicht = 2
+		Einstellungen.ansicht = 1
 		_haupt.menue()
 	Einstellungen.ansicht = 0
 
@@ -2597,11 +2612,156 @@ func _drehung(orte: PackedStringArray) -> void:
 		w.automatik = false
 		f.automatik = false
 		_frei_bis(f, func() -> bool: return false, 2.0)
-		if id == "mond": # Von hier aus ist die Erde eine kleine Kugel.
-			w.lage = Erkundung._blick(w._richtung_zu("erde"))
-			_frei_bis(f, func() -> bool: return false, 4.0)
+		var stand := 0.0
 		for s: float in [0.0, 5.0, 30.0, 150.0, 300.0]:
-			w.zeit = maxf(w.zeit, s)
+			w.himmel.drehen((s - stand) * Himmel.ZEITRAFFER / 3600.0, 1e6)
+			stand = s
 			_frei_bis(f, func() -> bool: return false, 0.05)
 			await _foto("dreh_%s_%03d" % [id, int(s)], false)
 		_haupt.menue()
+
+
+func _kreuz(f: Seite, code: int) -> void:
+	for unten: bool in [true, false]:
+		Geraet.taste.emit(unten, code, "T", 0, 0, "Test", 0x01000010)
+	_frei_bis(f, func() -> bool: return false, 2.0)
+
+
+## Steuerkreuz des Controllers stellt die Zeit: Monde kreisen, Planeten drehen sich und ziehen um die Sonne. orte: dort Bilder machen.
+func _zeitlauf(orte: PackedStringArray) -> void:
+	print("Zeit im freien Flug")
+	Geraet.probe_sticks = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+	Eingabe.controller = true
+	for art: String in Himmel.MONDE:
+		var ort: String = {"erde": "erde"}.get(art, art)
+		var halt: Dictionary
+		var w := Erkundung.new(7, {"ort": ort})
+		halt = w._ankunftslage(ort, w._koerper_lesen(ort))
+		var liste := w._koerper_lesen(ort)
+		var haupt := liste[0]
+		var nah := INF
+		var gut := true
+		for k in liste.slice(1):
+			var innen := INF
+			for i in 360:
+				var p := Himmel.mondort(art, k["mond"], i / 360.0)
+				nah = minf(nah, p.distance_to(halt["ort"]) - 3.0 * float(k["radius"]) - 190.0)
+				innen = minf(innen, p.distance_to(haupt["ort"]) - float(haupt["radius"]) * (2.35 if art == "saturn" else 1.0) - float(k["radius"]))
+			gut = gut and innen > 50.0
+			for j in liste.slice(1):
+				var ich: Array = Himmel.MONDE[art][k["mond"]]
+				var er: Array = Himmel.MONDE[art][j["mond"]]
+				if j != k and ich[1] < er[1]:
+					gut = gut and ich[3] < er[3] and ich[1] + ich[0] + 50.0 < er[1] - er[0]
+		_soll(gut and nah > 0.0, "%s: Monde stossen nirgends an, Platz bei der Ankunft %.0f m" % [art, nah])
+		w.free()
+	var f := _frei_neu("saturn")
+	var w: Erkundung = f._erkunden
+	f.automatik = false
+	w.automatik = false
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	_soll(w.zeitstufe == Erkundung.NORMAL and f._zeit.text == "Zeit:  1 s = 2,4 Minuten", "Beginnt mit %s" % f._zeit.text)
+	var lage := w.lage
+	_kreuz(f, 20)
+	_soll(w.zeitstufe == 0 and f._zeit.text == "Zeit:  Echtzeit", "Runter: %s" % f._zeit.text)
+	_kreuz(f, 20)
+	_soll(w.zeitstufe == 0, "Langsamer als Echtzeit geht nicht")
+	var namen := PackedStringArray()
+	for i in 6:
+		_kreuz(f, 19)
+		namen.append(f._zeit.text)
+	_soll(w.zeitstufe == 5 and f._zeit.text == "Zeit:  1 s = 1 Tag", "Hoch: %s" % " | ".join(namen))
+	_soll(w.lage.is_equal_approx(lage) and w.ort.is_equal_approx(w._ankunftslage("saturn", w.koerper)["ort"]), "Das Steuerkreuz lenkt dabei nicht")
+	_kreuz(f, 21)
+	_soll(w.zeitstufe == Erkundung.NORMAL, "Links: wieder normal")
+	_kreuz(f, 19)
+	_kreuz(f, 19)
+	_kreuz(f, 22)
+	_soll(w.zeitstufe == Erkundung.NORMAL, "Rechts: wieder normal")
+	# 1 Sekunde = 3 Stunden: Enceladus braucht 32,9 / 3 Sekunden fuer eine Runde.
+	_kreuz(f, 19)
+	_kreuz(f, 19)
+	for m: Array in [["Enceladus", 32.9], ["Rhea", 108.4], ["Titan", 382.7]]:
+		var nr := w._koerper_nr((m[0] as String).to_lower())
+		var mitte := w._hauptkoerper()
+		var vor: Vector3 = w.koerper[nr]["ort"] - mitte
+		_frei_bis(f, func() -> bool: return false, 2.0)
+		var nach: Vector3 = w.koerper[nr]["ort"] - mitte
+		_soll(absf(vor.signed_angle_to(nach, Vector3.UP) - TAU * 6.0 / float(m[1])) < 0.02 and w.himmel.knoten_bei(w.koerper[nr]["ort"]) != null, "%s wandert in 2 s um %.1f Grad" % [m[0], rad_to_deg(vor.signed_angle_to(nach, Vector3.UP))])
+	# Tage vergehen: Die Planeten ziehen weiter.
+	_kreuz(f, 19)
+	_kreuz(f, 19)
+	var tag := w.system.tag
+	var merkur := w.system.richtung("sonne", "merkur")
+	_frei_bis(f, func() -> bool: return false, 10.0)
+	_soll(absf(w.system.tag - tag - 10.0) < 0.2 and rad_to_deg(merkur.angle_to(w.system.richtung("sonne", "merkur"))) > 25.0, "In 10 s vergehen %.1f Tage, der Merkur rueckt %.0f Grad weiter" % [w.system.tag - tag, rad_to_deg(merkur.angle_to(w.system.richtung("sonne", "merkur")))])
+	var schlecht := 0
+	for id: String in w.wegweiser.richtungen:
+		if id != "sonne" and (w.wegweiser.richtungen[id] as Vector3).angle_to((w._dreh * w.system.richtung("saturn", id)).normalized()) > 0.01:
+			schlecht += 1
+	_soll(schlecht == 0, "Die Namen stehen an den neuen Stellen")
+	# Warp stellt die Zeit zurueck, das Ziel fliegt nicht weg.
+	w.waehlen("warp:enceladus")
+	_soll(w.zeitstufe == Erkundung.NORMAL, "Vor dem Warp laeuft die Zeit wieder normal")
+	_frei_bis(f, func() -> bool: return w.phase == Erkundung.FLUG, 20.0)
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	_soll(w.platz == "enceladus" and w._mit == 0, "Beim Enceladus angekommen")
+	var weg := w.ort - (w.koerper[0]["ort"] as Vector3)
+	for i in 3:
+		_kreuz(f, 19)
+	_frei_bis(f, func() -> bool: return false, 7.0)
+	_soll((w.ort - (w.koerper[0]["ort"] as Vector3)).distance_to(weg) < 5.0, "Das Schiff kreist mit dem Enceladus mit (%.1f m daneben)" % (w.ort - (w.koerper[0]["ort"] as Vector3)).distance_to(weg))
+	w.waehlen("hinab:0")
+	_frei_bis(f, func() -> bool: return w.ebene >= 0 and w._wechsel < 0.0, 20.0)
+	_kreuz(f, 19)
+	_soll(w.zeitstufe == Erkundung.NORMAL and f._zeit.text == "", "Ueber dem Boden laeuft die Zeit normal")
+	w.waehlen("hinauf")
+	_frei_bis(f, func() -> bool: return w.ebene < 0 and w._wechsel < 0.0, 20.0)
+	_soll(w._ueber(w.koerper[0], w.ort) > 0.0 and w._mit == 0, "Wieder oben beim Enceladus")
+	_haupt.menue()
+	# Zwischen den Planeten und bei fremden Sternen
+	for id: String in ["mars", "trappist", "trappist_e", "aussen"]:
+		f = _frei_neu(id)
+		w = f._erkunden
+		f.automatik = false
+		w.automatik = false
+		_frei_bis(f, func() -> bool: return false, 0.5)
+		if id == "mars":
+			w.ort = w._hauptkoerper() + (w.ort - w._hauptkoerper()).normalized() * 5700.0
+			_frei_bis(f, func() -> bool: return false, 0.5)
+		var wo := w.wo()
+		var fern := w.fern
+		for i in 4:
+			_kreuz(f, 19)
+		_frei_bis(f, func() -> bool: return false, 5.0)
+		_soll(w.zeitstufe == 5 and w.fern == fern and w.wo().distance_to(wo) < maxf(3.0, wo.length() * 1e-3), "%s: Schiff bleibt beim Planeten (%.1f m)" % [id, w.wo().distance_to(wo)])
+		_haupt.menue()
+	# Die Fernbedienung lenkt weiter mit dem Steuerkreuz.
+	f = _frei_neu("mars")
+	w = f._erkunden
+	f.automatik = false
+	w.automatik = false
+	_frei_bis(f, func() -> bool: return false, 0.5)
+	lage = w.lage
+	Geraet.taste.emit(true, 22, "T", 0, 0, "Test", 0x301)
+	Eingabe.stick_lenkt = false
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	Geraet.taste.emit(false, 22, "T", 0, 0, "Test", 0x301)
+	_soll(w.zeitstufe == Erkundung.NORMAL and w.lage.z.angle_to(lage.z) > 0.1, "Fernbedienung: Steuerkreuz lenkt")
+	_haupt.menue()
+	for id in orte:
+		f = _frei_neu(id)
+		w = f._erkunden
+		f.automatik = false
+		w.automatik = false
+		_frei_bis(f, func() -> bool: return false, 2.0)
+		await _foto("zeit_%s_0" % id, false)
+		for i in 2:
+			_kreuz(f, 19)
+		for i in 5:
+			_frei_bis(f, func() -> bool: return false, 1.5)
+			await _foto("zeit_%s_%d" % [id, i + 1], false)
+		_haupt.menue()
+	Geraet.probe_sticks = PackedFloat32Array()
+	Eingabe.controller = false
+	Eingabe.kreuz_am_controller = false

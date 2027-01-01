@@ -7,6 +7,7 @@ render_mode unshaded, fog_disabled;
 uniform sampler2D karte : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tag : source_color, filter_linear_mipmap, repeat_enable;
 uniform highp float umlauf = 0.0;
+uniform highp float drehung = 0.0;
 varying mediump float dunkel;
 varying mediump vec3 ringschein; // Ringe werfen Licht auf die Nachtseite.
 varying mediump vec3 dunst;
@@ -14,7 +15,7 @@ varying highp vec2 fest;
 
 void vertex() {
 	fest = UV;
-	UV = gedreht(UV, umlauf);
+	UV = gedreht(UV, umlauf, drehung);
 	vec3 eigen = normalize(NORMAL / vec3(1.0, 0.902, 1.0));
 	vec3 n = normalize(mat3(MODEL_MATRIX) * (NORMAL / vec3(1.0, 0.902, 1.0)));
 	vec3 v = normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);

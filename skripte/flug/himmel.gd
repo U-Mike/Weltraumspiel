@@ -14,10 +14,23 @@ const SATURN_WEIT := 3260.0
 const SATURN_RADIUS := 1455.0
 
 ## So viele Stunden dauert in Wirklichkeit eine Drehung unter der Sonne, unter 0 = andersherum. Uranus dreht sich um seine gekippte Achse.
-## Monde fehlen: Sie zeigen ihrem Planeten immer dieselbe Seite und stehen im Spiel still.
+## Monde stehen in MONDE: Sie zeigen ihrem Planeten immer dieselbe Seite.
 const STUNDEN := {"merkur": 4222.6, "venus": -2802.0, "erde": 24.0, "mars": 24.66, "ceres": 9.07, "jupiter": 9.93, "saturn": 10.66, "uranus": 17.24, "neptun": 16.11, "pluto": 153.3}
 ## So viel schneller laufen die Drehungen im Spiel: die Erde einmal in 10 Minuten.
 const ZEITRAFFER := 144.0
+## Oefter als so oft in der Sekunde dreht sich im Bild nichts, sonst flimmerte es nur noch.
+const DREHUNGEN := 0.75
+## Im freien Flug kreisen die Monde: [Radius, Abstand von der Mitte des Planeten, Winkel zu Beginn in Grad (0 = vorn beim Schiff, 180 = hinter
+## dem Planeten), Stunden fuer einen Umlauf]. Reihenfolge wie im Himmel. Die Umlaufzeiten sind echt. Die Abstaende sind bis auf den des Phobos
+## viel kleiner als in echt, und kleine Monde sind groesser, damit man sie sieht.
+## Der Erdmond braucht 655,7 Stunden fuer einen Umlauf vor den Sternen. Hier steht die Sonne still, von ihr aus gesehen sind es 708,7.
+const MONDE := {
+	"erde": [[280.0, 3800.0, 240.0, 708.7]],
+	"mars": [[34.0, 3264.0, 236.0, 7.65]],
+	"jupiter": [[84.0, 2550.0, 264.0, 42.5], [72.0, 3500.0, 257.0, 85.2], [118.0, 4600.0, 239.0, 171.7]],
+	"saturn": [[90.0, 3900.0, 83.0, 32.9], [170.0, 5000.0, 236.0, 382.7], [110.0, 4450.0, 252.0, 108.4]],
+	"pluto": [[300.0, 4200.0, 226.0, 153.3]],
+}
 
 ## Blick aus der Umlaufbahn. karte, radius, hin (Richtung), sonne, dreh (Laengengrad vorn), dunst, dazu Monde als
 ## [Karte, Radius, Richtung, Entfernung]. schein, stein_a und stein_b faerben Schiff und Brocken.
@@ -65,6 +78,7 @@ const ORTE := {
 		"schein": Vector3(0.20, 0.19, 0.18), "stein_a": Vector3(0.78, 0.76, 0.72), "stein_b": Vector3(0.90, 0.86, 0.80)},
 	"ganymed_boden": {"karte": "jupiter", "radius": 420.0, "hin": Vector3(0.30, 0.22, -0.90), "dreh": 210.0, "dunst": Color(0.55, 0.42, 0.32), "hell": 0.92, "flach": 0.935, "sonne": Vector3(-0.62, 0.36, -0.45), "kern": 0.022,
 		"schein": Vector3(0.14, 0.12, 0.10), "stein_a": Vector3(0.46, 0.42, 0.38), "stein_b": Vector3(0.38, 0.36, 0.34)},
+	"rhea_boden": {"sonne": Vector3(-0.62, 0.36, -0.45), "saturn": Vector3(0.30, 0.17, -0.90), "schein": Vector3(0.14, 0.15, 0.17), "stein_a": Vector3(0.70, 0.72, 0.75), "stein_b": Vector3(0.60, 0.62, 0.66)},
 	"titan_boden": {"sonne": Vector3(-0.62, 0.36, -0.45), "ohne_sonne": true, "dom": [Color(0.80, 0.50, 0.18), Color(0.52, 0.30, 0.10), Color(0.70, 0.42, 0.15), Color(0.55, 0.34, 0.12)],
 		"schein": Vector3(0.44, 0.28, 0.12), "stein_a": Vector3(0.40, 0.28, 0.17), "stein_b": Vector3(0.32, 0.23, 0.15)},
 	"phobos_boden": {"karte": "mars", "radius": 1250.0, "hin": Vector3(0.42, 0.20, -0.90), "dunst": Color(0.75, 0.45, 0.30), "hell": 1.02, "sonne": Vector3(-0.62, 0.36, -0.45),
@@ -103,6 +117,10 @@ var _loch: ShaderMaterial
 ## In der Mitte steht kein Stern, der leuchtet.
 var _dunkel := false
 var _stern: ShaderMaterial
+## Zu jedem Mond seine Knoten und der Radius, mit dem er gebaut ist
+var _monde: Array[Array] = []
+## Was sich dreht: [Material, Umdrehungen je Stunde, Stand]. null = noch nicht gesucht.
+var _dreher: Variant = null
 
 
 func _init(wo := "erde") -> void:
@@ -190,7 +208,7 @@ func _ort(o: Dictionary) -> void:
 			var ring := _koerper(_scheibe(1.20, 2.35, nah), "kartenring", {"ringe": load("res://grafik/saturnringe.png")}, Vector3.ZERO, _planet)
 			ring.scale = Vector3.ONE * 560.0
 	for m: Array in o.get("monde", []):
-		_kugelbild(m[0], m[1], (m[2] as Vector3).normalized() * m[3], 0.0, {"hell": 0.95, "weich": 0.05, "stunden": STUNDEN[m[4]] if m.size() > 4 else 0.0})
+		_monde.append([m[1], _kugelbild(m[0], m[1], (m[2] as Vector3).normalized() * m[3], 0.0, {"hell": 0.95, "weich": 0.05, "stunden": STUNDEN[m[4]] if m.size() > 4 else 0.0})])
 	_schein = [hin, o["schein"], o["stein_a"], o["stein_b"]]
 
 
@@ -335,6 +353,7 @@ func _erde() -> void:
 	var mond := _koerper(_kugel(115.0, 56, 28), "mond", {"bild": load("res://grafik/mond.jpg")}, MOND.normalized() * 3000.0, self)
 	mond.basis = Basis(Vector3.UP, deg_to_rad(200.0))
 	mond.material_override.render_priority = 5
+	_monde.append([115.0, mond])
 	_schein = [ERDE, Vector3(0.11, 0.17, 0.27), Vector3(0.50, 0.43, 0.37), Vector3(0.40, 0.42, 0.46)]
 
 
@@ -355,10 +374,11 @@ func _saturn() -> void:
 		k.extra_cull_margin = 10.0
 		_ringe = k.material_override
 		_ringe.render_priority = -10
-	# Enceladus, gross genug, um seine Eiskruste zu sehen, und der dunstige Titan.
+	# Enceladus, gross genug, um seine Eiskruste zu sehen, der dunstige Titan und Rhea. Die gibt es nur im freien Flug.
 	k = _koerper(_kugel(150.0, 56, 28), "mond", {"bild": load("res://grafik/enceladus.jpg"), "hell": 1.05}, Vector3(0.36, 0.20, -0.91).normalized() * 3000.0, self)
 	k.basis = Basis(Vector3(0.3, 0, 1).normalized(), 0.4) * Basis(Vector3.UP, 0.6)
 	k.material_override.render_priority = 5
+	_monde.append([150.0, k])
 	var dunst := GradientTexture2D.new()
 	dunst.gradient = Gradient.new()
 	dunst.gradient.colors = PackedColorArray([Color(0.62, 0.40, 0.16), Color(0.72, 0.47, 0.18), Color(0.58, 0.36, 0.13)])
@@ -368,7 +388,65 @@ func _saturn() -> void:
 	k.material_override.render_priority = 5
 	var luft := _koerper(_kugel(68.0, 24, 12), "luft", {"schaerfe": 2.4, "farbe": Color(1.0, 0.62, 0.25)}, k.position, self)
 	luft.material_override.render_priority = -5
+	_monde.append([66.0, k, luft])
+	k = _koerper(_kugel(90.0, 56, 28), "mond", {"bild": load("res://grafik/rhea.jpg"), "hell": 1.05}, Vector3(0.0, 1.0, 1.0) * 3000.0, self)
+	k.material_override.render_priority = 5
+	k.visible = false
+	_monde.append([90.0, k])
 	_schein = [SATURN, Vector3(0.36, 0.31, 0.24), Vector3(0.78, 0.88, 1.0), Vector3(1.0, 0.95, 0.88)]
+
+
+# ---------------------------------------------------------------- Zeit im freien Flug
+
+## Mitte des Planeten, um den die Monde kreisen.
+static func mitte(wo: String) -> Vector3:
+	if wo == "saturn":
+		return SATURN.normalized() * SATURN_WEIT
+	return (ERDE if wo == "erde" else werte(wo)["hin"] as Vector3).normalized() * ERDE_WEIT
+
+
+## Um diese Achse kreisen die Monde. Der Erdmond bleibt nahe der Erdbahn, alle anderen kreisen ueber dem Aequator ihres Planeten.
+static func achse(wo: String) -> Vector3:
+	if wo == "saturn":
+		return Vector3.UP
+	if wo == "erde":
+		var s := SONNE_ERDE.normalized()
+		return (Vector3.UP - s * s.y).normalized()
+	var o := werte(wo)
+	return (Basis.looking_at(-mitte(wo)) * Basis(Vector3.UP, deg_to_rad(o.get("dreh", 0.0))) * Basis(Vector3.BACK, deg_to_rad(o.get("kippen", 8.0)))).y
+
+
+## Wo Mond nr nach so vielen Umlaeufen steht. Er laeuft so herum, wie sich auch der Planet dreht.
+static func mondort(wo: String, nr: int, umlaeufe: float) -> Vector3:
+	var m: Array = MONDE[wo][nr]
+	var a := achse(wo)
+	var vorn := -mitte(wo)
+	vorn = (vorn - a * vorn.dot(a)).normalized()
+	return mitte(wo) + vorn.rotated(a, deg_to_rad(m[2]) + TAU * fposmod(umlaeufe, 1.0)) * float(m[1])
+
+
+## Der Mond zeigt dem Planeten immer dieselbe Seite, die Mitte seiner Karte.
+func mond_stellen(nr: int, wo: Vector3) -> void:
+	var b := Basis.looking_at(mitte(art) - wo, achse(art)).scaled(Vector3.ONE * float(MONDE[art][nr][0]) / float(_monde[nr][0]))
+	for k: Node3D in _monde[nr].slice(1):
+		k.transform = Transform3D(b, wo)
+	if art == "erde": # Auch aus der Naehe sollen die Krater zu sehen sein.
+		_monde[nr][1].material_override.set_shader_parameter("hell", 1.0)
+
+
+## Dreht alles weiter, was sich hier dreht. Ab jetzt laeuft es nicht mehr mit spielzeit.
+func drehen(stunden_: float, delta: float) -> void:
+	if _dreher == null:
+		_dreher = []
+		for k: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+			var m := k.material_override as ShaderMaterial
+			var u: Variant = m.get_shader_parameter("umlauf") if m != null else null
+			if u != null and u != 0.0:
+				_dreher.append([m, float(u) * 3600.0 / ZEITRAFFER, 0.0])
+				m.set_shader_parameter("umlauf", 0.0)
+	for d: Array in _dreher:
+		d[2] = fposmod(d[2] + clampf(d[1] * stunden_, -DREHUNGEN * delta, DREHUNGEN * delta), 1.0)
+		d[0].set_shader_parameter("drehung", d[2])
 
 
 ## Stellt das Licht fuer Schiff und Brocken auf diesen Ort ein. Noetig nach dem Wechsel zwischen zwei Himmeln.
@@ -384,6 +462,9 @@ func leuchten() -> void:
 
 ## Fuer den freien Flug. Sterne und Sonne bleiben an ihrem Platz, auch wenn dieser Knoten verkleinert wird (siehe ziehen).
 func festmachen(sterne: Basis) -> void:
+	if not fest:
+		for m in _monde: # Rhea gibt es nur hier.
+			m[1].visible = true
 	fest = true
 	_fern.top_level = true
 	_fern.transform = Transform3D(sterne.scaled(Vector3.ONE * 1.2), Vector3.ZERO)

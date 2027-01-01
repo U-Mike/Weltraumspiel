@@ -51,6 +51,8 @@ var abzug := Vector2.ZERO
 var _abzug_da := false
 ## Zuletzt wurde mit den Sticks gelenkt, nicht mit dem Steuerkreuz.
 var stick_lenkt := false
+## Zuletzt kam das Steuerkreuz vom Controller. Im freien Flug stellt es dann die Zeit, auf der Fernbedienung lenkt es.
+var kreuz_am_controller := false
 ## Der linke Stick waehlt in Menues.
 var menue_sticks := true
 var _stick_da := false
@@ -91,11 +93,14 @@ func _jetzt() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
-func _android_taste(gedrueckt: bool, code: int, _n: String, _s: int, _w: int, _g: String, _q: int) -> void:
+func _android_taste(gedrueckt: bool, code: int, _n: String, _s: int, _w: int, _g: String, quelle: int) -> void:
 	if code >= 96 and code <= 109:
 		controller = true
 	if gedrueckt:
 		letzte_taste = code
+		if code >= 19 and code <= 22:
+			# So nennt Android Controller: SOURCE_JOYSTICK oder SOURCE_GAMEPAD
+			kreuz_am_controller = quelle & 0x01000000 != 0 or quelle & 0x400 != 0
 	if code == 82 or code == 108 and menuetaste:
 		if gedrueckt and not _knoepfe.has("menue"):
 			_knoepfe["menue"] = true
@@ -116,7 +121,7 @@ func _android_taste(gedrueckt: bool, code: int, _n: String, _s: int, _w: int, _g
 func _unhandled_input(event: InputEvent) -> void:
 	var e := event as InputEventJoypadButton
 	if not Geraet.vorhanden() and e != null and PC_KNOEPFE.has(e.button_index):
-		_android_taste(e.pressed, PC_KNOEPFE[e.button_index], "", 0, 0, "", 0)
+		_android_taste(e.pressed, PC_KNOEPFE[e.button_index], "", 0, 0, "", 0x401)
 
 
 func boost_gehalten() -> bool:

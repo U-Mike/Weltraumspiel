@@ -6,6 +6,7 @@ render_mode unshaded, fog_disabled;
 
 uniform sampler2D karte : source_color, filter_linear_mipmap, repeat_enable;
 uniform highp float umlauf = 0.0;
+uniform highp float drehung = 0.0;
 varying mediump vec3 licht;
 varying mediump vec3 luft;
 varying mediump vec3 grund;
@@ -13,7 +14,7 @@ varying mediump vec3 staedte;
 varying mediump vec3 glanz;
 
 void vertex() {
-	UV = gedreht(UV, umlauf);
+	UV = gedreht(UV, umlauf, drehung);
 	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	float rand = 1.0 - max(dot(n, v), 0.0);

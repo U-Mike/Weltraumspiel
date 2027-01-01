@@ -12,6 +12,7 @@
 | Sterne und Milchstraße | NASA/Goddard Scientific Visualization Studio, Deep Star Maps 2020: https://svs.gsfc.nasa.gov/4851/ (Kataloge Hipparcos-2, Tycho-2, Gaia DR2: ESA/Gaia/DPAC) | NASA, gemeinfrei, Nennung von SVS und ESA/Gaia/DPAC |
 | Saturn, Farben und Wolkenbänder | Raumsonde Cassini, „The Greatest Saturn Portrait ...Yet“, PIA06193: https://photojournal.jpl.nasa.gov/catalog/PIA06193 | NASA/JPL/Space Science Institute, frei verwendbar mit Nennung |
 | Saturnringe | Raumsonde Cassini, „Expanse of Ice“, PIA11142: https://photojournal.jpl.nasa.gov/catalog/PIA11142 | NASA/JPL/Space Science Institute, frei verwendbar mit Nennung |
+| Saturnmond Rhea (Karte um 180 Grad verschoben, Farben abgeschwächt) | Raumsonde Cassini, PIA18438: https://photojournal.jpl.nasa.gov/catalog/PIA18438 | NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute, frei verwendbar mit Nennung |
 | Saturnmond Enceladus | Weltkarte aus Cassini-Bildern, Dezember 2011, auf science.nasa.gov | NASA/JPL-Caltech/Space Science Institute, frei verwendbar mit Nennung |
 | Merkur | Raumsonde MESSENGER, PIA17386: https://photojournal.jpl.nasa.gov/catalog/PIA17386 | NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington, frei verwendbar mit Nennung |
 | Venus (Ränder des Fotos mit `werkzeuge/karten_flicken.py` ergänzt) | Raumsonde Mariner 10, PIA23791: https://photojournal.jpl.nasa.gov/catalog/PIA23791 | NASA/JPL-Caltech, frei verwendbar mit Nennung |

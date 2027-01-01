@@ -272,7 +272,17 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   Nämlich, wenn man nach oben drückt, soll die Zeit schneller laufen. Und wenn man nach unten drückt, soll sie wieder langsamer laufen.“ „Und zwar soll das dafür dienen, dass man zum Beispiel, wenn man den Saturn
   vor sich hat mit seinen 3 Monden, dass man die Zeit so schnell laufen lassen kann, dass man sieht, wie sich die Monde um den Saturn drehen. Natürlich wird auch dann die Drehung des Saturns schneller. Ich weiß gar
   nicht, in welchem Verhältnis man das machen soll, so dass man halt deutlich sieht, wie sich die Planeten oder die Monde gegenseitig zueinander bewegen. Es soll aber nicht langsamer als in Echtzeit gehen, sondern
-  das Echtzeit ist die Minimalgeschwindigkeit. Wäre das so umsetzbar oder hast du da noch Vorschläge?“ Vorschlag gemacht, noch nicht gebaut.
+  das Echtzeit ist die Minimalgeschwindigkeit. Wäre das so umsetzbar oder hast du da noch Vorschläge?“ Auf den Vorschlag (Stufen Echtzeit, Tempo wie in 0.1.65, 1, 3, 6 Stunden und 1 Tag je Sekunde, Links/Rechts = normal, Start mit dem Tempo von 0.1.65, Rhea dazu): „ja, bau es so“
+  Gebaut mit 0.1.66: `ZEITSTUFEN` und `_zeit_schritt` in `erkundung.gd`, Tabelle `MONDE` (Radius, Abstand, Startwinkel, echte Umlaufzeit) in `himmel.gd`. Oben links steht klein die Stufe, aber nur mit Controller.
+  Das Spiel erkennt an der Quelle der Taste, ob das Steuerkreuz vom Controller kommt (`Eingabe.kreuz_am_controller`). Mit der Fernbedienung lenkt es weiter, in Missionen auch am Controller.
+  Die Uhr läuft nur im Weltraum und im Flug. Vor Warp und Sinkflug springt sie auf normal, und die Monde warten so lange. Mehr als 0,75 Umdrehungen je Sekunde zeigt das Bild nicht (`DREHUNGEN`), sonst flimmert es.
+  Wer bei einem Mond steht, kreist mit ihm (`_mit`). Saust im Zeitraffer ein Mond vorbei, schiebt er das Schiff nicht weg. Planeten rücken über `Sonnensystem.stellen(tag)` weiter, das Schiff bleibt bei seinem Planeten,
+  die Sonne bleibt im Bild stehen und die Sterne wandern. Monde stehen näher als in echt (außer Phobos) und kleine sind größer, Reihenfolge und Umlaufzeiten stimmen. Jeder Flug beginnt wieder mit dem heutigen Tag.
+  Bei normaler Zeit warten die Planeten, solange man fliegt, sonst stiege die Entfernung zwischendurch. Wer mit Gas auf einen Mond zeigt, zieht weich mit ihm mit (`_mit_anteil`), sonst liefe er vor der Nase weg.
+  Rhea ist neu (Boden: Mondlandschaft in hellem Ton). Prüfung: `zeitlauf`, auch in der Cloud, mit Orten macht sie Bilder.
+- **Meldung während des Baus (wörtlich):** „wenn ich den Mond in der Liste auswählen und dann mit Warp hinfliege gibt es gar keine Erde“
+  Ursache: Der Mond hatte einen eigenen Himmel, die Erde war dort nur eine winzige Kugel in echter Größe. Mit 0.1.66 stehen Erde und Mond im selben Raum wie Saturn und Enceladus (`Sonnensystem.MONDE`).
+  Nach dem Warp steht die Erde groß schräg hinter dem Mond. Der Himmel `mond` gehört nur noch zur Mission.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
