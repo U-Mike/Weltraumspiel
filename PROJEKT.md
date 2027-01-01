@@ -268,6 +268,11 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   stehen still. Venus läuft andersherum. Monde drehen sich nicht, sie zeigen ihrem Planeten immer dieselbe Seite und stehen im Spiel still. Planeten anderer Sterne: unter 60 Tagen Umlauf gebunden,
   sonst erfunden (`Sterne.stunden`). In der Zielliste steht „Drehung im Spiel: 10 Minuten, beschleunigt“ oder „erfunden“. Prüfung: `drehung`, auch in der Cloud, mit Orten macht sie Bilder.
 - **Rückmeldung zu 0.1.65 (wörtlich):** „passt so“ (Drehung der Planeten und ihr Tempo, weiches Bremsen).
+- **Wunsch nach 0.1.65 (wörtlich):** „Gesteuert wird der mit den Sticks. Und momentan kann man ja mit dem Tastenkreuz auch die Drohne steuern. Ich möchte aber, dass das Tastenkreuz eine andere Funktion bekommt.
+  Nämlich, wenn man nach oben drückt, soll die Zeit schneller laufen. Und wenn man nach unten drückt, soll sie wieder langsamer laufen.“ „Und zwar soll das dafür dienen, dass man zum Beispiel, wenn man den Saturn
+  vor sich hat mit seinen 3 Monden, dass man die Zeit so schnell laufen lassen kann, dass man sieht, wie sich die Monde um den Saturn drehen. Natürlich wird auch dann die Drehung des Saturns schneller. Ich weiß gar
+  nicht, in welchem Verhältnis man das machen soll, so dass man halt deutlich sieht, wie sich die Planeten oder die Monde gegenseitig zueinander bewegen. Es soll aber nicht langsamer als in Echtzeit gehen, sondern
+  das Echtzeit ist die Minimalgeschwindigkeit. Wäre das so umsetzbar oder hast du da noch Vorschläge?“ Vorschlag gemacht, noch nicht gebaut.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
