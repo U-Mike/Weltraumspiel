@@ -1,7 +1,7 @@
 class_name Schiffe
 ## Alle Schiffe und Lackierungen. Jedes ist von Anfang an da.
 ##
-## Grundwerte sind Faktoren, 1.0 entspricht dem Pionier. laser ist der Schaden je Schuss, welle die Weite der Impulswelle.
+## Grundwerte sind Faktoren, 1.0 entspricht dem Pionier. laser ist der Schaden je Schuss.
 
 const LISTE: Array[String] = ["pionier", "albatros", "libelle", "bueffel", "falke", "renndrohne"]
 

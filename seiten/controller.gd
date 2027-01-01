@@ -46,9 +46,9 @@ func start() -> void:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_texte.append(l)
 	text("Freier Flug", Vector2(1090, 544), 32, AKZENT, 720)
-	text("LT: schneller      LB: Ansicht wechseln\nY: Pfeile zu den Zielen an und aus\nA: Warp, hinab, landen      Menütaste: Ziel wählen\nX: Umsehen mit der Brille an und aus\nB: Blick geradeaus auf das Fadenkreuz", Vector2(1090, 582), 30, TEXT, 760)
+	text("LT: schneller     LB: Ansicht     Y: Pfeile\nA: Warp, hinab, landen\nMenütaste: Ziele in diesem Sonnensystem\nRB: Sternkarte, noch einmal: Milchstraße\nX: Umsehen mit der Brille     B: Blick geradeaus", Vector2(1090, 582), 30, TEXT, 760)
 	text("Missionen", Vector2(1090, 810), 32, AKZENT, 720)
-	text("LT: Boost     RT: Laser     RB: Impulswelle\nLB: Ansicht     X: Umsehen     B, Menü: Pause", Vector2(1090, 848), 31, TEXT, 760)
+	text("LT: Boost     RT: Laser     LB: Ansicht\nX: Umsehen     B, Menü: Pause", Vector2(1090, 848), 31, TEXT, 760)
 	_knoepfe = text("", Vector2(1090, 940), 32, GUT, 720)
 	_zeichnen()
 

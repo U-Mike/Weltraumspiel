@@ -40,9 +40,9 @@ func start() -> void:
 	for i in 4:
 		_zeilen.append(text("", Vector2(RAND, 600 + i * 74), 52, BLASS, 1100))
 	if Eingabe.controller:
-		text("Im Flug:  %s\nLT: Boost     RT: Laser     RB: Impulswelle     LB: Ansicht     B: Pause" % Eingabe.stick_hilfe(), Vector2(RAND, 890), 34, TEXT, 1700)
+		text("Im Flug:  %s\nLT: Boost     RT: Laser     LB: Ansicht     B: Pause" % Eingabe.stick_hilfe(), Vector2(RAND, 890), 34, TEXT, 1700)
 	else:
-		text("Im Flug:  Steuerkreuz lenkt, %s,  OK halten: Boost\n%sOben in der Mitte steht immer, was zu tun ist." % ["Laser feuert von allein, OK kurz: Impulswelle" if Einstellungen.autofeuer else "OK kurz: Laser", "Hoch lange halten: Looping.   " if Einstellungen.freier_flug else ""], Vector2(RAND, 890), 34, TEXT, 1500)
+		text("Im Flug:  Steuerkreuz lenkt, %s,  OK halten: Boost\n%sOben in der Mitte steht immer, was zu tun ist." % ["Laser feuert von allein" if Einstellungen.autofeuer else "OK kurz: Laser", "Hoch lange halten: Looping.   " if Einstellungen.freier_flug else ""], Vector2(RAND, 890), 34, TEXT, 1500)
 	text("Steuerkreuz: wählen     OK: bestätigen     Zurück: Karte", Vector2(RAND, 985), 36, BLASS)
 	Klang.musik(d["musik"])
 	_drehen()

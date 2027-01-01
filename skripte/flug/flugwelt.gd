@@ -38,8 +38,7 @@ const TEMPO_BOOST := 118.0
 const LASER_TEMPO := 420.0
 const NICK_MAX := 0.95
 const FEUERPAUSE := 0.15
-const IMPULS_WEIT := 75.0
-const IMPULS_PAUSE := 12.0
+const WELLE_WEIT := 60.0
 ## So viele Bilder lang wird alles einmal vorbereitet.
 const AUFWAERMEN := 6
 
@@ -70,7 +69,6 @@ var lage := Basis.IDENTITY
 var tempo := 16.0
 var schild := 1.0
 var boost := 1.0
-var impuls := 1.0
 var asteroiden := 0
 var kristalle := 0
 var zusammenstoesse := 0
@@ -326,7 +324,7 @@ func _kurs_verbinden() -> void:
 
 
 func _druckwelle() -> void:
-	felder.welle(ort, 60.0, zeit)
+	felder.welle(ort, WELLE_WEIT, zeit)
 	_welle_zeit = 0.0
 
 
@@ -602,7 +600,6 @@ func _werte_nachfuehren(delta: float) -> void:
 	if im_vorspann or im_abspann:
 		soll = 30.0
 	tempo = lerpf(tempo, soll, 1.0 - exp(-(2.6 if will else 1.7) * delta))
-	impuls = minf(1.0, impuls + delta / IMPULS_PAUSE)
 	_seit_treffer += delta
 	if _seit_treffer > 4.0:
 		schild = minf(1.0, schild + 0.05 * delta)
@@ -632,7 +629,7 @@ func boost_aktiv() -> bool:
 	return _boost_an
 
 
-# ---------------------------------------------------------------- Laser und Impuls
+# ---------------------------------------------------------------- Laser
 
 func _schiessen(delta: float) -> void:
 	_feuer = maxf(0.0, _feuer - delta)
@@ -682,19 +679,6 @@ func _schuesse_ankommen() -> void:
 		_effekte.blitz(rand, 1.0 + r * 0.25, zeit, 0.18, Color(0.35, 1.0, 0.6))
 		_effekte.splittern(rand, r * 0.35, 2, zeit)
 		felder.treffen(s[1], i, schiff["laser"], zeit, ort)
-
-
-## Spezialfaehigkeit. Liefert false, wenn sie noch laedt.
-func impuls_ausloesen() -> bool:
-	if impuls < 1.0 or im_vorspann or im_abspann:
-		return false
-	impuls = 0.0
-	_welle_zeit = 0.0
-	Klang.effekt("impuls")
-	var n := felder.welle(ort, IMPULS_WEIT, zeit)
-	if n >= 3:
-		meldung.emit("%d auf einen Schlag!" % n, "gut")
-	return true
 
 
 # ---------------------------------------------------------------- Ereignisse
@@ -794,7 +778,7 @@ func _darstellen(delta: float) -> void:
 	_welle.visible = _welle_zeit < 0.7
 	if _welle.visible:
 		var a := _welle_zeit / 0.7
-		_welle.transform = Transform3D(Basis.from_scale(Vector3.ONE * lerpf(4.0, IMPULS_WEIT, 1.0 - pow(1.0 - a, 2.5))), ort)
+		_welle.transform = Transform3D(Basis.from_scale(Vector3.ONE * lerpf(4.0, WELLE_WEIT, 1.0 - pow(1.0 - a, 2.5))), ort)
 		(_welle.material_override as ShaderMaterial).set_shader_parameter("staerke", (1.0 - a) * 1.4)
 	_marken(delta, blick)
 	if _aufwaermen > 0:

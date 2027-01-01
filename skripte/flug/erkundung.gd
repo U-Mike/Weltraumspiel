@@ -654,30 +654,28 @@ func wahl() -> Array[Array]:
 			w.append(["hinab:%d" % i, "Hinab:  %s" % koerper[i]["name"], "Fester Boden, Landen möglich" if fest else "Kein fester Boden, nur Flug über den Wolken"])
 	if sternliste:
 		return _wahl_sterne()
+	if system.stern != platz or not am_stern:
+		w.append(["warp:" + system.stern, "Warp:  %s" % orts_werte(system.stern)["name"], "%s     %s" % [Sonnensystem.worte(entfernung(system.stern)), orts_werte(system.stern)["art"]]])
 	for id in system.ziele:
 		if id != platz or fern and not am_stern:
 			w.append(["warp:" + id, "Warp:  %s" % orts_werte(id)["name"], "%s     %s" % [system.weit(platz, id) if not fern else Sonnensystem.worte(entfernung(id)), orts_werte(id)["art"]]])
-	if system.stern != platz or not am_stern:
-		w.append(["warp:" + system.stern, "Warp:  %s" % orts_werte(system.stern)["name"], "%s     %s" % [Sonnensystem.worte(entfernung(system.stern)), orts_werte(system.stern)["art"]]])
 	if system.stern != "sonne":
 		w.append(["warp:erde", "Nach Hause:  Erde", _lichtjahre(_lj_bis("sonne"))])
-	if Milchstrasse.ist(system.stern):
-		var s := Milchstrasse.naechster(system.stern)
-		w.append(["warp:" + s, "Nächster Stern:  %s" % orts_werte(s)["name"], "%s     %s%s" % [_lichtjahre(_lj_bis(s)), orts_werte(s)["art"], Sterne.planetenzahl(s)]])
-	if system.stern != "aussen":
-		w.append(["warp:aussen", "Milchstraße von außen", "Blick auf unsere ganze Galaxie"])
-	w.append(["milchstrasse", "Karte der Milchstraße", "Hunderttausende Sterne zum Entdecken"])
-	w.append(["sterne", "Sternkarte", "%d echte Sterne, %d Nebel und ein Schwarzes Loch" % [Sterne.STERNE.size(), Sterne.WUNDER.size() - 1]])
-	if Eingabe.controller: # B oeffnet hier keine Pause, darum steht sie in dieser Liste.
+	if Eingabe.controller: # Die Karten der Sterne liegen auf RB. B oeffnet hier keine Pause, darum steht sie in dieser Liste.
 		w.append(["pause", "Pause und Einstellungen", "Ansicht wechseln, Einstellungen, Flug verlassen"])
+	else:
+		w.append(["sterne", "Sternkarte", "%d echte Sterne, %d Nebel und ein Schwarzes Loch" % [Sterne.STERNE.size(), Sterne.WUNDER.size() - 1]])
+		w.append(["milchstrasse", "Karte der Milchstraße", "Hunderttausende Sterne zum Entdecken"])
 	return w
 
 
-## Alle anderen Sterne, Nebel und das Schwarze Loch, die naechsten zuerst.
+## Alle anderen Sterne, Nebel und das Schwarze Loch, die naechsten zuerst. Zuletzt der Aussichtspunkt ueber der Milchstrasse.
 func _wahl_sterne() -> Array[Array]:
 	var w: Array[Array] = []
 	for s: String in _nachbarsterne():
 		w.append(["warp:" + s, "Warp:  %s" % orts_werte(s)["name"], "%s     %s%s" % [_lichtjahre(_lj_bis(s)), orts_werte(s)["art"], Sterne.planetenzahl(s)]])
+	if system.stern != "aussen":
+		w.append(["warp:aussen", "Milchstraße von außen", "%s     Blick auf unsere ganze Galaxie" % _lichtjahre(_lj_bis("aussen"))])
 	return w
 
 
@@ -704,7 +702,7 @@ func vorauswahl() -> int:
 	if sternliste:
 		return maxi(w.find_custom(func(x: Array) -> bool: return x[0] == "warp:" + _stern_an), 0)
 	if ebene < 0 and phase == FLUG:
-		var n := "warp:" + system.ziele[(system.ziele.find(platz) + 1) % system.ziele.size()] if not system.ziele.is_empty() else "sterne"
+		var n := "warp:" + system.ziele[(system.ziele.find(platz) + 1) % system.ziele.size()] if not system.ziele.is_empty() else ""
 		if _anvisiert != "":
 			n = "warp:" + _anvisiert
 		else:
@@ -1105,7 +1103,6 @@ func _werte_nachfuehren(delta: float) -> void:
 	if absf(ton() - _ton_alt) > 0.04 and phase == FLUG:
 		_ton_alt = ton()
 		Klang.triebwerk(_ton_alt)
-	impuls = 1.0
 	boost = 1.0
 	schild = 1.0
 	_seit_treffer += delta

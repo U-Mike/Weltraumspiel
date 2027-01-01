@@ -17,6 +17,7 @@ var _schiff := Vector2.ZERO
 var _echte := {}
 var _flug: Erkundung
 var _rolle := 0.0
+var _naechster := ""
 var _bild: Texture2D = load("res://grafik/galaxie.jpg")
 var _text: Array[String] = []
 
@@ -31,7 +32,12 @@ func fuellen(flug: Erkundung) -> void:
 			_echte[id] = _im_bild(Sterne.platz(id))
 	_schiff = _im_bild(Sterne.mitte(flug.system.stern) + flug._draussen) if flug.system.stern != "aussen" else Vector2(-99, -99)
 	_punkt = _schiff if flug.system.stern != "aussen" else _echte["sonne"]
-	_suchen()
+	if Milchstrasse.ist(flug.system.stern): # Hier steht schon das Schiff. Der naechste Stern ist so dicht dabei, dass er auf denselben Punkt faellt.
+		_naechster = Milchstrasse.naechster(flug.system.stern)
+		ziel = _naechster
+		_beschreiben()
+	else:
+		_suchen()
 
 
 static func _im_bild(v: Vector3) -> Vector2:
@@ -98,7 +104,7 @@ func _beschreiben() -> void:
 		# Nur das Noetigste ausrechnen: Beim Fahren kommen jede Sekunde Dutzende Sterne vorbei.
 		var s := Milchstrasse.zeile(ziel)
 		var n := Milchstrasse.anzahl(ziel, s[9])
-		_text = [s[0], s[7], "Keine Planeten" if n == 0 else ("Ein Planet" if n == 1 else "%d Planeten" % n), Milchstrasse.gegend(_stelle(_punkt)), Sonnensystem.lichtjahre(lj), "Vom Spiel erfunden"]
+		_text = [s[0], s[7], "Keine Planeten" if n == 0 else ("Ein Planet" if n == 1 else "%d Planeten" % n), "Der nächste Stern von hier" if ziel == _naechster else Milchstrasse.gegend(_stelle(_punkt)), Sonnensystem.lichtjahre(lj), "Vom Spiel erfunden"]
 	else:
 		var o := Sterne.ort(ziel)
 		_text = [o["name"], o["art"], "Acht Planeten, einer davon ist unsere Erde" if ziel == "sonne" else "", Milchstrasse.gegend(_stelle(_echte[ziel])), Sonnensystem.lichtjahre(lj), "Gibt es wirklich"]
@@ -140,7 +146,7 @@ func _draw() -> void:
 	draw_arc(Vector2(RECHTS + 12, 903), 12.0, 0.0, TAU, 24, Seite.GUT, 3.0)
 	draw_string(schrift, Vector2(RECHTS + 40, 914), "Hier ist dein Schiff" if _schiff.x > 0.0 else "Dein Schiff ist außerhalb der Milchstraße", HORIZONTAL_ALIGNMENT_LEFT, 740, 30, Seite.TEXT)
 	draw_string(schrift, Vector2(RECHTS, 985), "Steuerkreuz oder Stick: fahren", HORIZONTAL_ALIGNMENT_LEFT, 780, 32, Seite.BLASS)
-	draw_string(schrift, Vector2(RECHTS, 1028), "OK: Warp     Zurück: schließen", HORIZONTAL_ALIGNMENT_LEFT, 780, 32, Seite.BLASS)
+	draw_string(schrift, Vector2(RECHTS, 1028), "OK: Warp     B: schließen     RB: Sternkarte" if Eingabe.controller else "OK: Warp     Zurück: schließen", HORIZONTAL_ALIGNMENT_LEFT, 780, 32, Seite.BLASS)
 
 
 func _schild(schrift: Font, wo: Vector2, t: String, gr: int, f: Color) -> void:

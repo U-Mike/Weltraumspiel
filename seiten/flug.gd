@@ -27,7 +27,6 @@ var _wo: Label
 var _fahrt: Label
 var _ring: Label
 var _rate: Label
-var _impuls: Label
 var _nachricht: Label
 var _sprecher: Label
 var _zusatz: Label
@@ -266,9 +265,9 @@ func _bauen() -> void:
 	_sprecher.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_nachricht = _schild("", Vector2(290, 250), 58, TEXT, 1340)
 	_nachricht.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for i in 3:
-		var n: String = ["Schild", "Boost", "Impuls"][i]
-		var x := 90.0 + i * 600.0
+	for i in 2:
+		var n: String = ["Schild", "Boost"][i]
+		var x := 90.0 + i * 1200.0
 		_balkenteile.append(_schild(n, Vector2(x, 988), 36, TEXT, 200))
 		var hinten := ColorRect.new()
 		hinten.color = Color(0.1, 0.16, 0.24, 0.75)
@@ -495,7 +494,7 @@ func _hud_zeichnen() -> void:
 				([_wo, _fahrt, _ring, _zusatz, _rate][i] as Label).text = neu[i]
 			haupt.stereo.ui_neu(1)
 		return
-	var werte := [snappedf(welt.schild, 0.02), snappedf(welt.boost, 0.04), snappedf(welt.impuls, 0.05)]
+	var werte := [snappedf(welt.schild, 0.02), snappedf(welt.boost, 0.04)]
 	var gross := welt.grosser_balken()
 	var auftrag := welt.auftrag()
 	var film := welt.im_vorspann or welt.im_abspann
@@ -524,7 +523,7 @@ func _hud_zeichnen() -> void:
 	for n: String in _balken:
 		var b: ColorRect = _balken[n]
 		b.size.x = 372.0 * werte[i]
-		b.color = [SCHLECHT if welt.schild < 0.3 else GUT, WARNUNG, AKZENT if welt.impuls >= 1.0 else Color(0.2, 0.42, 0.55)][i]
+		b.color = [SCHLECHT if welt.schild < 0.3 else GUT, WARNUNG][i]
 		i += 1
 	haupt.stereo.ui_neu(1)
 
@@ -550,10 +549,7 @@ func _knopf(n: String) -> void:
 		_melden("Umsehen an" if Einstellungen.umsehen else "Umsehen aus", "")
 		print("UMSEHEN %s" % ("AN" if Einstellungen.umsehen else "AUS"))
 	elif _erkunden != null and n == "rb":
-		_ok_kurz()
-	elif n == "rb":
-		if not welt.impuls_ausloesen():
-			Klang.effekt("klick", 0.6)
+		_sternkarten()
 	elif _erkunden != null and n == "y":
 		Einstellungen.verstellen("pfeile", 1)
 		Klang.effekt("klick", 1.2 if Einstellungen.pfeile else 0.9)
@@ -592,10 +588,7 @@ func _ok_kurz() -> void:
 			haupt.stereo.schleier(0.0)
 			welt.vorspann_ueberspringen()
 		return
-	if not Einstellungen.autofeuer:
-		welt.schuss_von_hand()
-	elif not welt.impuls_ausloesen():
-		Klang.effekt("klick", 0.6)
+	welt.schuss_von_hand()
 
 
 func _ok_lang(an: bool) -> void:
@@ -630,7 +623,7 @@ func aktion(n: String) -> void:
 			_galaxie.schritt(n)
 			haupt.stereo.ui_neu(1)
 		elif n in Eingabe.RICHTUNGEN:
-			_auswahl_nr = _karte.nachbar(_auswahl_nr, n) if _karte != null else _auswahl_nr + (1 if n in ["rechts", "runter"] else -1)
+			_auswahl_nr = _karte.nachbar(_auswahl_nr, n) if _karte != null else _liste.nachbar(_auswahl_nr, n)
 			Klang.effekt("klick")
 			_auswahl_zeichnen()
 	elif _regler != null and n in ["hoch", "runter", "zurueck"]:
@@ -722,12 +715,22 @@ func _auswahl_an() -> void:
 		_auswahl_name = _auf_tafel(_auswahl, "", Vector2(690, 756), 54, Color.WHITE, 1140)
 		_auswahl_zeile = _auf_tafel(_auswahl, "", Vector2(690, 826), 34, AKZENT, 1140)
 		_auswahl_satz = _auf_tafel(_auswahl, "", Vector2(690, 880), 31, TEXT, 1140)
-		_auf_tafel(_auswahl, "Steuerkreuz: Ziel ansehen     OK: Warp dorthin     Zurück: schließen", Vector2(690, 984), 31, BLASS, 1140)
+		_auf_tafel(_auswahl, "OK: Warp dorthin     B: schließen     RB: Karte der Milchstraße" if Eingabe.controller else "Steuerkreuz: Ziel ansehen     OK: Warp dorthin     Zurück: schließen", Vector2(690, 984), 31, BLASS, 1140)
 	_auswahl_nr = _erkunden.vorauswahl()
 	_auswahl_lage = _erkunden.lage_kurz()
 	Klang.effekt("klick", 1.3)
 	_auswahl_zeichnen()
 	print("AUSWAHL-AN %d" % _auswahl_nr) # Die Nummer braucht der Emulatortest, um zum ersten Eintrag zu blaettern.
+
+
+## RB: erst die Sternkarte, beim naechsten Druck die Karte der Milchstrasse, dann wieder die Sternkarte.
+func _sternkarten() -> void:
+	var karte := "milchstrasse" if _karte != null else "sterne"
+	_auswahl_aus()
+	if _erkunden.wahl().is_empty():
+		return # Mitten im Warp oder beim Landen
+	_erkunden.waehlen(karte)
+	_auswahl_an()
 
 
 func _auswahl_zeichnen() -> void:

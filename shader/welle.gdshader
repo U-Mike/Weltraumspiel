@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
-// Impulswelle: durchsichtige Kugel, nur am Rand sichtbar.
+// Druckwelle beim Neuanfang: durchsichtige Kugel, nur am Rand sichtbar.
 uniform float staerke = 1.0;
 varying mediump vec3 n_welt;
 varying mediump vec3 blick;

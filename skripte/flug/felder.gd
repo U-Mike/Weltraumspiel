@@ -316,7 +316,7 @@ func kristalle_schritt(delta: float, schiff: Vector3, tempo: float) -> int:
 	return n
 
 
-## Impulswelle: zerstoert alles im Umkreis, liefert die Anzahl.
+## Raeumt beim Neuanfang alles im Umkreis weg, liefert die Anzahl.
 func welle(schiff: Vector3, weit: float, zeit: float) -> int:
 	var n := 0
 	for i in orte.size():

@@ -16,7 +16,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 | 4.2 | Missionen Merkur, Venus, Enceladus, Uranus, Neptun, Pluto | gebaut, wartet auf den Test des Nutzers |
 | 5.1 | **Freier Flug zwischen den Planeten. Laut Nutzer (30.12.2026) soll das die Hauptnutzung des Spiels sein** | gebaut, wartet auf den Test des Nutzers |
 | 5.2 | Rennen, Erfolge (die tägliche Herausforderung will der Nutzer **nicht**) | offen |
-| 6 | Kopfbewegung der Brille („Umsehen“) | gebaut mit 0.1.55, am Gerät bestätigt. Ausfall nach einem Warp, neuer Leser mit 0.1.60, wartet auf den Test des Nutzers |
+| 6 | Kopfbewegung der Brille („Umsehen“) | gebaut mit 0.1.55, am Gerät bestätigt. Ausfall nach einem Warp, neuer Leser mit 0.1.60, am Gerät bestätigt |
 | 7 | Feinschliff, Leistung, Fehler | offen |
 
 ## Gerät (aus dem Diagnosebericht des Nutzers)
@@ -121,7 +121,7 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 
 - Mode 4 wie bei Fernsteuerungen: links Gas und Rollen, rechts Nase und Drehen. Mode 1 bis 3 wählbar. Ziehen hebt die Nase (umkehrbar).
 - Mit Sticks bleibt die Fluglage stehen (kein Aufrichten, einschaltbar). Mitte des Gas-Sticks = normales Tempo 40, voll 60, zurück 16.
-- LT Boost, RT Laser, RB/X Impulswelle, LB/Y Ansicht, A wie OK, B und Menü Pause. Geht der Controller aus, hält das Spiel an.
+- LT Boost, RT Laser, LB/Y Ansicht (RB ist in Missionen seit 0.1.61 frei), A wie OK, B und Menü Pause. Geht der Controller aus, hält das Spiel an.
 - Die Fernbedienung gilt weiter. Wer zuletzt gelenkt hat (Sticks oder Steuerkreuz), steuert (`Eingabe.stick_lenkt`).
 - Das Java-Modul liest die Achsen selbst (`sticksLesen`): bekannte Controller haben den rechten Stick auf Z/RZ, unbekannte auf RX/RY.
 - Seite „Xbox-Controller“ in den Einstellungen zeigt Sticks und Knöpfe live. Name und Achsenbereiche stehen danach im Diagnosebericht.
@@ -240,6 +240,14 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   - Texte oben kleiner und in den Ecken, Pfeile und ihre Namen kleiner und direkt am Bildrand (`randpfeile.gd`), Namen bei den Planeten 0,58-fach. In 3D liegen die Pfeile genau in der Bildebene.
   - Fadenkreuz: nur vier Striche und ein Punkt (`shader/marke.gdshader`, Art 0).
   - Brille: siehe Abschnitt VITURE.
+- **Rückmeldung zu 0.1.60 (01.01.2027, wörtlich):** „jetzt funktioniert es. Das Menü muss übersichtlicher werden, und die Auswahl von Sternen und SternenKarten muss separat erfolgen. Zum Beispiel mit dem
+  Drücken der rechten Schultertaste, die momentan diese Waffe auslöst, wo gleich mehrere Asteroiden kaputtgehen kann, damit belegt werden. Diese Waffe wurde eh nie gebraucht.“
+  Gebaut mit 0.1.61 (das Umsehen mit der Brille ist damit am Gerät bestätigt, auch nach dem Warp):
+  - Zielmenü (`zielliste.gd`): Kacheln mit Bild und Name, alles auf einer Seite ohne Blättern. Gruppen „Hier“ und „Sonnensystem“ (oder der Name des Sterns), darunter „Pause und Einstellungen“.
+  - Andere Sterne stehen dort nicht mehr. **RB** öffnet die Sternkarte, noch einmal RB die Karte der Milchstraße, dann wieder die Sternkarte (`_sternkarten` in `flug.gd`).
+    „Milchstraße von außen“ liegt jetzt oben rechts auf der Sternkarte. Bei einem erfundenen Stern ist auf der Karte der Milchstraße der nächste Stern schon vorgewählt.
+  - Die Fernbedienung hat kein RB, dort stehen beide Karten als eigene Gruppe „Andere Sterne“ im Zielmenü.
+  - Impulswelle ganz entfernt, auch in den Missionen. OK kurz schießt dort jetzt immer den Laser. Nur die Druckwelle beim Neuanfang eines Abschnitts gibt es noch.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
@@ -249,7 +257,7 @@ Andere Sterne:
   Stern oder wenn man selbst hinfliegt. Danach räumt `_aufraeumen` Himmel und Böden des alten Sterns weg.
 - Bei einem Stern bleibt der Fernflug immer an (`am_stern`), das Schiff hält 1,35 Radien Abstand. Von weitem ist der Hauptstern nur der Sonnenfleck (`_fern_wo`, `_sonnenkern`).
 - Warp zu Sternen: 10 bis 15 s, je nach Lichtjahren (`sternwarpdauer`). Name eines Sterns erscheint nur, wenn die Nase auf ihn zeigt (4 Grad, `_stern_suchen`).
-- Auswahl: Die neuen Einträge stehen hinter den Planeten („Sonne“, „Sternkarte“), damit der Emulatortest weiter passt.
+- Auswahl: Der Emulatortest zählt die Einträge des Zielmenüs (`nimm`) und die Wege auf der Sternkarte ab. Ändert sich dort etwas, beides am PC nachspielen.
 - Jeder Stern hat seinen eigenen, richtig gerechneten Sternenhimmel: `sternhimmel_rechnen.py` (braucht `hygdata_v41.csv`), dann `netze_bauen.gd`. Neue Sterne: Tabelle ergänzen,
   beide Werkzeuge und `schilder_malen.tscn` laufen lassen (höchstens 120 Namen im Bild).
 - Echt sind Ort, Entfernung, Helligkeit, Farbe, Bahnabstand und Umlaufzeit. Geschätzt ist, wo ein Planet auf seiner Bahn gerade steht, ebenso die Radien der Planeten
@@ -278,7 +286,7 @@ Ganze Milchstraße und Ansichten:
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
 
 - Hauptmenü, erster Eintrag. Zeigt die Nase auf einen beschrifteten Planeten (`anvisiert()`, höchstens 6,5 Grad daneben), startet OK kurz **sofort** den Warp dorthin.
-  Sonst öffnet OK kurz (am Controller A oder RB) die Auswahl unten im Bild: Links/Rechts wählt, OK führt aus, Zurück schließt. Stehen mehrere Planeten
+  Sonst öffnet OK kurz (mit der Fernbedienung, am Controller die Menütaste) die Auswahl unten im Bild: Links/Rechts wählt, OK führt aus, Zurück schließt. Stehen mehrere Planeten
   dichter als 2,5 Grad beieinander, fragt immer die Auswahl. Kein Schaden, keine Punkte, kein Zielrahmen. Alle 12 Orte offen, der letzte wird gespeichert (`frei_ort`).
 - **Tempo** (`gas_stick`, `gas`, `tempo_echt` in km/s): Der Gas-Stick bestimmt es allein, Mitte = 0, vorn bis 10, hinten bis 1 Lichtjahr/s (`GAS_VOR`, `GAS_ZURUECK`).
   Weil 1 Lichtjahr/s jeden Planeten in einem Bild überspringen würde, ist die Höchstgeschwindigkeit nahe an Körpern kleiner (`_hoechst_nah`, `_hoechst_fern`, wächst mit dem Abstand),
@@ -349,7 +357,7 @@ Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unt
 - Der Bericht zeigt den Stand der Verbindung und den Verlauf mit Zeiten (Diagnose, „Ergebnisse ans Handy oder an den PC“).
 - `werkzeuge/brille_nachgestellt`: prüft `BrillenLeser.java` am PC gegen eine nachgestellte Brille mit allen diesen Störungen.
 - Am Gerät des Nutzers ist die Brille am USB zu sehen (0x35CA:0x1301), genau dieses Modell (VITURE Pro 2) wurde im fremden Projekt vermessen.
-- **Nicht geprüft:** ob die Brille am Gerät nach einem Warp jetzt durchhält.
+- **Am Gerät bestätigt (0.1.60):** „jetzt funktioniert es“, auch nach dem Warp. Darum am `BrillenLeser` nichts ohne Not ändern.
 
 ## Zugänge der Bauumgebung
 

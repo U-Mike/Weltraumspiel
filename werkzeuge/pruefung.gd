@@ -579,7 +579,9 @@ func _runde() -> void:
 		var w: Flugwelt = f.welt
 		print("          Kurs %d: %d s, Ringe %d, Asteroiden %d, Kristalle %d, Stoesse %d, Schild %.2f, Rechenzeit %.2f ms je Bild" % [
 			keim, roundi(w.flugzeit), w.strecke.treffer, w.asteroiden, w.kristalle, w.zusammenstoesse, w.schild, (Time.get_ticks_usec() - start) / 1000.0 / t])
-		_soll(f._ergebnis != null and w.strecke.treffer >= 14 and w.asteroiden >= 8, "Runde laeuft bis zum Ergebnis")
+		_soll(f._ergebnis != null and w.strecke.treffer >= 14, "Runde laeuft bis zum Ergebnis")
+		# Nur mit dem Laser, der von allein feuert. Wie viele Brocken im Weg liegen, haengt vom Kurs ab.
+		_soll(w.asteroiden >= 1, "Der Laser trifft Asteroiden (%d)" % w.asteroiden)
 		var bewegt := w.ort
 		f._pause_an()
 		f._process(0.1)
@@ -666,7 +668,7 @@ func _mission(id: String) -> void:
 	await _bilder(2)
 
 
-## Jeder Abschnitt mit einem ungeuebten Spieler: reagiert langsam, zielt grob, nutzt nie Boost oder Impuls
+## Jeder Abschnitt mit einem ungeuebten Spieler: reagiert langsam, zielt grob, nutzt nie Boost
 ## und fliegt immer wieder einige Sekunden irgendwohin.
 ## nur_nr und nur_keim: einen einzelnen Fall mit Verlauf ansehen.
 func _laie(id: String, nur_nr := 0, nur_keim := 0) -> void:
@@ -996,10 +998,6 @@ func _flugfotos() -> void:
 			while t < ziel:
 				f._process(1.0 / 60.0)
 				t += 1.0 / 60.0
-			if ziel == 40.0:
-				f.welt.impuls_ausloesen()
-				for i in 12:
-					f._process(1.0 / 60.0)
 			await _foto("flug%d_%04.1f" % [ansicht, ziel], false)
 		Einstellungen.stereo = true
 		_haupt.stereo.anwenden()
@@ -1071,7 +1069,17 @@ func _frei_neu(ort: String) -> Seite:
 
 ## Waehlt mit denselben Tasten wie der Spieler: OK, Links oder Rechts bis zum Eintrag, OK.
 func _frei_waehlen(f: Seite, anfang: String) -> bool:
-	if f._erkunden.anvisiert() != "":
+	if anfang == "warp:aussen":
+		f._erkunden.sternliste = true
+	elif Milchstrasse.ist(f._erkunden.system.stern) and anfang == "warp:" + Milchstrasse.naechster(f._erkunden.system.stern):
+		# Auf der Karte der Milchstrasse ist der naechste Stern schon vorgewaehlt.
+		f._erkunden.galaxiekarte = true
+		f._auswahl_an()
+		if f._galaxie == null or "warp:" + f._galaxie.ziel != anfang:
+			return false
+		f._ok_kurz()
+		return true
+	if f._erkunden.sternliste or f._erkunden.anvisiert() != "":
 		f._auswahl_an() # OK wuerde hier sofort zum anvisierten Planeten fliegen.
 	else:
 		f._ok_kurz()
@@ -1253,6 +1261,23 @@ func _tempo() -> void:
 	w.lage = Erkundung._blick((w.ort - w._hauptkoerper()).normalized())
 	w._anvisiert = ""
 	w._stern_an = ""
+	# RB: Sternkarte, Milchstrasse, wieder Sternkarte. Menuetaste: nur, was in diesem System liegt.
+	var rb := func() -> void:
+		for an: bool in [true, false]:
+			Eingabe._android_taste(an, 103, "", 0, 0, "", 0)
+	var folge := PackedStringArray()
+	for i in 3:
+		rb.call()
+		folge.append("Sterne" if f._karte != null else ("Milchstrasse" if f._galaxie != null else "nichts"))
+	_soll(", ".join(folge) == "Sterne, Milchstrasse, Sterne" and f._liste == null, "RB wechselt die Karten: %s" % ", ".join(folge))
+	f.aktion("zurueck")
+	_soll(f._auswahl == null and w.phase == Erkundung.FLUG, "B schliesst die Karte")
+	f._auswahl_an()
+	var fremd := w.wahl().filter(func(x: Array) -> bool: return not x[0] == "pause" and not (x[0] as String).begins_with("hinab:") and Sterne.stern_von((x[0] as String).trim_prefix("warp:")) != "sonne")
+	_soll(f._liste != null and fremd.is_empty(), "Im Menue steht nur das Sonnensystem %s" % [fremd])
+	rb.call()
+	_soll(f._liste == null and f._karte != null, "RB fuehrt auch vom Menue zur Sternkarte")
+	f.aktion("zurueck")
 	f._ok_kurz()
 	_soll(f._auswahl == null and w.phase == Erkundung.FLUG or w.phase == Erkundung.WENDE, "Mit dem Controller oeffnet OK keine Auswahl")
 	Eingabe._android_taste(true, 97, "", 0, 0, "", 0)
@@ -1783,7 +1808,8 @@ func _zielliste(orte: PackedStringArray, bilder: bool) -> void:
 	_soll(fehlt.is_empty() and Vector2((load("res://grafik/ziele.webp") as Texture2D).get_size()) == Vector2(Zielbild.SPALTEN, ceili(Zielbild.alle().size() / float(Zielbild.SPALTEN))) * Zielbild.KLEIN, "%d Bilder, es fehlen: %s" % [Zielbild.alle().size(), fehlt])
 	var schrift := ThemeDB.fallback_font
 	for z: String in orte:
-		var ort := z.get_slice("+", 0)
+		Eingabe.controller = z.ends_with("!") # Mit Controller steht statt der Sternkarten die Pause im Menue.
+		var ort := z.trim_suffix("!").get_slice("+", 0)
 		var f := _frei_neu(ort)
 		var w: Erkundung = f._erkunden
 		_frei_bis(f, func() -> bool: return false, 7.0)
@@ -1799,11 +1825,12 @@ func _zielliste(orte: PackedStringArray, bilder: bool) -> void:
 			f._auswahl_zeichnen()
 			var e := l.eintraege[i]
 			schiffe += 1 if e["bild"] == "schiff" else 0
-			var breit := 0.0
-			for a: Array in e["angaben"]:
-				breit += maxf(schrift.get_string_size(a[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x, schrift.get_string_size(a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 29).x) + 34.0
-			for x: Array in [["Angaben", breit, 1134.0], ["klein", schrift.get_string_size(e["klein"], HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x, 440.0], ["art", schrift.get_string_size(e["art"], HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x, 1100.0],
-				["name", schrift.get_string_size(e["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 60).x, 1100.0], ["text", schrift.get_multiline_string_size(e["text"], HORIZONTAL_ALIGNMENT_LEFT, 1100, 32).y, 100.0]]:
+			var zeilen := 0.0
+			for a in Zielliste.angaben_plaetze(schrift, e["angaben"]):
+				zeilen = maxf(zeilen, a[2].y)
+			for x: Array in [["Angaben", zeilen, 80.0], ["Kachel", schrift.get_string_size(e["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, (e["platz"] as Rect2).size.x - 24.0], ["art", schrift.get_string_size(e["art"], HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, 850.0],
+				["name", schrift.get_string_size(e["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x, 850.0], ["text", schrift.get_multiline_string_size(e["text"], HORIZONTAL_ALIGNMENT_LEFT, 850, 30).y, 130.0],
+				["Unterkante", (e["platz"] as Rect2).end.y, 990.0], ["Hoehe", 50.0, (e["platz"] as Rect2).size.y]]:
 				if x[1] > x[2]:
 					schlecht.append("%s: %s zu lang (%d)" % [e["name"], x[0], x[1]])
 			if bilder and i in [0, 1, 2, l.eintraege.size() - 3]:
@@ -1812,7 +1839,19 @@ func _zielliste(orte: PackedStringArray, bilder: bool) -> void:
 						break
 					OS.delay_msec(10)
 				_anzeige_neu(f)
-				await _foto("zl_%s_%02d" % [z.replace("+", "_"), i], false)
+				await _foto("zl_%s_%02d" % [z.replace("+", "_").replace("!", "_c"), i], false)
+		# Mit dem Steuerkreuz kommt man von jeder Kachel zu jeder anderen, hoch und runter wechseln immer die Reihe.
+		var erreicht := {0: 0}
+		var offen := [0]
+		while not offen.is_empty():
+			var i: int = offen.pop_front()
+			for n in Eingabe.RICHTUNGEN:
+				var k := l.nachbar(i, n)
+				if not erreicht.has(k):
+					erreicht[k] = erreicht[i] + 1
+					offen.append(k)
+		if erreicht.size() != l.eintraege.size() or erreicht.values().max() > 6:
+			schlecht.append("Wege: %s" % erreicht)
 		_soll(schlecht.is_empty() and schiffe <= 2 and w.phase == Erkundung.FLUG, "%s: %d Eintraege, %d ohne eigenes Bild %s" % [z, l.eintraege.size(), schiffe, schlecht])
 		f.aktion("zurueck")
 		_soll(f._auswahl == null and f._liste == null and w.phase == Erkundung.FLUG, "Zurueck schliesst die Liste, das Schiff bleibt")
@@ -1828,8 +1867,9 @@ func _zielliste(orte: PackedStringArray, bilder: bool) -> void:
 					OS.delay_msec(5)
 				if f._auswahl != null:
 					_anzeige_neu(f)
-					await _foto("zl_%s_%s" % [z, karte], false)
+					await _foto("zl_%s_%s" % [z.replace("!", "_c"), karte], false)
 				f._auswahl_aus()
+		Eingabe.controller = false
 		_haupt.menue()
 
 
@@ -2078,7 +2118,7 @@ func _sterne(liste: PackedStringArray) -> void:
 	var nr := w.wahl().find_custom(func(x: Array) -> bool: return x[0] == "sterne")
 	f._auswahl_nr = nr
 	f._auswahl_nehmen()
-	_soll(f._auswahl != null and w.sternliste and f._auswahl_name.text.contains("Proxima") and w.wahl().size() == 31 and f._karte != null, "Sternkarte: %d Ziele, zuerst %s" % [w.wahl().size(), f._auswahl_name.text])
+	_soll(f._auswahl != null and w.sternliste and f._auswahl_name.text.contains("Proxima") and w.wahl().size() == 32 and f._karte != null, "Sternkarte: %d Ziele, zuerst %s" % [w.wahl().size(), f._auswahl_name.text])
 	f.aktion("zurueck")
 	_soll(f._auswahl == null and f._karte == null and not w.sternliste, "Zurueck schliesst die Karte")
 	# Von jedem Ort aus muss das Steuerkreuz zu jedem Ziel fuehren, und die Punkte duerfen nicht aufeinander liegen.

@@ -75,8 +75,8 @@ laeuft() { adb shell pidof "$paket" > /dev/null || { echo "FEHLER: App laeuft ni
 # Blaettert in der offenen Auswahl des freien Flugs zum Eintrag Nummer $1 (0 = erster) und nimmt ihn. Was vorgewaehlt ist, haengt vom Ort des Schiffs ab.
 nimm() {
 	local d; d=$(($1 - $(adb logcat -d -s godot:V | grep -o "AUSWAHL-AN [0-9]*" | tail -n 1 | cut -d" " -f2)))
-	for ((; d > 0; d--)); do taste 20; done
-	for ((; d < 0; d++)); do taste 19; done
+	for ((; d > 0; d--)); do taste 22; done
+	for ((; d < 0; d++)); do taste 21; done
 	taste 23
 }
 taste() { for t in "$@"; do adb shell input keyevent "$t"; sleep 0.4; done; }
@@ -107,21 +107,21 @@ adb shell monkey -p "$paket" -c android.intent.category.LEANBACK_LAUNCHER 1 > /d
 warte_auf APP-BEREIT 2 60; seite hauptmenue 4 # Erst druecken, wenn das Menue zu sehen ist, sonst fehlt unten eine Meldung beim Zaehlen.
 # Freier Flug: Warp von der Erde zum Mond, hinab, landen, abheben. Der Emulator ist langsam, darum die langen Pausen.
 taste 23; seite flug 3; foto 40_frei 8; laeuft "Freier Flug"
-taste 23; warte_auf AUSWAHL-AN 1 20; foto 41_auswahl 2; nimm 4; warte_auf "WARP mond" 1 20; foto 42_warp 4; foto 47_warp 3; foto 48_warp 3
+taste 23; warte_auf AUSWAHL-AN 1 20; foto 41_auswahl 2; nimm 5; warte_auf "WARP mond" 1 20; foto 42_warp 4; foto 47_warp 3; foto 48_warp 3
 warte_auf "ANGEKOMMEN mond" 1 240; foto 43_mond 10; laeuft Warp
 taste 23; warte_auf AUSWAHL-AN 2 20; nimm 0; warte_auf "UNTEN mond" 1 120; foto 44_unten 8; laeuft Sinkflug
 taste 23; warte_auf AUSWAHL-AN 3 20; taste 23; warte_auf "GELANDET mond" 1 240; foto 45_gelandet 8; laeuft Landung
 taste 23; warte_auf AUSWAHL-AN 4 20; taste 23; warte_auf "ABGEHOBEN mond" 1 30; foto 46_start 15; laeuft Start
-# Letzter Eintrag der Auswahl: die Sternkarte. Von dort zum Orionnebel und weiter zum Schwarzen Loch (Wege wie in pruefung.gd, _kartenweg).
-taste 23; warte_auf AUSWAHL-AN 5 20; nimm -1; warte_auf AUSWAHL-AN 6 20; foto 50_sternkarte 2
+# Vorletzter Eintrag der Auswahl: die Sternkarte. Von dort zum Orionnebel und weiter zum Schwarzen Loch (Wege wie in pruefung.gd, _kartenweg).
+taste 23; warte_auf AUSWAHL-AN 5 20; nimm -2; warte_auf AUSWAHL-AN 6 20; foto 50_sternkarte 2
 taste 22 22 22 23; warte_auf "WARP orion" 1 30; warte_auf "ANGEKOMMEN orion" 1 300; foto 51_orion 12; laeuft Orionnebel
-taste 23; warte_auf AUSWAHL-AN 7 20; nimm -1; warte_auf AUSWAHL-AN 8 20; taste 22 21 19 19 23; warte_auf "WARP sgra" 1 30
+taste 23; warte_auf AUSWAHL-AN 7 20; nimm -2; warte_auf AUSWAHL-AN 8 20; taste 22 21 21 23; warte_auf "WARP sgra" 1 30
 warte_auf "ANGEKOMMEN sgra" 1 300; foto 52_schwarzes_loch 12; laeuft "Schwarzes Loch"
-# Karte der ganzen Milchstrasse (vorletzter Eintrag): ein Stueck fahren, dorthin springen, danach der Blick von aussen.
+# Karte der ganzen Milchstrasse (letzter Eintrag): ein Stueck fahren, dorthin springen, danach der Blick von aussen.
 # Hier oeffnet die Menuetaste (82) die Auswahl, denn OK floege sofort los, wenn zufaellig gerade ein Planet vor der Nase steht.
-taste 82; warte_auf AUSWAHL-AN 9 20; nimm -2; warte_auf GALAXIE-AN 1 20; taste 19 21 19 21 19; foto 53_galaxiekarte 2
+taste 82; warte_auf AUSWAHL-AN 9 20; nimm -1; warte_auf GALAXIE-AN 1 20; taste 19 21 19 21 19; foto 53_galaxiekarte 2
 taste 23; warte_auf "WARP g_" 1 30; warte_auf "ANGEKOMMEN g_" 1 300; foto 54_erfundener_stern 12; laeuft "Erfundener Stern"
-taste 82; warte_auf AUSWAHL-AN 10 20; nimm -3; warte_auf "WARP aussen" 1 30; warte_auf "ANGEKOMMEN aussen" 1 300; foto 55_von_aussen 12; laeuft "Blick von aussen"
+taste 82; warte_auf AUSWAHL-AN 10 20; nimm -2; warte_auf AUSWAHL-AN 11 20; taste 22 23; warte_auf "WARP aussen" 1 30; warte_auf "ANGEKOMMEN aussen" 1 300; foto 55_von_aussen 12; laeuft "Blick von aussen"
 taste 4; warte_auf PAUSE-AN 4 20; taste 19 23; seite hauptmenue 5
 taste 20 20 20 20 23; seite optionen 2; taste 19 23; seite diagnose 3
 taste 20 20 20 20 23; seite sensoren; foto 12_sensoren 2; laeuft Sensoren; taste 4

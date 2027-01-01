@@ -8,6 +8,7 @@ extends Control
 const MITTE := Vector2(960, 420)
 const BREIT := Vector2(850.0, 300.0)
 const HOCH := 190.0
+const DRAUSSEN := Vector2(1470, 180)
 const RINGE: Array[int] = [10, 100, 1000, 10000]
 const POL := Milchstrasse.POL
 const KERN := Milchstrasse.KERN
@@ -31,6 +32,9 @@ func fuellen(kennungen: Array[String], hier: String) -> void:
 		v = v.normalized()
 		var fuss := MITTE + Vector2(v.dot(osten) * BREIT.x, -v.dot(norden) * BREIT.y) * r
 		var name_: String = "Sonne (Erde)" if k == "sonne" else Sterne.ort(k)["name"]
+		if k == "aussen": # Liegt weit ueber der Scheibe, im Bild waere das mitten im Gedraenge.
+			ziele.append([k, name_, DRAUSSEN, DRAUSSEN])
+			continue
 		ziele.append([k, name_, fuss - Vector2(0, v.dot(POL) * r * HOCH), fuss])
 	_auseinander()
 	_hier = ziele.pop_back()[2]
@@ -161,6 +165,14 @@ func _zeichen(id: String, wo: Vector2) -> void:
 			draw_circle(wo + Vector2(-5, 2), 12.0, Color(c, 0.45))
 			draw_circle(wo + Vector2(5, -3), 10.0, Color(c.lightened(0.25), 0.55))
 			draw_circle(wo, 3.0, Color.WHITE)
+		"galaxie": # Der Aussichtspunkt: eine kleine Spirale
+			draw_circle(wo, 13.0, Color(0.55, 0.65, 1.0, 0.25))
+			for k in 2:
+				var arm := PackedVector2Array()
+				for i in 12:
+					arm.append(wo + Vector2.from_angle(k * PI + i * 0.36) * (2.0 + i) * Vector2(1.1, 0.75))
+				draw_polyline(arm, Color(0.80, 0.86, 1.0), 2.5, true)
+			draw_circle(wo, 3.0, Color(1.0, 0.92, 0.75))
 		"loch":
 			draw_circle(wo, 13.0, Color(1.0, 0.62, 0.25))
 			draw_circle(wo, 8.0, Color.BLACK)

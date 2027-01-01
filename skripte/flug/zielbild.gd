@@ -4,7 +4,7 @@ extends RefCounted
 ## Die Bilder nimmt das Spiel selbst auf: werkzeuge/zielbilder.sh. Klein liegen alle zusammen in grafik/ziele.webp, gross einzeln in grafik/ziele/.
 
 const SPALTEN := 12
-const KLEIN := Vector2(128, 72)
+const KLEIN := Vector2(192, 108)
 const HIMMEL := ["merkur", "venus", "erde", "mond", "mars", "guertel", "jupiter", "saturn", "enceladus", "uranus", "neptun", "pluto", "sonne", "aussen"]
 ## Ausgedachte Sterne und ihre Planeten teilen sich je Art ein Bild.
 const ARTEN := ["rot", "orange", "gelb", "weiss", "blau", "riese"]

@@ -194,8 +194,8 @@ func _naechste_probe() -> void:
 			for i in 9:
 				var r := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 9.0) + Vector3.UP * (0.8 * sin(i * 2.1))
 				felder.stueck(wo + r * 17.0, r * 0.25, 2.0 + 0.5 * (i % 3), zeit + 60.0, false)
-			if zaehler == 1 and Einstellungen.autofeuer:
-				funk.emit("DR. RENN", "Diese Probe steckt mitten in losem Eis. OK kurz drücken: Impulswelle!")
+			if zaehler == 1:
+				funk.emit("DR. RENN", "Diese Probe steckt mitten in losem Eis. Der Laser schießt den Weg frei.")
 		"flieht":
 			_probe_drift = _kurs_jetzt() * Vector3(-seite * 6.0, 0, -18.0)
 			if zaehler == 2:
