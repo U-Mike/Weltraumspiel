@@ -2,17 +2,22 @@ class_name Himmel
 extends Node3D
 ## Alles in weiter Ferne: Sterne, Milchstrasse, Sonne, Planet und Monde. Folgt dem Schiff.
 
-## Sonne, Lage und Drehung der Erde stecken auch in der Karte erde_orbit.jpg.
-## Nach einer Aenderung muss werkzeuge/erde_backen.py neu laufen.
 const SONNE_ERDE := Vector3(-0.80, 0.46, -0.12)
 const ERDE := Vector3(0.30, -0.46, -0.84)
 const MOND := Vector3(-0.33, 0.17, -0.93)
 const ERDE_WEIT := 3200.0
-## Ebenso: werkzeuge/saturn_backen.py. Der Saturn liegt genau in der Ringebene (Hoehe 0).
+## Die Sonne steckt auch in saturnlicht.jpg. Nach einer Aenderung muss werkzeuge/saturn_backen.py neu laufen. Dieses Bild wird unverdichtet
+## geladen (compress/mode 0), sonst hat der sanfte Verlauf Streifen. Der Saturn liegt genau in der Ringebene (Hoehe 0).
 const SONNE_SATURN := Vector3(0.85, 0.42, 0.02)
 const SATURN := Vector3(-0.62, 0.0, -0.785)
 const SATURN_WEIT := 3260.0
 const SATURN_RADIUS := 1455.0
+
+## So viele Stunden dauert in Wirklichkeit eine Drehung unter der Sonne, unter 0 = andersherum. Uranus dreht sich um seine gekippte Achse.
+## Monde fehlen: Sie zeigen ihrem Planeten immer dieselbe Seite und stehen im Spiel still.
+const STUNDEN := {"merkur": 4222.6, "venus": -2802.0, "erde": 24.0, "mars": 24.66, "ceres": 9.07, "jupiter": 9.93, "saturn": 10.66, "uranus": 17.24, "neptun": 16.11, "pluto": 153.3}
+## So viel schneller laufen die Drehungen im Spiel: die Erde einmal in 10 Minuten.
+const ZEITRAFFER := 144.0
 
 ## Blick aus der Umlaufbahn. karte, radius, hin (Richtung), sonne, dreh (Laengengrad vorn), dunst, dazu Monde als
 ## [Karte, Radius, Richtung, Entfernung]. schein, stein_a und stein_b faerben Schiff und Brocken.
@@ -22,7 +27,7 @@ const ORTE := {
 	"mars": {"karte": "mars", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.55, 0.62, 0.30), "dunst": Color(0.75, 0.45, 0.30), "hell": 1.02,
 		"schein": Vector3(0.26, 0.15, 0.09), "stein_a": Vector3(0.52, 0.32, 0.22), "stein_b": Vector3(0.42, 0.29, 0.22), "monde": [["oberflaeche", 34.0, Vector3(-0.25, 0.22, -0.94), 2600.0]]},
 	"guertel": {"sonne": Vector3(-0.62, 0.34, -0.52), "kern": 0.032, "schein": Vector3(0.07, 0.07, 0.08), "stein_a": Vector3(0.52, 0.44, 0.36), "stein_b": Vector3(0.36, 0.36, 0.39),
-		"monde": [["merkur", 230.0, Vector3(0.50, -0.20, -0.84), 3000.0]]},
+		"monde": [["merkur", 230.0, Vector3(0.50, -0.20, -0.84), 3000.0, "ceres"]]},
 	"jupiter": {"karte": "jupiter", "radius": 1650.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.72, 0.30, 0.42), "dreh": 25.0, "dunst": Color(0.55, 0.42, 0.32), "hell": 0.92, "flach": 0.935, "kern": 0.022,
 		"schein": Vector3(0.30, 0.23, 0.17), "stein_a": Vector3(0.50, 0.44, 0.38), "stein_b": Vector3(0.42, 0.40, 0.40),
 		"monde": [["io", 120.0, Vector3(-0.34, 0.20, -0.92), 2300.0], ["europa", 62.0, Vector3(-0.62, 0.05, -0.78), 2500.0], ["ganymed", 46.0, Vector3(-0.10, 0.42, -0.90), 2900.0]]},
@@ -161,6 +166,7 @@ func _ort(o: Dictionary) -> void:
 			_korona.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
 	if o.has("karte"):
 		_planet = _kugelbild(o["karte"], o["radius"], hin * ERDE_WEIT, o.get("dreh", 0.0), o)
+		_planet.material_override.set_shader_parameter("umlauf", umlauf(stunden(o)))
 		_planet.basis = _planet.basis * Basis(Vector3.BACK, deg_to_rad(o.get("kippen", 8.0)))
 		_planet.scale = Vector3(1, o.get("flach", 1.0), 1)
 		if o.get("ringe_fein", false):
@@ -173,18 +179,18 @@ func _ort(o: Dictionary) -> void:
 			luft.scale = Vector3(1, o.get("flach", 1.0), 1)
 			luft.material_override.render_priority = -5
 	if o.has("erde"):
-		_planet = _koerper(_kugel(300.0, 48, 24), "erde", {"karte": load("res://grafik/erde_orbit.jpg")}, (o["erde"] as Vector3).normalized() * ERDE_WEIT, self)
+		_planet = _koerper(_kugel(300.0, 48, 24), "erde", erdwerte(), (o["erde"] as Vector3).normalized() * ERDE_WEIT, self)
 		_planet.basis = Basis(Vector3(0.35, 0.1, 1.0).normalized(), 0.55) * Basis(Vector3.UP, deg_to_rad(107.0))
 		_planet.material_override.render_priority = 5
 		_koerper(_kugel(318.0, 48, 24), "luft", {"schaerfe": 3.0}, _planet.position, self).material_override.render_priority = -5
 	if o.has("saturn"):
-		_planet = _kugelbild("karte_saturn", 560.0, (o["saturn"] as Vector3).normalized() * ERDE_WEIT, 0.0, {"hell": 1.05, "weich": 0.12})
+		_planet = _kugelbild("karte_saturn", 560.0, (o["saturn"] as Vector3).normalized() * ERDE_WEIT, 0.0, {"hell": 1.05, "weich": 0.12, "stunden": STUNDEN["saturn"]})
 		_planet.basis = Basis.from_euler(Vector3(0.30, 0.0, -0.34))
 		for nah: bool in [false, true]:
 			var ring := _koerper(_scheibe(1.20, 2.35, nah), "kartenring", {"ringe": load("res://grafik/saturnringe.png")}, Vector3.ZERO, _planet)
 			ring.scale = Vector3.ONE * 560.0
 	for m: Array in o.get("monde", []):
-		_kugelbild(m[0], m[1], (m[2] as Vector3).normalized() * m[3], 0.0, {"hell": 0.95, "weich": 0.05})
+		_kugelbild(m[0], m[1], (m[2] as Vector3).normalized() * m[3], 0.0, {"hell": 0.95, "weich": 0.05, "stunden": STUNDEN[m[4]] if m.size() > 4 else 0.0})
 	_schein = [hin, o["schein"], o["stein_a"], o["stein_b"]]
 
 
@@ -298,15 +304,29 @@ func _kugelbild(karte: String, r: float, wo: Vector3, dreh: float, o: Dictionary
 	var fein := 80 if r > 600.0 else 56
 	var bild: Texture2D = load("res://grafik/%s.%s" % [karte, "png" if karte == "oberflaeche" else "jpg"])
 	var k := _koerper(_kugel(r, fein, fein / 2), "planet", {"karte": bild, "dunst": o.get("dunst", Color.BLACK), "ton": o.get("ton", Vector3.ONE), "hell": o.get("hell", 1.5), "weich": o.get("weich", 0.10),
-		"stauchung": Vector3(1, o.get("flach", 1.0), 1)}, wo, self)
+		"stauchung": Vector3(1, o.get("flach", 1.0), 1), "umlauf": umlauf(o.get("stunden", 0.0))}, wo, self)
 	k.basis = Basis.looking_at(-wo) * Basis(Vector3.UP, deg_to_rad(dreh))
 	k.material_override.render_priority = 5
 	return k
 
 
+## So lange dauert hier eine Drehung, 0 = dreht sich nicht.
+static func stunden(o: Dictionary) -> float:
+	return o.get("stunden", STUNDEN.get(o.get("karte", ""), 0.0))
+
+
+## Umdrehungen je Sekunde im Spiel
+static func umlauf(h: float) -> float:
+	return ZEITRAFFER / (h * 3600.0) if h != 0.0 else 0.0
+
+
+static func erdwerte() -> Dictionary:
+	return {"karte": load("res://grafik/erde_orbit.webp"), "umlauf": umlauf(STUNDEN["erde"])}
+
+
 func _erde() -> void:
 	var r := 1650.0
-	var erde := _koerper(_kugel(r, 80, 40), "erde", {"karte": load("res://grafik/erde_orbit.jpg")}, ERDE.normalized() * ERDE_WEIT, self)
+	var erde := _koerper(_kugel(r, 80, 40), "erde", erdwerte(), ERDE.normalized() * ERDE_WEIT, self)
 	erde.material_override.render_priority = 5
 	# Europa und Afrika liegen am Tag vorn, die Nachtgrenze laeuft durchs Bild.
 	erde.basis = Basis(Vector3(0.35, 0.1, 1.0).normalized(), 0.55) * Basis(Vector3.UP, deg_to_rad(107.0))
@@ -323,7 +343,7 @@ func _saturn() -> void:
 	_ebene.position = SATURN.normalized() * SATURN_WEIT
 	add_child(_ebene)
 	var netz := _kugel(SATURN_RADIUS, 72, 36)
-	var k := _koerper(netz, "saturn", {"karte": load("res://grafik/saturn.jpg")}, Vector3.ZERO, _ebene)
+	var k := _koerper(netz, "saturn", {"karte": load("res://grafik/saturn.jpg"), "tag": load("res://grafik/saturnlicht.jpg"), "umlauf": umlauf(STUNDEN["saturn"])}, Vector3.ZERO, _ebene)
 	k.scale = Vector3(1.0, 0.902, 1.0)
 	k.material_override.render_priority = 5
 	for nah: bool in [false, true]:

@@ -8,6 +8,16 @@ global uniform vec3 stein_a;      // Farben der Brocken: Fels an der Erde, Eis a
 global uniform vec3 stein_b;
 global uniform vec3 sonnenlicht;  // Farbe des Sterns, meist unsere Sonne
 
+// Planeten drehen sich nach Osten. umlauf = Umdrehungen je Sekunde, unter 0 = andersherum. Verschoben wird nur die Karte:
+// Licht, Luftsaum und Ringe bleiben stehen, und es kostet je Bildpunkt nichts.
+vec2 gedreht(highp vec2 uv, highp float umlauf) {
+	return vec2(uv.x - fract(spielzeit * umlauf), uv.y);
+}
+
+// Farben und Karten sind hier schon so abgestuft wie auf dem Bildschirm. Echte Lichtmengen muessen erst umgerechnet werden,
+// danach darf man sie mit der Karte malnehmen.
+vec3 wie_am_schirm(vec3 menge) { return pow(max(menge, vec3(0.0)), vec3(1.0 / 2.2)); }
+
 vec3 beleuchten(vec3 farbe, vec3 n, float streu) {
 	float s = max(dot(n, sonne), 0.0);
 	float e = max(dot(n, erdschein) * 0.6 + 0.4, 0.0);

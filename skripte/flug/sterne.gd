@@ -198,6 +198,12 @@ static func _wunder_ort(id: String, s: Array) -> void:
 		"dunkel": true, "schein": licht * 0.30, "stein_a": Vector3(0.44, 0.42, 0.40), "stein_b": Vector3(0.36, 0.36, 0.37)}
 
 
+## Wer seinem Stern so nah ist, den haelt die Schwerkraft fest: Er zeigt ihm immer dieselbe Seite. Wie schnell sich die anderen drehen,
+## weiss niemand. Erfunden: Riesen wie der Jupiter, der Rest wie die Erde.
+static func stunden(p: Array) -> float:
+	return 0.0 if float(p[3]) < 60.0 else (10.0 if p[8] == "gas" else 24.0)
+
+
 static func _planet_ort(id: String, p: Array) -> void:
 	var s := zeile(p[0])
 	var f := farbe(s[5])
@@ -214,6 +220,7 @@ static func _planet_ort(id: String, p: Array) -> void:
 	var h := {"karte": p[5], "ton": ton, "radius": 1650.0 if gas and p[4] > 40000.0 else 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "dreh": float(zufall % 360), "hell": 1.05,
 		"sonne": Vector3(-0.70, 0.25 + 0.03 * (zufall / 360 % 8), 0.10 + 0.05 * (zufall / 3600 % 7)), "licht": f, "kern": kern(s[6], p[2]), "system": p[0],
 		"schein": Vector3(0.10, 0.10, 0.11) + Vector3(luft.r, luft.g, luft.b) * 0.22, "stein_a": grund, "stein_b": grund * 0.82}
+	h["stunden"] = stunden(p)
 	if luft != Color.BLACK:
 		h["dunst"] = luft
 	if gas:

@@ -50,7 +50,7 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
   sechs Schwachstellen und Zeitgrenze (`eisriese.gd`), Heimflug. Dazu zufällige Ereignisse und zwei versteckte Entdeckungen. Nach jedem
   Abschnitt wird gesichert (`stand()`), bei leerem Schild oder abgelaufener Zeit geht es ab dem letzten Abschnitt weiter.
 - `skripte/spielstand.gd`: geschaffte Missionen, Entdeckungen, Zwischenstände, Schiff und Farbe. Alte Spielstände mit Guthaben und Medaillen werden beim Laden umgestellt. Mehrere Profile sind im Aufbau schon vorgesehen.
-- Saturn: Licht und Ringschatten stecken fertig in `grafik/saturn.jpg` (`werkzeuge/saturn_backen.py`). Ändert sich dort die Lage von
+- Saturn: Licht und Ringschatten stecken fertig in `grafik/saturnlicht.jpg`, die Wolken ohne Licht in `grafik/saturn.jpg` (`werkzeuge/saturn_backen.py`). Ändert sich dort die Lage von
   Sonne oder Planet, müssen die Konstanten in `himmel.gd` mitgeändert werden. Die Ringebene liegt immer auf Höhe 0.
 - `skripte/schaerfe.gd`: automatische Auflösung. `skripte/klang.gd`: Musik und Effekte.
 - Licht: kein Godot-Licht, alles „unshaded“ mit eigener Rechnung in `shader/licht.gdshaderinc` (spart Leistung).
@@ -64,7 +64,9 @@ Erfahrungen mit Godot 4.8 Compatibility:
 Leistung am Gerät (Bericht 0.1.18, Flug in 3D nur 27 Bilder/s, selbst bei 2x640x360). Daraus gelernt:
 - Der Umweg des Endbilds über Godots Zwischenbild kostet rund 10 ms. Darum jetzt „Schnelle Bildausgabe“ (`Stereo.direkt`).
   Dabei steht das Bild sonst kopf, das gleicht `shader/ausgabe.gdshader` aus.
-- Rechnen je Bildpunkt ist teuer. Licht daher je Eckpunkt, bei der Erde fest in der Karte (`werkzeuge/erde_backen.py`).
+- Rechnen je Bildpunkt ist teuer. Licht daher je Eckpunkt. Die Erdkarte `erde_orbit.webp` enthält die Tagseite mit Wolken, in der Deckkraft die Stadtlichter
+  (`werkzeuge/erde_backen.py`).
+- Shader rechnen mit Bildschirmwerten, nicht mit Lichtmengen (Godot Compatibility). Formeln aus den Python-Werkzeugen vorher mit `wie_am_schirm` umrechnen.
 - Große Asteroiden sind einzelne Knoten, damit Godot alles außerhalb des Blicks weglässt. Leere Mengen werden ausgeblendet.
 - Das Endbild besteht aus Streifen, die Oberfläche wird nur dort gemischt, wo sie etwas zeigt (`Stereo.ui_streifen`).
 - Ein Wechsel der Auflösung ist als kurzer Hänger zu sehen. Darum misst der Flug vorab hinter schwarzem Bild und merkt sich
@@ -75,7 +77,7 @@ Leistung am Gerät (Bericht 0.1.18, Flug in 3D nur 27 Bilder/s, selbst bei 2x640
 
 Weitere Idee: Multiview (beide Augen in einem Durchgang, über `XRInterfaceExtension`).
 
-Grafik neu erzeugen: NASA-Karten laden (Adressen in CREDITS.md), `himmel_erzeugen.py QUELLE ROH`, `erde_backen.py ROH grafik/erde_orbit.jpg`, `netze_erzeugen.py ROH`,
+Grafik neu erzeugen: NASA-Karten laden (Adressen in CREDITS.md), `himmel_erzeugen.py QUELLE ROH`, `erde_backen.py ROH grafik/erde_orbit.webp`, `netze_erzeugen.py ROH`,
 dann `godot --headless -s res://werkzeuge/netze_bauen.gd -- ROH`. Klänge: `toene_erzeugen.py toene`,
 Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backen.py QUELLE ZIEL` (braucht scipy).
 
@@ -260,6 +262,11 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   es sollte aber auch weich zum stehen kommen, damit es realistisch wirkt.“
   Gebaut mit 0.1.64: Gemessen waren 90 % des Tempos nach 0,23 s weg. Jetzt folgt das Tempo dem Gas träge (`schwung` in `erkundung.gd`): ein Zehntel nach knapp 1 s, Stillstand nach etwa 2,6 s,
   passend zum Zurückkippen der Drohne. Gilt für alle Schiffe, vor und zurück, im All und über dem Boden. Nach einem Warp steht das Schiff wie bisher sofort. Prüfung: `bremsen`, auch in der Cloud.
+- **Wunsch (02.01.2027, wörtlich):** „drehen sich die planeten?“ Auf den Vorschlag, die Drehung beschleunigt zu zeigen (Erde einmal in etwa 10 Minuten, die anderen im Verhältnis, im Info-Text
+  als beschleunigt genannt): „ja, bau die sichtbare drehung ein“
+  Gebaut mit 0.1.65: Tabelle `STUNDEN` (echte Tageslängen) und `ZEITRAFFER` 144 in `himmel.gd`. Die Shader verschieben nur die Karte (`gedreht` in `licht.gdshaderinc`), Licht, Luftsaum und Ringe
+  stehen still. Venus läuft andersherum. Monde drehen sich nicht, sie zeigen ihrem Planeten immer dieselbe Seite und stehen im Spiel still. Planeten anderer Sterne: unter 60 Tagen Umlauf gebunden,
+  sonst erfunden (`Sterne.stunden`). In der Zielliste steht „Drehung im Spiel: 10 Minuten, beschleunigt“ oder „erfunden“. Prüfung: `drehung`, auch in der Cloud, mit Orten macht sie Bilder.
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:

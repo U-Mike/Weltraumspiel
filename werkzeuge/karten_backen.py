@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Kleine Bilder von Erde und Saturn fuer die Karrierekarte. Dort leuchtet das Spiel sie selbst aus,
-die grossen Karten im Flug haben Licht und Schatten schon fest eingerechnet.
+"""Kleine Bilder von Erde und Saturn fuer die Karrierekarte.
 Aufruf: karten_backen.py ORDNER GRAFIKORDNER   (tag.jpg, wolken.jpg wie in erde_backen.py)
 """
 import sys
@@ -14,6 +13,7 @@ e, w = lade(f"{q}/tag.jpg", (1024, 512)), lade(f"{q}/wolken.jpg", (1024, 512)).m
 e = np.clip(e * 1.25, 0, 1)
 e = e * (1 - w * .85) + w * .85
 Image.fromarray((np.clip(e, 0, 1) * 255).astype(np.uint8)).save(f"{z}/karte_erde.jpg", quality=88)
+# Stammt noch aus der alten Saturnkarte mit eingerechnetem Licht (bis 0.1.64).
 s = np.asarray(Image.open(f"{z}/saturn.jpg").convert("RGB")).astype(np.float32) / 255
 h = s.shape[0]
 oben = s[:h // 2, 300:700]                                  # beleuchteter Teil der Nordhalbkugel

@@ -49,6 +49,7 @@ func _ready() -> void:
 		"brille": await _brille()
 		"motorton": _motorton()
 		"bremsen": _bremsen()
+		"drehung": await _drehung(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray())
 		"rechenzeit": await _rechenzeit(was[1])
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "blick")
 		"schilderfotos": await _schilderfotos(was[1].split(","))
@@ -64,6 +65,7 @@ func _ready() -> void:
 			_tempo()
 			_motorton()
 			_bremsen()
+			await _drehung(PackedStringArray(["erde"]))
 			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "erde", "0.6"]), false)
 			await _fernwarp(false)
 			await _sterne(PackedStringArray(["proxima", "capella"]))
@@ -2558,3 +2560,48 @@ func _bremsen() -> void:
 			Eingabe.stick_lenkt = false
 			_haupt.menue()
 	Spielstand.daten()["schiff"] = davor
+
+
+## Planeten drehen sich im richtigen Verhaeltnis, Monde stehen still. orte: dort wird gemessen, ob sich das Bild wirklich nach Osten bewegt.
+func _drehung(orte: PackedStringArray) -> void:
+	print("Drehung")
+	var h := Himmel.new("erde")
+	var n := 0
+	for k in h.find_children("*", "MeshInstance3D", true, false):
+		var u: Variant = ((k as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("umlauf")
+		if u != null and u != 0.0:
+			n += 1
+			_soll(absf(1.0 / u - 600.0) < 0.5, "Die Erde dreht sich einmal in %.1f Minuten" % (1.0 / u / 60.0))
+	_soll(n == 1, "An der Erde dreht sich nur die Erde, der Mond steht")
+	h.free()
+	for z: Array in [["merkur", 1, 1759.0], ["venus", -1, 1167.0], ["mond", 0, 0.0], ["mars", 1, 10.3], ["guertel", 1, 3.8], ["jupiter", 1, 4.1], ["saturn", 1, 4.4], ["uranus", 1, 7.2], ["neptun", 1, 6.7], ["pluto", 1, 63.9],
+			["io_boden", 1, 4.1], ["charon_boden", 1, 63.9], ["mond_boden", 1, 10.0], ["enceladus_boden", 1, 4.4], ["x_trappist_e", 0, 0.0], ["x_pollux_b", 1, 4.2]]:
+		h = Himmel.new(z[0])
+		var gefunden: Array[float] = []
+		for k in h.find_children("*", "MeshInstance3D", true, false):
+			var u: Variant = ((k as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("umlauf")
+			if u != null and u != 0.0:
+				gefunden.append(u)
+		_soll(gefunden.size() == absi(z[1]) and (gefunden.is_empty() or (signf(gefunden[0]) == z[1] and absf(absf(1.0 / gefunden[0] / 60.0) - z[2]) < 0.6)),
+			"%s: %s" % [z[0], "dreht sich nicht" if gefunden.is_empty() else "einmal in %.1f Minuten" % (1.0 / gefunden[0] / 60.0)])
+		h.free()
+	for id in ["merkur", "venus", "erde", "mars", "guertel", "jupiter", "saturn", "uranus", "neptun", "pluto", "trappist_e", "pollux_b"]:
+		var s := ""
+		for a in Zielbild.angaben(id):
+			if a[0] == "Drehung im Spiel":
+				s = a[1]
+		_soll(s.contains("beschleunigt") or s.contains("erfunden") or s.contains("dieselbe Seite"), "%s: Drehung im Spiel: %s" % [id, s])
+	for id in orte:
+		var f := _frei_neu(id)
+		var w: Erkundung = f._erkunden
+		w.automatik = false
+		f.automatik = false
+		_frei_bis(f, func() -> bool: return false, 2.0)
+		if id == "mond": # Von hier aus ist die Erde eine kleine Kugel.
+			w.lage = Erkundung._blick(w._richtung_zu("erde"))
+			_frei_bis(f, func() -> bool: return false, 4.0)
+		for s: float in [0.0, 5.0, 30.0, 150.0, 300.0]:
+			w.zeit = maxf(w.zeit, s)
+			_frei_bis(f, func() -> bool: return false, 0.05)
+			await _foto("dreh_%s_%03d" % [id, int(s)], false)
+		_haupt.menue()

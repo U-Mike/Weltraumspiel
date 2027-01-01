@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Erzeugt die Bilder fuer den Saturn aus Aufnahmen der NASA-Sonde Cassini (Adressen in CREDITS.md).
 
-saturn.jpg       Karte mit fest eingerechnetem Licht und dem Schatten der Ringe
+saturn.jpg       Karte der Wolkenbaender, ohne Licht, weil sich der Saturn dreht
+saturnlicht.jpg  Tag, Nacht und der Schatten der Ringe. Das bleibt stehen, waehrend sich die Wolken darunter drehen.
 saturnringe.png  Farbe und Dichte der Ringe von innen nach aussen
 enceladus.jpg    Karte des Monds
 Die Zahlen unten muessen zu skripte/flug/himmel.gd passen.
-Aufruf: saturn_backen.py ORDNER ZIELORDNER   (portrait.jpg, ringe.jpg, Saturn.jpg, encg.jpg)
+Aufruf: saturn_backen.py ORDNER ZIELORDNER   (portrait.jpg, ringe.jpg, encg.jpg)
+Fehlt ringe.jpg oder encg.jpg, bleibt das fertige Bild im ZIELORDNER, wie es ist.
 """
+import os
 import sys
 
 import numpy as np
@@ -17,7 +20,6 @@ Image.MAX_IMAGE_PIXELS = None
 SONNE = np.array([0.85, 0.42, 0.02])
 FLACH = 0.902  # Saturn ist an den Polen sichtbar abgeplattet
 RING_INNEN, RING_AUSSEN = 1.20, 2.35  # in Saturnradien
-STAERKE = 0.80  # Luft nach oben, im Shader wird durch diese Zahl geteilt
 q, z = sys.argv[1], sys.argv[2]
 sonne = SONNE / np.linalg.norm(SONNE)
 
@@ -32,19 +34,22 @@ def srgb(f):
 
 
 # --- Ringe: Bildspalte -> Abstand in km, geeicht an bekannten Kanten und Luecken
-r = bild("ringe.jpg")[340:380].mean(0) ** 2.2
-km = np.interp(np.arange(len(r)), [560, 4040, 4265, 5293, 5533, 5817], [74490, 117580, 122170, 133589, 136775, 140180],
-               left=0, right=1e9)
-wo = np.linspace(RING_INNEN, RING_AUSSEN, 2048) * 60268
-farbe = np.stack([np.interp(wo, km, nd.uniform_filter1d(r[:, k], 3)) for k in range(3)], 1)
-hell = farbe.mean(1)
-dichte = np.clip(np.interp(hell, [0, 0.02, 0.06, 0.20, 0.45], [0, 0.10, 0.34, 0.80, 0.97]), 0, 1)
-rand = np.clip((wo - 74490) / 900, 0, 1) * np.clip((140600 - wo) / 200, 0, 1)
-dichte *= rand
-ton = farbe / np.maximum(dichte, 0.05)[:, None]
-ton = ton / np.percentile(ton[dichte > 0.7], 98) * 0.95
-aus = np.concatenate([srgb(ton), (dichte * 255).astype(np.uint8)[:, None]], 1)
-Image.fromarray(np.repeat(aus[None], 4, 0), "RGBA").save(f"{z}/saturnringe.png")
+if os.path.exists(f"{q}/ringe.jpg"):
+    r = bild("ringe.jpg")[340:380].mean(0) ** 2.2
+    km = np.interp(np.arange(len(r)), [560, 4040, 4265, 5293, 5533, 5817], [74490, 117580, 122170, 133589, 136775, 140180],
+                   left=0, right=1e9)
+    wo = np.linspace(RING_INNEN, RING_AUSSEN, 2048) * 60268
+    farbe = np.stack([np.interp(wo, km, nd.uniform_filter1d(r[:, k], 3)) for k in range(3)], 1)
+    hell = farbe.mean(1)
+    dichte = np.clip(np.interp(hell, [0, 0.02, 0.06, 0.20, 0.45], [0, 0.10, 0.34, 0.80, 0.97]), 0, 1)
+    rand = np.clip((wo - 74490) / 900, 0, 1) * np.clip((140600 - wo) / 200, 0, 1)
+    dichte *= rand
+    ton = farbe / np.maximum(dichte, 0.05)[:, None]
+    ton = ton / np.percentile(ton[dichte > 0.7], 98) * 0.95
+    aus = np.concatenate([srgb(ton), (dichte * 255).astype(np.uint8)[:, None]], 1)
+    Image.fromarray(np.repeat(aus[None], 4, 0), "RGBA").save(f"{z}/saturnringe.png")
+else:
+    dichte = np.asarray(Image.open(f"{z}/saturnringe.png"))[0, :, 3] / 255.0
 
 # --- Farbbaender: aus dem grossen Cassini-Portraet auf die Kugel zurueckgerechnet
 p = bild("portrait.jpg") ** 2.2
@@ -95,13 +100,11 @@ tr = np.hypot(ort[..., 0] + sonne[0] * t, ort[..., 2] + sonne[2] * t)
 d = np.interp(tr, np.linspace(RING_INNEN, RING_AUSSEN, 2048), nd.gaussian_filter1d(dichte, 2.5), left=0, right=0)
 schatten = 1 - 0.93 * np.where(t > 0, d, 0)
 tag = np.clip(s * 1.08 + 0.05, 0, 1) ** 0.85
-licht = (tag * schatten)[..., None] * np.array([1.06, 0.93, 0.76])
-# Ringe werfen Licht auf die Nachtseite
-licht = licht + (0.030 * np.clip(0.5 + nn[..., 1], 0, 1))[..., None] * np.array([0.9, 0.95, 1.1])
-f = karte * licht  # Der Rand der Scheibe wird im Shader dunkler
-Image.fromarray(srgb(f * STAERKE)).save(f"{z}/saturn.jpg", quality=92)
+Image.fromarray(srgb(karte)).save(f"{z}/saturn.jpg", quality=90)
+Image.fromarray(srgb(tag * schatten)).save(f"{z}/saturnlicht.jpg", quality=92)
 
 # --- Enceladus
-e = np.asarray(Image.open(f"{q}/encg.jpg").convert("L").resize((2048, 1024), Image.LANCZOS)).astype(np.float32) / 255
-e = np.clip(0.80 + (e - np.median(e)) * 1.5, 0.05, 1)
-Image.fromarray((np.stack([e * 0.95, e * 0.985, e], 2) * 255).astype(np.uint8)).resize((1024, 512), Image.LANCZOS).save(f"{z}/enceladus.jpg", quality=90)
+if os.path.exists(f"{q}/encg.jpg"):
+    e = np.asarray(Image.open(f"{q}/encg.jpg").convert("L").resize((2048, 1024), Image.LANCZOS)).astype(np.float32) / 255
+    e = np.clip(0.80 + (e - np.median(e)) * 1.5, 0.05, 1)
+    Image.fromarray((np.stack([e * 0.95, e * 0.985, e], 2) * 255).astype(np.uint8)).resize((1024, 512), Image.LANCZOS).save(f"{z}/enceladus.jpg", quality=90)

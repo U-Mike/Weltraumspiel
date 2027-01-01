@@ -320,7 +320,7 @@ static func _quer(a: Array, b: Array) -> float:
 	return wrapf(a[1] - b[1], -180.0, 180.0) * 0.0374 * (a[4] as float)
 
 
-## Vom Mond aus ist die Erde kein Punkt, sondern eine kleine Kugel. Tag und Nacht stecken in ihrer Karte, darum wird sie zur Sonne gedreht.
+## Vom Mond aus ist die Erde kein Punkt, sondern eine kleine Kugel. Sie zeigt der Sonne dieselbe Seite wie die grosse Erde.
 func _erde_vom_mond(von: String, sonne: Vector3) -> void:
 	_mit_kugel = von == "mond"
 	if not _mit_kugel:
@@ -328,7 +328,7 @@ func _erde_vom_mond(von: String, sonne: Vector3) -> void:
 			_erdkugel.visible = false
 		return
 	if _erdkugel == null:
-		_erdkugel = Himmel._koerper(Himmel._kugel(tan(ERDE_VOM_MOND) * WEIT, 32, 16), "erde", {"karte": load("res://grafik/erde_orbit.jpg")}, Vector3.ZERO, self)
+		_erdkugel = Himmel._koerper(Himmel._kugel(tan(ERDE_VOM_MOND) * WEIT, 32, 16), "erde", Himmel.erdwerte(), Vector3.ZERO, self)
 	_erdkugel.visible = true
 	_kugel_gross = ERDE_VOM_MOND
 	_erdkugel.position = (richtungen["erde"] as Vector3) * WEIT

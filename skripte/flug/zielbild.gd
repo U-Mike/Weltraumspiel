@@ -82,7 +82,7 @@ static func ehrlich(id: String) -> String:
 	return ""
 
 
-## Bis zu vier Angaben: [Ueberschrift, Wert]
+## Bis zu fuenf Angaben: [Ueberschrift, Wert]
 static func angaben(id: String) -> Array[Array]:
 	var l: Array[Array] = []
 	if ANGABEN.has(id):
@@ -91,6 +91,8 @@ static func angaben(id: String) -> Array[Array]:
 		l.append(["Schwerkraft", a[0]])
 		l.append(["Temperatur", a[1]])
 		l.append(["Ein Tag dauert", a[2]])
+		if Himmel.STUNDEN.has(_koerper(id)):
+			l.append(["Drehung im Spiel", "%s, beschleunigt" % _dauer(Himmel.STUNDEN[_koerper(id)])])
 	elif id == "aussen":
 		l.append(["Größe", "über 100.000 Lichtjahre"])
 		l.append(["Sterne", "über 100 Milliarden"])
@@ -101,7 +103,7 @@ static func angaben(id: String) -> Array[Array]:
 		l.append(["Masse", "4 Millionen Sonnen"])
 	elif Sterne.ist_stern(id):
 		var z: Array = Sterne.BEGLEITER[id] if Sterne.BEGLEITER.has(id) else Sterne.zeile(id)
-		var temp := float(z[4] if Sterne.BEGLEITER.has(id) else z[5])
+		var temp := 5772.0 if id == "sonne" else float(z[4] if Sterne.BEGLEITER.has(id) else z[5])
 		var radius := float(z[5] if Sterne.BEGLEITER.has(id) else z[6])
 		l.append(["Größe", "wie unsere Erde" if radius < 0.02 else ("%s km" % Erkundung.punkte_zahl(1392700) if id == "sonne" else "%s × Sonne" % _zahl(radius))])
 		l.append(["Temperatur", "%s Grad" % Erkundung.punkte_zahl(roundi((temp - 273.0) / 100.0) * 100)])
@@ -113,7 +115,19 @@ static func angaben(id: String) -> Array[Array]:
 			l.append(["Durchmesser", _km(2.0 * float(p[4]))])
 			l.append(["Ein Jahr dauert", ("%s Tage" % _zahl(p[3])) if float(p[3]) < 730.0 else "%s Jahre" % _zahl(float(p[3]) / 365.25)])
 			l.append(["Abstand zum Stern", "%s Mio. km" % _zahl(float(p[2]) * 149.6)])
+			var h := Sterne.stunden(p)
+			l.append(["Drehung im Spiel", "keine, wohl immer dieselbe Seite zum Stern" if h == 0.0 else "%s (erfunden)" % _dauer(h)])
 	return l
+
+
+static func _koerper(id: String) -> String:
+	return "ceres" if id == "guertel" else id
+
+
+## So lange dauert eine Drehung im Spiel.
+static func _dauer(stunden: float) -> String:
+	var minuten := absf(stunden) * 60.0 / Himmel.ZEITRAFFER
+	return "%d Minuten" % roundi(minuten) if minuten < 120.0 else "%d Stunden" % roundi(minuten / 60.0)
 
 
 ## Auf zwei Stellen gerundet, mit Komma

@@ -100,7 +100,7 @@ const EINFLUG := 270.0
 ## Weiter weg vom Hauptkoerper beginnt der Flug zwischen den Planeten (siehe Fernflug).
 const LEINE := 5600.0
 const RINGDICKE := 26.0
-const BILDER := {"erde": ["erde_orbit", "mond"], "saturn": ["saturn", "enceladus"]}
+const BILDER := {"erde": ["erde_orbit", "mond"], "saturn": ["saturn", "saturnlicht", "enceladus"]}
 
 var phase := FLUG
 var platz := "erde"
@@ -619,7 +619,7 @@ func _bilder(art: String) -> Array[String]:
 	var o: Dictionary = Himmel.werte(art)
 	var p: Array[String] = []
 	for n: String in BILDER.get(art, [o["karte"]] if o.has("karte") else []):
-		p.append("res://grafik/%s.jpg" % n)
+		p.append("res://grafik/%s.%s" % [n, "webp" if n == "erde_orbit" else "jpg"])
 	if o.get("wunder", "") == "galaxie":
 		p.append_array(["res://grafik/galaxie.jpg", "res://netze/galaxie_sterne.res"])
 	elif o.get("wunder", "") == "nebel":

@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3g3jqq3cyc54"
-path.s3tc="res://.godot/imported/erde_orbit.jpg-e2a7acf204a5df40ec0d87f776b8eb35.s3tc.ctex"
-path.etc2="res://.godot/imported/erde_orbit.jpg-e2a7acf204a5df40ec0d87f776b8eb35.etc2.ctex"
+uid="uid://dxbm6i635un0f"
+path.s3tc="res://.godot/imported/erde_orbit.webp-a462a127773f117c72f07c47e4885fb4.s3tc.ctex"
+path.etc2="res://.godot/imported/erde_orbit.webp-a462a127773f117c72f07c47e4885fb4.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://grafik/erde_orbit.jpg"
-dest_files=["res://.godot/imported/erde_orbit.jpg-e2a7acf204a5df40ec0d87f776b8eb35.s3tc.ctex", "res://.godot/imported/erde_orbit.jpg-e2a7acf204a5df40ec0d87f776b8eb35.etc2.ctex"]
+source_file="res://grafik/erde_orbit.webp"
+dest_files=["res://.godot/imported/erde_orbit.webp-a462a127773f117c72f07c47e4885fb4.s3tc.ctex", "res://.godot/imported/erde_orbit.webp-a462a127773f117c72f07c47e4885fb4.etc2.ctex"]
 
 [params]
 
@@ -36,7 +36,7 @@ process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
 process/channel_remap/alpha=3
-process/fix_alpha_border=true
+process/fix_alpha_border=false
 process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
