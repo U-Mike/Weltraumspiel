@@ -45,9 +45,9 @@ func start() -> void:
 			var l := text("", MITTEN[i] + Vector2(-240, -RADIUS - 48 if k == 0 else RADIUS + 8), 30, TEXT, 480)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_texte.append(l)
-	text("Freier Flug", Vector2(1090, 556), 32, AKZENT, 720)
-	text("LT: schneller      LB: Ansicht wechseln\nY: Pfeile zu den Zielen an und aus\nA: Warp, hinab, landen, abheben\nMenütaste (drei Striche): Ziel wählen\nB: Blick mit der Brille geradeaus stellen", Vector2(1090, 596), 31, TEXT, 760)
-	text("Missionen", Vector2(1090, 808), 32, AKZENT, 720)
+	text("Freier Flug", Vector2(1090, 544), 32, AKZENT, 720)
+	text("LT: schneller      LB: Ansicht wechseln\nY: Pfeile zu den Zielen an und aus\nA: Warp, hinab, landen, abheben\nMenütaste (drei Striche): Ziel wählen\nB: Blick mit der Brille geradeaus stellen", Vector2(1090, 582), 30, TEXT, 760)
+	text("Missionen", Vector2(1090, 810), 32, AKZENT, 720)
 	text("LT: Boost     RT: Laser     RB: Impulswelle\nLB: Ansicht     B, Menü: Pause", Vector2(1090, 848), 31, TEXT, 760)
 	_knoepfe = text("", Vector2(1090, 940), 32, GUT, 720)
 	_zeichnen()
@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 		_status.text = "Verbunden:  %s     Bewege die Sticks zum Testen." % Geraet.controller()
 		_merken()
 	else:
-		_status.text = "Koppeln: Bluetooth-Einstellungen des Geräts öffnen, am Controller die Koppeltaste halten, bis das X schnell blinkt."
+		_status.text = "Koppeln: Bluetooth am Gerät öffnen, am Controller die Koppeltaste halten."
 	_status.add_theme_color_override("font_color", GUT if Eingabe.controller else WARNUNG)
 	# Fuer den Emulatortest: welche Achse gerade weit ausgelenkt ist.
 	var weit := ""

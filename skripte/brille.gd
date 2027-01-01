@@ -4,7 +4,7 @@ class_name Brille
 ## Das Android-Modul liest die Lage der Brille ueber USB (GeraetPlugin.java, Abschnitt Brille). Oben, unten und die Neigung
 ## kommen von der Schwerkraft. Fuer die Richtung gilt, wohin der Kopf beim letzten geradeaus() geschaut hat.
 
-const STATUS: Array[String] = ["aus", "keine Brille am USB-Anschluss", "wartet auf deine Erlaubnis", "verbindet", "verbunden", "Verbindung gestört"]
+const STATUS: Array[String] = ["aus", "keine Brille", "Erlaubnis fehlt", "verbindet", "verbunden", "gestört"]
 const VERBUNDEN := 4
 ## Ohne neue Werte gilt die Brille nach so vielen Sekunden als weg, und der Blick geht weich zurueck nach vorn.
 const FRISCH := 0.5

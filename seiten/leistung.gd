@@ -101,6 +101,7 @@ func _process(delta: float) -> void:
 	_bilder += 1
 	if _bilder == Flugwelt.AUFWAERMEN + 2:
 		haupt.stereo.schleier(0.0)
+		print("LEISTUNG-BILD %d" % _nr) # Ab jetzt ist etwas zu sehen.
 	_zeit += delta
 	if not _misst and _zeit >= EINSCHWINGEN:
 		_misst = true

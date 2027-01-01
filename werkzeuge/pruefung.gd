@@ -1898,6 +1898,17 @@ func _brille() -> void:
 		f._process(1.0 / 60.0)
 	b = w.lage.inverse() * _haupt.stereo.global_basis
 	_soll((-b.z).z < -0.99, "Brille weg: Blick wieder vorn (%s)" % -b.z)
+	_haupt.optionen()
+	await get_tree().process_frame
+	for i in Brille.STATUS.size():
+		Geraet.probe_brille = PackedFloat32Array([i, 0, 1, 0, 0, 0])
+		_haupt.seite._zeichnen()
+		await get_tree().process_frame
+		var lang: Array = _haupt.seite._werte.filter(func(l: Label) -> bool: return l.get_line_count() > 1).map(func(l: Label) -> String: return l.text)
+		_soll(lang.is_empty(), "Einstellungen einzeilig bei: %s %s" % [Brille.STATUS[i], lang])
+	await _foto("brille_optionen", false)
+	_haupt.seite._controller_auf()
+	await _foto("brille_steuerung", false)
 	Einstellungen.umsehen = false
 	Einstellungen.ansicht = 0
 	Geraet.probe_brille = PackedFloat32Array()
