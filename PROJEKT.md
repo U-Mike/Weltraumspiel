@@ -267,6 +267,7 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   Gebaut mit 0.1.65: Tabelle `STUNDEN` (echte Tageslängen) und `ZEITRAFFER` 144 in `himmel.gd`. Die Shader verschieben nur die Karte (`gedreht` in `licht.gdshaderinc`), Licht, Luftsaum und Ringe
   stehen still. Venus läuft andersherum. Monde drehen sich nicht, sie zeigen ihrem Planeten immer dieselbe Seite und stehen im Spiel still. Planeten anderer Sterne: unter 60 Tagen Umlauf gebunden,
   sonst erfunden (`Sterne.stunden`). In der Zielliste steht „Drehung im Spiel: 10 Minuten, beschleunigt“ oder „erfunden“. Prüfung: `drehung`, auch in der Cloud, mit Orten macht sie Bilder.
+- **Rückmeldung zu 0.1.65 (wörtlich):** „passt so“ (Drehung der Planeten und ihr Tempo, weiches Bremsen).
 - Der Chat davor wurde versehentlich gelöscht. Wünsche des Nutzers darum immer sofort hier eintragen.
 
 Andere Sterne:
