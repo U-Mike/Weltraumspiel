@@ -127,7 +127,7 @@ taste 20 20 20 20 23; seite optionen 2; taste 19 23; seite diagnose 3
 taste 20 20 20 20 23; seite sensoren; foto 12_sensoren 2; laeuft Sensoren; taste 4
 taste 20 23; seite brille; laeuft Brille; taste 4
 taste 20 23; seite testbild; taste 23; foto 13_testbild_3d 3; laeuft 3D-Testbild; taste 4
-taste 20 23; warte_auf "LEISTUNG-BILD 3" 1 90; foto 14_leistung_3d 1
+taste 20 23; warte_auf "LEISTUNG-STUFE 3" 1 90; foto 14_leistung_3d 1
 warte_auf "LEISTUNG-BILD 5" 1 120; foto 15_leistung_mars 1; warte_auf "LEISTUNG-BILD 6" 1 90; foto 15_leistung_jupiter 1; warte_auf "LEISTUNG-BILD 7" 1 90; foto 15_leistung_tunnel 1
 warte_auf "LEISTUNG-BILD 8" 1 90; foto 15_leistung_sturm 1; warte_auf "LEISTUNG-BILD 9" 1 90; foto 15_leistung_orbit 1; warte_auf LEISTUNGSTEST-FERTIG 1 90; foto 16_leistung 2; laeuft Leistungstest; taste 4
 taste 20 23; seite ergebnis; taste 22; foto 17_ergebnis2 1; laeuft Ergebnis; taste 4
