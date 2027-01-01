@@ -150,8 +150,12 @@ taste 20 20 20 20 23; seite optionen 4
 # Umsehen mit der Brille: Hier gibt es keine, aber Suchen und Beenden muessen gehen.
 taste 20 20 20 20 20 20 22; foto 31_umsehen 4; laeuft Umsehen; taste 22
 # Beim Anschliessen der Brille ruft Android kurz eine leere Seite auf. Danach muss das Spiel gleich wieder vorn sein, das zeigen die Tasten.
-adb shell am start -W -n "$paket/de.weltraumspiel.geraet.BrilleActivity" | grep -v "^Starting" || true
-sleep 4; laeuft "Brille angeschlossen"
+# Ohne "-W": Das wartet auf ein gezeichnetes Bild, und das gibt es hier nie.
+timeout 20 adb shell am start -n "$paket/de.weltraumspiel.geraet.BrilleActivity"
+sleep 5; laeuft "Brille angeschlossen"
+adb logcat -d | grep "BrilleActivity" | tail -5 | cut -c1-200 || true
+timeout 20 adb shell dumpsys activity activities > "$ziel/activities.txt"
+grep -m1 "ResumedActivity" "$ziel/activities.txt" | grep "$paket" | grep -v BrilleActivity || { echo "FEHLER: Das Spiel ist nach dem Anschliessen der Brille nicht wieder vorn"; grep "ResumedActivity" "$ziel/activities.txt"; exit 1; }
 taste 20 20 20 20 20 20 23; warte_auf BLATT-CONTROLLER 1 20
 timeout 90 adb shell "hid /data/local/tmp/c.json" > "$ziel/hid.txt" 2>&1 &
 hid_nr=$!

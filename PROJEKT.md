@@ -331,9 +331,9 @@ Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unt
 - Ohne das SDK des Herstellers (nur auf Anfrage, darf wohl nicht in ein öffentliches Repository). Das Datenformat stammt aus dem offenen Projekt viture-v2 (MIT, Holger Bartnick).
 - `GeraetPlugin.java`, Abschnitt „Brille“: liest die Lage über USB in einem eigenen Faden. `skripte/brille.gd`: macht daraus die Drehung der Kamera. Ohne neue Werte geht der Blick weich nach vorn.
 - Am Gerät bestätigt (01.01.2027): Das Umsehen funktioniert. Android hat die Erlaubnis aber immer wieder neu verlangt.
-- **Erlaubnis (seit 0.1.57):** Android vergisst sie, sobald sich die Brille neu am USB anmeldet. Warum sie das tut, ist nicht bekannt, der Bericht zählt es jetzt („n-mal neu angemeldet“).
+- **Erlaubnis (seit 0.1.58):** Android vergisst sie, sobald sich die Brille neu am USB anmeldet. Warum sie das tut, ist nicht bekannt, der Bericht zählt es jetzt („n-mal neu angemeldet“).
   `BrilleActivity` (leer, unsichtbar) ist im Manifest für die Brille angemeldet (`res/xml/brille.xml`), darum hat Androids Frage jetzt ein Kästchen „immer“. Mit Haken erteilt Android sie danach selbst.
-- **Tasten (seit 0.1.57):** X schaltet das Umsehen ein und aus (freier Flug und Missionen). B stellt im freien Flug ganz geradeaus, also links/rechts, oben/unten und die Neigung.
+- **Tasten (seit 0.1.58):** X schaltet das Umsehen ein und aus (freier Flug und Missionen). B stellt im freien Flug ganz geradeaus, also links/rechts, oben/unten und die Neigung.
 - Von allein stellt sich vorn nur neu, wenn sich die Brille neu anmeldet (`Brille._anmeldung`), nicht nach einem Hänger.
 - Der Bericht zeigt den Stand der Verbindung.
 - Am Gerät des Nutzers ist die Brille am USB zu sehen (0x35CA:0x1301), genau dieses Modell (VITURE Pro 2) wurde im fremden Projekt vermessen.
