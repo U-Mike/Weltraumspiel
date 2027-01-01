@@ -774,11 +774,11 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 	private Thread brillenFaden = null;
 	private Thread brillenAlt = null;
 	private final Object brillenSperre = new Object();
-	/** Zustand, Zaehler, Quaternion w x y z. */
-	private final float[] brille = { 0, 0, 1, 0, 0, 0 };
+	/** Zustand, Zaehler, Quaternion w x y z, wie oft die Brille sich am USB angemeldet hat. */
+	private final float[] brille = { 0, 0, 1, 0, 0, 0, 0 };
 	private volatile String brillenfehler = "";
 	private volatile boolean brilleGefragt = false;
-	/** Android vergibt jedem neu angemeldeten Geraet einen neuen Namen. Nur fuer den Bericht: wie oft das geschah. */
+	/** Android vergibt jedem neu angemeldeten Geraet einen neuen Namen. Gezaehlt wird, wie oft das geschah. */
 	private volatile String brillenname = "";
 	private volatile int brilleNeu = 0;
 
@@ -971,6 +971,7 @@ public class GeraetPlugin extends GodotPlugin implements SensorEventListener {
 		}
 		synchronized (brillenSperre) {
 			brille[0] = VERBUNDEN;
+			brille[6] = brilleNeu;
 			brille[1] = (brille[1] + 1) % 1000000;
 			for (int i = 0; i < 4; i++) {
 				int o = 16 + i * 4;

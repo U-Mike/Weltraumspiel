@@ -109,14 +109,14 @@ func brille_lesen(an: bool) -> void:
 		_modul.call("brilleLesen", an)
 
 
-## Kopfhaltung: Zustand (siehe Brille.STATUS), Zaehler, Quaternion w x y z.
+## Kopfhaltung: Zustand (siehe Brille.STATUS), Zaehler, Quaternion w x y z, wie oft sie sich angemeldet hat.
 func brillenwerte() -> PackedFloat32Array:
 	if not probe_brille.is_empty():
 		return probe_brille
 	var w := PackedFloat32Array()
 	if _modul != null:
 		w = _modul.call("brillenwerte")
-	return w if w.size() == 6 else PackedFloat32Array([1, 0, 1, 0, 0, 0])
+	return w if w.size() == 7 else PackedFloat32Array([1, 0, 1, 0, 0, 0, 0])
 
 
 func brillenfehler() -> String:

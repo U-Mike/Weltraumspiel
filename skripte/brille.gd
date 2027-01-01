@@ -8,13 +8,13 @@ const STATUS: Array[String] = ["aus", "keine Brille", "Erlaubnis fehlt", "verbin
 const VERBUNDEN := 4
 ## Ohne neue Werte gilt die Brille nach so vielen Sekunden als weg, und der Blick geht weich zurueck nach vorn.
 const FRISCH := 0.5
-## War die Brille so viele Sekunden weg, zaehlt ihre alte Richtung nicht mehr, und vorn wird neu gestellt.
-const WEG := 2.0
 
 static var _vorn := Quaternion.IDENTITY
 static var _lage := Quaternion.IDENTITY
 static var _stellen := true
 static var _zaehler := -1.0
+## Meldet sich die Brille neu an, faengt ihre Richtung von vorn an. Dann wird auch vorn neu gestellt.
+static var _anmeldung := -1.0
 static var _neu_um := -1000.0
 static var _zuletzt := 0.0
 static var _anteil := 0.0
@@ -42,8 +42,9 @@ static func blick() -> Basis:
 		var q := Quaternion(w[3], w[4], w[5], w[2])
 		if absf(q.length() - 1.0) < 0.1:
 			_lage = q.normalized()
-			if _stellen or jetzt - _neu_um > WEG:
+			if _stellen or w[6] != _anmeldung:
 				_stellen = false
+				_anmeldung = w[6]
 				_vorn = _lage
 			_neu_um = jetzt
 	_anteil = move_toward(_anteil, 1.0 if Einstellungen.umsehen and jetzt - _neu_um < FRISCH else 0.0, clampf(jetzt - _zuletzt, 0.0, 0.1) * 2.0)

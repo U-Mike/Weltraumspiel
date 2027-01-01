@@ -1858,9 +1858,10 @@ func _rechenzeit(ort: String) -> void:
 ## Umsehen mit der Brille: Stimmen Richtung und Mitte? Mit erfundenen Werten, denn eine Brille gibt es hier nicht.
 func _brille() -> void:
 	print("Umsehen mit der Brille")
+	var angemeldet := [1]
 	var kopf := func(gier: float, nick: float, roll: float, nr: int) -> void:
 		var q := Basis.from_euler(Vector3(deg_to_rad(nick), deg_to_rad(gier), deg_to_rad(roll))).get_rotation_quaternion()
-		Geraet.probe_brille = PackedFloat32Array([Brille.VERBUNDEN, nr, q.w, q.x, q.y, q.z])
+		Geraet.probe_brille = PackedFloat32Array([Brille.VERBUNDEN, nr, q.w, q.x, q.y, q.z, angemeldet[0]])
 	var f := _frei_neu("erde")
 	var w: Erkundung = f._erkunden
 	_frei_bis(f, func() -> bool: return false, 2.0)
@@ -1909,13 +1910,16 @@ func _brille() -> void:
 		f._process(1.0 / 60.0)
 	b = w.lage.inverse() * _haupt.stereo.global_basis
 	_soll((-b.z).z < -0.99, "Brille weg: Blick wieder vorn (%s)" % -b.z)
-	OS.delay_msec(1000)
+	OS.delay_msec(1500)
+	b = halten.call(140.0 + 70.0, 20.0, 15.0)
+	_soll((-b.z).x > 0.5, "Langer Haenger: vorn bleibt, wo es war (%s)" % -b.z)
+	angemeldet[0] = 2
 	b = halten.call(20.0, -10.0, 0.0)
-	_soll(b.is_equal_approx(Basis.IDENTITY), "Brille wieder da: vorn ist neu gestellt (%s)" % -b.z)
+	_soll(b.is_equal_approx(Basis.IDENTITY), "Brille neu angemeldet: vorn ist neu gestellt (%s)" % -b.z)
 	_haupt.optionen()
 	await get_tree().process_frame
 	for i in Brille.STATUS.size():
-		Geraet.probe_brille = PackedFloat32Array([i, 0, 1, 0, 0, 0])
+		Geraet.probe_brille = PackedFloat32Array([i, 0, 1, 0, 0, 0, 1])
 		_haupt.seite._zeichnen()
 		await get_tree().process_frame
 		var lang: Array = _haupt.seite._werte.filter(func(l: Label) -> bool: return l.get_line_count() > 1).map(func(l: Label) -> String: return l.text)
