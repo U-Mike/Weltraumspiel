@@ -20,8 +20,10 @@ void fragment() {
 	float blatt = smoothstep(e, -e, abs(quer) - breit) * smoothstep(1.0, 1.0 - 2.0 * e, r);
 	float schnell = smoothstep(0.15, 0.6, drehzahl);
 	float streif = 0.75 + 0.25 * cos(3.0 * w);
-	float scheibe = (0.17 + 0.20 * smoothstep(0.78, 0.97, r)) * streif * smoothstep(1.0, 1.0 - 3.0 * e, r) * smoothstep(0.08, 0.2, r);
+	float scheibe = (0.26 + 0.34 * smoothstep(0.78, 0.97, r)) * streif * smoothstep(1.0, 1.0 - 3.0 * e, r) * smoothstep(0.08, 0.2, r);
 	float hell = 0.62 + 0.38 * smoothstep(-breit, breit, quer);
-	ALBEDO = farbe * (sonnenlicht * 0.55 + scheinfarbe * 0.3 + 0.06) * mix(hell, 1.0, schnell);
+	vec3 licht = sonnenlicht * 0.55 + scheinfarbe * 0.3;
+	// Die Scheibe ist heller als das Blatt, sonst verschwindet sie vor der hellen Erde.
+	ALBEDO = mix(farbe * (licht + 0.06) * hell, mix(farbe, vec3(1.0), 0.25) * (licht * 1.25 + 0.16), schnell);
 	ALPHA = mix(blatt * 0.88, scheibe, schnell);
 }

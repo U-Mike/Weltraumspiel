@@ -12,11 +12,11 @@ Nach jeder Phase: testbare APK, kurze Testanleitung, dann auf Rückmeldung warte
 | 1 | Diagnose-App | fertig, Bericht vom Gerät liegt vor (28.12.2026) |
 | 2 | Flugprototyp: Schiff, Erde und Mond, Asteroiden, 3D, Tasten | fertig. Nutzer am 28.12.2026: läuft flüssig, Fliegen macht Spaß, Lenkung gut, 3D-Tiefe angenehm, Neige-Anzeige stimmt |
 | 3 | Eine fertige Saturn-Mission | fertig, vom Nutzer abgenommen (29.12.2026: „Mission passt“) |
-| 4.1 | Karriere-Karte, Hangar (seit 0.1.52 sechs Schiffe, alle frei, kein Ausbau, keine Punkte), Missionen Mond, Mars, Asteroidengürtel, Jupiter | gebaut, wartet auf den Test des Nutzers |
+| 4.1 | Karriere-Karte, Hangar (seit 0.1.53 sechs Schiffe, alle frei, kein Ausbau, keine Punkte), Missionen Mond, Mars, Asteroidengürtel, Jupiter | gebaut, wartet auf den Test des Nutzers |
 | 4.2 | Missionen Merkur, Venus, Enceladus, Uranus, Neptun, Pluto | gebaut, wartet auf den Test des Nutzers |
 | 5.1 | **Freier Flug zwischen den Planeten. Laut Nutzer (30.12.2026) soll das die Hauptnutzung des Spiels sein** | gebaut, wartet auf den Test des Nutzers |
 | 5.2 | Rennen, Erfolge (die tägliche Herausforderung will der Nutzer **nicht**) | offen |
-| 6 | Kopfbewegung der Brille („Umsehen“) | gebaut mit 0.1.52, ohne echte Brille geprüft, wartet auf den Test des Nutzers |
+| 6 | Kopfbewegung der Brille („Umsehen“) | gebaut mit 0.1.53, ohne echte Brille geprüft, wartet auf den Test des Nutzers |
 | 7 | Feinschliff, Leistung, Fehler | offen |
 
 ## Gerät (aus dem Diagnosebericht des Nutzers)
@@ -223,7 +223,7 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   der Y Taste des Xbox Controllers ein-und ausschaltbar sein. es soll kein Punkte System mehr geben. Alle Raumschiffe sollen zur Verfügung stehen. Zusätzlich soll es eine Racedrohne geben. die
   ganzen Hilfe Texte während des freien Fluges sollen verschwinden. generell alle Texte, welche angezeigt werden während des freien Fluges in kleinerer Schrift damit so viel wie möglich Weltall
   zu sehen ist. die Anzeige in Millionen Kilometer kann gerundet werden. räume die App ein bisschen auf und optimiere sie. Konnte man sich nun frei umsehen mithilfe der Brille?“
-  Gebaut mit 0.1.52:
+  Gebaut mit 0.1.53:
   - Cockpits samt Bildern, Netzen, Shadern und Werkzeugen gelöscht. Keine Punkte, Medaillen, Credits und Ausbauten mehr. Das Ergebnis einer Mission nennt nur noch, was geschah.
   - Alle sechs Schiffe und alle Farben frei, neu die Racedrohne `renndrohne` („Kolibri“, erfunden, das steht im Hangar). Rotoren: `Schiffe.ROTOREN`, `shader/rotor.gdshader`, Klang `toene/drohne.ogg`.
   - Freier Flug: keine Hilfetexte, kein Bordcomputer. Eine kleine Zeile oben (`seiten/flug.gd`, `_bauen_klein`), Namen der Planeten in 0,72-facher Größe, Mio. km ohne Komma.
@@ -262,7 +262,7 @@ Ganze Milchstraße und Ansichten:
 - `skripte/flug/galaxiekarte.gd`: Karte mit Fadenkreuz, rastet auf fünf echten Orten ein. `aussen` ist ein eigener „Stern“ über der Scheibe (`AUSSICHT`), gezeichnet von `shader/galaxie.gdshader`,
   `galaxiekern.gdshader` und 3600 Lichtpunkten (`galaxie_backen.py`, danach `netze_bauen.gd`).
 - Namen ausgedachter Sterne stehen nicht in `schilder.png`. `wegweiser.gd` schreibt sie im Flug in 20 Felder (Nummern ab 200), das älteste wird überschrieben.
-- **Ansichten:** `Einstellungen.ansicht` 0 hinter dem Schiff, 1 freier Blick ohne Schiff. LB wechselt. Die Cockpits sind auf Wunsch seit 0.1.52 weg (zuletzt im Stand 40ecbc8).
+- **Ansichten:** `Einstellungen.ansicht` 0 hinter dem Schiff, 1 freier Blick ohne Schiff. LB wechselt. Die Cockpits sind auf Wunsch seit 0.1.53 weg (zuletzt im Stand 40ecbc8).
 - Prüfung: `galaxie`, `sternflug:VON,NACH[:b]`, `galaxiefotos`, `ansichten:SCHIFF,…`.
 
 Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unter dem Namen `frei`):
@@ -322,7 +322,7 @@ Aufbau (`skripte/flug/erkundung.gd`, Klasse `Erkundung`, in `Karriere.neu()` unt
 - **Nicht geprüft:** Bildrate der neuen Fassung, ob die Führung jetzt reicht, Schwierigkeit und Klang am echten Gerät.
 - Reserve, falls es ruckelt: Projekteinstellung `use_nearest_mipmap_filter` (halber Aufwand je Textur, evtl. sichtbare Kanten in den Ringen).
 
-## VITURE: Umsehen mit der Brille (seit 0.1.52)
+## VITURE: Umsehen mit der Brille (seit 0.1.53)
 
 - Bis 0.1.51 konnte man sich **nicht** umsehen. Jetzt: Einstellungen → „Umsehen mit der Brille“, ab Werk aus. Android fragt einmal um Erlaubnis. B stellt im freien Flug die Mitte neu.
 - Ohne das SDK des Herstellers (nur auf Anfrage, darf wohl nicht in ein öffentliches Repository). Das Datenformat stammt aus dem offenen Projekt viture-v2 (MIT, Holger Bartnick).
