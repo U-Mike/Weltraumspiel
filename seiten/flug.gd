@@ -348,7 +348,7 @@ func _process(delta: float) -> void:
 	var blende := 0.30 if _erkunden == null else 0.30 * (1.0 - smoothstep(0.04, 0.16, _erkunden.wegweiser.sonne_w)) * (1.0 if _erkunden.system.stern == "sonne" else 0.4 if Sterne.wunder(_erkunden.system.stern) == "" else 0.0)
 	haupt.stereo.stimmung(
 		clampf((absf(welt.tempo) - absf(welt.reise) * 1.2) / welt.renn, 0.0, 0.6) if Einstellungen.randabdunklung else 0.0,
-		pow(clampf(-haupt.stereo.global_basis.z.dot(s.sonne_hier()), 0.0, 1.0), 14.0) * blende if sonne else 0.0)
+		pow(clampf(-haupt.stereo.global_basis.z.dot(s.sonne_hier()), 0.0, 1.0), 14.0) * blende * (1.0 if _erkunden == null else _erkunden.sonne_frei()) if sonne else 0.0)
 	_nachrichten(delta)
 	_brille_pruefen(delta)
 	if not _frei and _ergebnis == null and (welt.fertig or welt.gescheitert):

@@ -5,7 +5,7 @@ extends RefCounted
 
 const SPALTEN := 12
 const KLEIN := Vector2(192, 108)
-const HIMMEL := ["merkur", "venus", "erde", "mond", "mars", "guertel", "jupiter", "saturn", "enceladus", "uranus", "neptun", "pluto", "sonne", "aussen"]
+const HIMMEL := ["merkur", "venus", "erde", "mond", "mars", "guertel", "jupiter", "saturn", "enceladus", "uranus", "neptun", "pluto", "encke", "tschuri", "halley", "sonne", "aussen"]
 ## Ausgedachte Sterne und ihre Planeten teilen sich je Art ein Bild.
 const ARTEN := ["rot", "orange", "gelb", "weiss", "blau", "riese"]
 const WELTEN := ["glut", "fels", "wueste", "meer", "mond", "schnee", "eis", "gas"]
@@ -23,6 +23,9 @@ const ANGABEN := {
 	"uranus": ["90 %", "Wolken −195 Grad", "17 Stunden"],
 	"neptun": ["114 %", "Wolken −200 Grad", "16 Stunden"],
 	"pluto": ["6 %", "um −230 Grad", "6,4 Erdentage"],
+	"encke": ["fast keine", "an der Sonne 200 Grad", "11 Stunden"],
+	"tschuri": ["fast keine", "um −70 Grad", "12,4 Stunden"],
+	"halley": ["fast keine", "draußen −220 Grad", "53 Stunden"],
 }
 
 static var _namen: Array[String] = []
@@ -73,6 +76,8 @@ static func feld(name_: String) -> Rect2:
 static func ehrlich(id: String) -> String:
 	if Milchstrasse.ist(id):
 		return "Vom Spiel erfunden"
+	if Sonnensystem.KOMETEN.has(id) or id == "komet":
+		return "So sieht er nahe der Sonne aus. Die Form ist ungefähr" if id != "komet" else "Den Kometen gibt es, die Landschaft ist erfunden"
 	if Sterne.PLANETEN.has(id):
 		return "Den Planeten gibt es, sein Aussehen ist erfunden"
 	if Sterne.wunder(id) == "nebel":
@@ -91,7 +96,9 @@ static func angaben(id: String) -> Array[Array]:
 		l.append(["Schwerkraft", a[0]])
 		l.append(["Temperatur", a[1]])
 		l.append(["Ein Tag dauert", a[2]])
-		if Himmel.STUNDEN.has(_koerper(id)):
+		if Sonnensystem.KOMETEN.has(id):
+			l.append(["Umlauf", "%s Jahre" % _zahl(float(Sonnensystem.KOMETEN[id][5]) / 365.25)])
+		elif Himmel.STUNDEN.has(_koerper(id)):
 			l.append(["Drehung im Spiel", "%s, beschleunigt" % _dauer(Himmel.STUNDEN[_koerper(id)])])
 	elif id == "aussen":
 		l.append(["Größe", "über 100.000 Lichtjahre"])
@@ -140,4 +147,6 @@ static func _zahl(w: float) -> String:
 
 
 static func _km(km: float) -> String:
+	if km < 20.0:
+		return "%d km" % roundi(km)
 	return "%s km" % Erkundung.punkte_zahl(roundi(km / 10.0) * 10 if km < 10000.0 else roundi(km / 100.0) * 100)

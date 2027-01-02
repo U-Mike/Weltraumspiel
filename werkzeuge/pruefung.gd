@@ -25,6 +25,8 @@ const MONDPROBE: Array[Array] = [
 	["Miranda", 2462999.98444, 169.142, 6.192], ["Ariel", 2462999.98444, 348.274, -3.102], ["Umbriel", 2462999.98444, 135.114, -62.929], ["Titania", 2462999.98444, 353.347, -20.471], ["Oberon", 2462999.98444, 135.997, -62.688],
 ]
 ## 15. Januar 2027, 8:20 Uhr Weltzeit: Europa und Afrika am Tag, der Mond halb voll. So sehen alle Bilder immer gleich aus.
+const KOMETENPROBE := [["halley", 2461420.84722, 34.9631, 125.27, -16.55], ["halley", 2473976.5, 1.2771, 43.30, 5.17], ["encke", 2461420.84722, 0.7134, 62.93, 11.35],
+	["encke", 2473976.5, 3.9554, 334.78, 0.15], ["tschuri", 2461420.84722, 4.0379, 277.47, -3.39], ["tschuri", 2473976.5, 3.5329, 190.50, 1.68]]
 const PROBEZEIT := 1800001200.0
 
 
@@ -69,6 +71,8 @@ func _ready() -> void:
 		"drehung": await _drehung(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray())
 		"mondstand": _mondstand()
 		"finsternis": await _finsternis(was.size() > 1)
+		"erdnacht": await _erdnacht()
+		"kometen": await _kometen(was.size() > 1)
 		"zeitlauf": await _zeitlauf(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray())
 		"rechenzeit": await _rechenzeit(was[1])
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "blick")
@@ -89,6 +93,7 @@ func _ready() -> void:
 			await _zeitlauf(PackedStringArray())
 			_mondstand()
 			await _finsternis(false)
+			await _kometen(false)
 			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "venus", "0.6"]), false)
 			await _fernwarp(false)
 			await _sterne(PackedStringArray(["proxima", "capella"]))
@@ -1538,6 +1543,7 @@ func _fernflug(x: PackedStringArray, bilder: bool) -> void:
 		var hoch := 0
 		var sprung := 0.0
 		var stern := Vector3.ZERO
+		var davor := Vector3.ZERO
 		var verloren := 0
 		var texte := {}
 		var bild := 0
@@ -1558,7 +1564,9 @@ func _fernflug(x: PackedStringArray, bilder: bool) -> void:
 			# Zielrichtung im Schiff: Darf nie springen, auch nicht beim Wechsel des Himmels.
 			var s: Vector3 = w.lage.inverse() * w.himmel.sonne_hier()
 			if stern != Vector3.ZERO:
-				sprung = maxf(sprung, rad_to_deg(s.angle_to(stern)))
+				# Nah an der Sonne vorbei wandert sie schnell, aber gleichmaessig. Ein Sprung ist nur, was davon abweicht.
+				sprung = maxf(sprung, rad_to_deg(s.angle_to(stern + davor)))
+				davor = s - stern
 			stern = s
 			if bilder and bild < stationen.size() and t >= stationen[bild]:
 				bild += 1
@@ -1784,6 +1792,9 @@ func _zielbilder(teil: int, von: int) -> void:
 		if n == "schiff":
 			Einstellungen.ansicht = 0
 		_frei_bis(f, func() -> bool: return false, 7.0)
+		if Sonnensystem.KOMETEN.has(ort): # mit Schweif
+			_frei_waehlen(f, "sonnennaehe")
+			_frei_bis(f, func() -> bool: return w._wechsel < 0.0 and w._seit_ankunft > 1.0, 8.0)
 		if n.begins_with("boden_"):
 			var b: Array = boden[n.trim_prefix("boden_")]
 			_frei_waehlen(f, "hinab:%d" % b[1])
@@ -1797,10 +1808,16 @@ func _zielbilder(teil: int, von: int) -> void:
 			# Von der Sonnenseite, ein wenig schraeg, damit die Kugel rund wirkt
 			var k: Vector3 = w.koerper[0]["ort"]
 			var her := (w.himmel.sonne * 0.9 + w.himmel.sonne.cross(Vector3.UP).normalized() * 0.75 + Vector3.UP * (0.30 if ort != "saturn" else 0.42)).normalized()
+			if Sonnensystem.KOMETEN.has(ort):
+				her = (w.himmel.sonne.cross(Vector3.UP).normalized() + w.himmel.sonne * 0.55 + Vector3.UP * 0.25).normalized()
 			if Sterne.ist_stern(ort):
 				her = -(k - w.ort).normalized()
 			var gross: float = w.koerper[0]["radius"] if not Sterne.ist_stern(ort) else Sterne.himmel("s_" + ort)["radius"]
 			w.ort = k + her * (gross / sin(deg_to_rad(11.5 if ort == "saturn" else 20.0)))
+			if Sonnensystem.KOMETEN.has(ort):
+				w.ort = k + her * 1500.0
+				k += w.himmel.sonne * -330.0
+				her = (w.ort - k).normalized()
 			w.lage = Erkundung._blick(-her)
 			w._kamera_lage = w.lage
 		else:
@@ -2791,6 +2808,89 @@ func _finsternis(bilder: bool) -> void:
 			_haupt.menue()
 	Geraet.probe_sticks = PackedFloat32Array()
 	Eingabe.controller = false
+
+
+## Kometen: Bahn, Sonnennaehe, Schweif immer von der Sonne weg, Landung und Anblick von anderen Planeten aus
+func _kometen(bilder: bool) -> void:
+	# Aus PyEphem mit denselben Bahnen, zurueckgerechnet auf das Netz von 2000: [Komet, Tag, Abstand zur Sonne, Laenge, Breite]
+	for x: Array in KOMETENPROBE:
+		var s := Sonnensystem.new(0.0)
+		s.stellen(x[1])
+		var p: PackedFloat64Array = s.orte[x[0]]
+		var l := fposmod(rad_to_deg(atan2(p[1], p[0])), 360.0)
+		var b := rad_to_deg(asin(p[2] / Sonnensystem.AE / s.sonnenweite(x[0])))
+		_soll(absf(s.sonnenweite(x[0]) / float(x[2]) - 1.0) < 0.004 and absf(wrapf(l - float(x[3]), -180.0, 180.0)) < 0.5 and absf(b - float(x[4])) < 0.3, "%s am Tag %.1f: %.3f AE, Laenge %.1f, Breite %.1f" % [x[0], x[1], s.sonnenweite(x[0]), l, b])
+	Einstellungen.ansicht = 1
+	for id: String in Sonnensystem.KOMETEN:
+		var f := _frei_neu(id)
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 1.0)
+		if bilder:
+			await _foto("komet_%s_heute" % id, false)
+		_soll(w.himmel._schweife[0].visible == (id == "encke"), "%s: heute %s Schweif (%.2f AE)" % [id, "mit" if id == "encke" else "ohne", w.system.sonnenweite(id)])
+		_soll(w.wahl().any(func(y: Array) -> bool: return y[0] == "sonnennaehe"), "%s: Sonnennaehe steht zur Wahl" % id)
+		_frei_waehlen(f, "sonnennaehe")
+		_frei_bis(f, func() -> bool: return w._wechsel < 0.0 and w._seit_ankunft > 0.5, 6.0)
+		_soll(absf(w.system.sonnenweite(id) - float(Sonnensystem.KOMETEN[id][0])) < 0.01 and w.himmel._schweife[0].visible, "%s: %s in Sonnennaehe, %.3f AE" % [id, Erkundung.datum(w._uhr), w.system.sonnenweite(id)])
+		var m := w.himmel._schweife[1].material_override as ShaderMaterial
+		_soll((m.get_shader_parameter("achse") as Vector3).dot(w.himmel.sonne) < -0.999, "%s: Schweif zeigt von der Sonne weg" % id)
+		if bilder:
+			await _foto("komet_%s" % id, false)
+			var k: Vector3 = w.koerper[0]["ort"]
+			w.ort = k + (w.himmel.sonne.cross(Vector3.UP).normalized() * 3.0 - w.himmel.sonne * 1.6 + Vector3.UP).normalized() * 3000.0
+			w.lage = Erkundung._blick((k - w.himmel.sonne * 1300.0 - w.ort).normalized())
+			w._kamera_lage = w.lage
+			_frei_bis(f, func() -> bool: return false, 0.2)
+			await _foto("komet_%s_weit" % id, false)
+		_frei_waehlen(f, "hinab:0")
+		_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 20.0)
+		_soll(w.ebene == 0 and w._funde.size() == 16, "%s: unten, Staub schiesst aus dem Boden" % id)
+		if bilder:
+			_frei_bis(f, func() -> bool: return false, 2.0)
+			await _foto("komet_%s_boden" % id, false)
+		_haupt.menue()
+	# Halley im Juni und Juli 2061 am Himmel der Erde, Encke heute
+	for x: Array in [["erde", "halley", 2474033.5 + 4.0], ["venus", "encke", 0.0], ["erde", "encke", 0.0]]:
+		var f := _frei_neu(x[0])
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 0.5)
+		if x[2] > 0.0:
+			w._uhr = x[2]
+			w._tag = x[2]
+			w._planeten_stellen(0.0)
+		var hin: Vector3 = w.wegweiser.richtungen[x[1]]
+		w.ort = (w.koerper[0]["ort"] as Vector3) + hin * (float(w.koerper[0]["radius"]) + 900.0)
+		w.lage = Erkundung._blick(hin)
+		w._kamera_lage = w.lage
+		_frei_bis(f, func() -> bool: return false, 0.3)
+		_soll(w.wegweiser._kometen.has(x[1]) and w.wegweiser._kometen[x[1]][0].visible, "%s: %s steht mit Schweif am Himmel" % [x[0], x[1]])
+		if bilder:
+			await _foto("himmel_%s_%s" % [x[0], x[1]], false)
+		_haupt.menue()
+	Einstellungen.ansicht = 0
+
+
+## Bilder der Erde: Tag, Wolkenzug und Nachtseite mit Polarlicht, Staedten und Blitzen
+func _erdnacht() -> void:
+	Einstellungen.ansicht = 1
+	var f := _frei_neu("erde")
+	var w: Erkundung = f._erkunden
+	w.automatik = false
+	f.automatik = false
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	var k: Vector3 = w.koerper[0]["ort"]
+	var norden: Vector3 = w.himmel._erdball.basis.y
+	var s := w.himmel.sonne
+	var bilder := {"tag": [s, 3600.0, 0.0], "tag_spaeter": [s, 3600.0, 3.0], "nacht": [-s, 3600.0, 0.35], "norden": [(norden * 1.3 - s).normalized(), 3200.0, 0.0], "norden_nah": [(norden * 1.0 - s * 0.55).normalized(), 2250.0, 0.0], "blitze": [(-s).normalized(), 3600.0, 0.0]}
+	for n: String in bilder:
+		w._uhr += bilder[n][2]
+		w.ort = k + (bilder[n][0] as Vector3) * float(bilder[n][1])
+		w.lage = Erkundung._blick((k + (norden * 900.0 if n == "norden_nah" else Vector3.ZERO) - w.ort).normalized())
+		w._kamera_lage = w.lage
+		_frei_bis(f, func() -> bool: return false, 0.3)
+		await _foto("erde_" + n, false)
+	_haupt.menue()
+	Einstellungen.ansicht = 0
 
 
 ## Steuerkreuz des Controllers stellt die Zeit: Monde kreisen, Planeten drehen sich und ziehen um die Sonne. orte: dort Bilder machen.

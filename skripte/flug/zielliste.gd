@@ -3,7 +3,6 @@ extends Control
 ## Alles, was man hier gerade tun oder anfliegen kann, auf einen Blick: links Kacheln mit Bildern, nach Gruppen geordnet, rechts das
 ## gewaehlte Ziel gross mit seinen Angaben. Losgeflogen wird erst mit OK. Andere Sterne stehen auf eigenen Karten.
 
-const SPALTEN := 3
 const LINKS := Rect2(60, 122, 900, 850)
 const LUECKE := 14.0
 const KOPF := 44.0
@@ -16,6 +15,8 @@ const BILD := Rect2(RECHTS, 40, BREIT, 478)
 ## Je Eintrag: name, gruppe, art, bild, hinweis, angaben, text, ok, platz (Lage der Kachel)
 var eintraege: Array[Dictionary] = []
 var gewaehlt := 0
+## Kacheln nebeneinander. Rund um unsere Sonne gibt es mehr Ziele als anderswo.
+var spalten := 3
 var bild := Bildfeld.new(BILD)
 var _koepfe: Array[Array] = []
 var _sammel: Texture2D = load("res://grafik/ziele.webp")
@@ -26,6 +27,7 @@ func fuellen(flug: Erkundung) -> void:
 	eintraege.clear()
 	for w in flug.wahl():
 		eintraege.append(_eintrag(flug, w))
+	spalten = 4 if flug.system.stern == "sonne" else 3
 	_ordnen({"hier": "Hier", "ziele": "Sonnensystem" if flug.system.stern == "sonne" else Erkundung.orts_werte(flug.system.stern)["name"], "sterne": "Andere Sterne"})
 
 
@@ -40,9 +42,9 @@ func _ordnen(titel: Dictionary) -> void:
 		elif not e["gruppe"] in gruppen:
 			gruppen.append(e["gruppe"])
 	for g in gruppen:
-		reihen += ceili(eintraege.filter(func(e: Dictionary) -> bool: return e["gruppe"] == g).size() / float(SPALTEN))
+		reihen += ceili(eintraege.filter(func(e: Dictionary) -> bool: return e["gruppe"] == g).size() / float(spalten))
 	var hoch := minf((LINKS.size.y - gruppen.size() * KOPF - minf(knoepfe, 1.0) * KNOPF) / maxf(reihen, 1.0) - LUECKE, KACHEL_HOCH)
-	var breit := (LINKS.size.x - LUECKE * (SPALTEN - 1)) / SPALTEN
+	var breit := (LINKS.size.x - LUECKE * (spalten - 1)) / spalten
 	var y := LINKS.position.y
 	_koepfe.clear()
 	for g in gruppen:
@@ -51,9 +53,9 @@ func _ordnen(titel: Dictionary) -> void:
 		var nr := 0
 		for e in eintraege:
 			if e["gruppe"] == g:
-				e["platz"] = Rect2(LINKS.position.x + (nr % SPALTEN) * (breit + LUECKE), y + nr / SPALTEN * (hoch + LUECKE), breit, hoch)
+				e["platz"] = Rect2(LINKS.position.x + (nr % spalten) * (breit + LUECKE), y + nr / spalten * (hoch + LUECKE), breit, hoch)
 				nr += 1
-		y += ceili(nr / float(SPALTEN)) * (hoch + LUECKE)
+		y += ceili(nr / float(spalten)) * (hoch + LUECKE)
 	var nr_ := 0
 	for e in eintraege: # Alle Knoepfe teilen sich eine Reihe.
 		if e["gruppe"] == "knopf":
@@ -111,16 +113,18 @@ static func _eintrag(flug: Erkundung, w: Array) -> Dictionary:
 			e.merge({"art": w[2], "bild": Zielbild.name_fuer(boden if Sterne.PLANETEN.has(boden) or Milchstrasse.ist(boden) else flug.platz, boden), "text": Erkundung.boden_werte(boden)["fakt"],
 				"hinweis": Zielbild.ehrlich(boden), "ok": "OK: Landen" if t[0] == "landen" else "OK: hinabfliegen"}, true)
 		"hinauf":
-			e.merge({"bild": Zielbild.name_fuer(flug.platz), "text": "Das Schiff steigt auf, bis der Himmel schwarz wird.", "art": w[2], "ok": "OK: aufsteigen"}, true)
+			e.merge({"name": "Zurück ins All", "bild": Zielbild.name_fuer(flug.platz), "text": "Das Schiff steigt auf, bis der Himmel schwarz wird.", "art": w[2], "ok": "OK: aufsteigen"}, true)
 		"abheben":
 			e.merge({"text": "Das Schiff hebt ab und schwebt dann über dem Boden.", "art": w[2], "ok": "OK: abheben"}, true)
 		"milchstrasse":
-			e.merge({"gruppe": "sterne", "bild": "milchstrasse", "art": "Hunderttausende Sterne", "text": "Fahre mit dem Fadenkreuz über die ganze Milchstraße und fliege zu jedem Stern, der dir gefällt.", "ok": "OK: Karte öffnen"}, true)
+			e.merge({"name": "Milchstraße", "gruppe": "sterne", "bild": "milchstrasse", "art": "Hunderttausende Sterne", "text": "Fahre mit dem Fadenkreuz über die ganze Milchstraße und fliege zu jedem Stern, der dir gefällt.", "ok": "OK: Karte öffnen"}, true)
 		"sterne":
 			e.merge({"gruppe": "sterne", "bild": "orion", "art": "Echte Sterne und Nebel", "text": w[2] + ". Alle gibt es wirklich.", "ok": "OK: Karte öffnen"}, true)
 		"sonnenfinsternis", "mondfinsternis":
 			e.merge({"gruppe": "knopf", "bild": "erde" if t[0] == "sonnenfinsternis" else "mond", "art": w[2], "text": "Tag, Uhrzeit und Ort sind echt berechnet. Zurück zu jetzt: Steuerkreuz nach unten bis Echtzeit.",
 				"ok": "OK: Uhr vorstellen und hinfliegen"}, true)
+		"sonnennaehe":
+			e.merge({"gruppe": "knopf", "bild": flug.platz, "art": w[2], "text": "Der Tag ist echt berechnet. Zurück zu jetzt: Steuerkreuz nach unten bis Echtzeit.", "ok": "OK: Uhr vorstellen"}, true)
 		"pause":
 			e.merge({"gruppe": "knopf", "text": "Ansicht wechseln, Einstellungen ändern oder den Flug verlassen.", "ok": "OK: öffnen"}, true)
 	return e

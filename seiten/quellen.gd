@@ -11,11 +11,12 @@ func start() -> void:
 		["Merkur", "MESSENGER: NASA/JHUAPL/Carnegie Institution of Washington"],
 		["Venus, Mars", "Mariner 10: NASA/JPL-Caltech.  Viking: NASA/JPL-Caltech/USGS"],
 		["Jupiter, Saturn, Ringe", "Cassini: NASA/JPL/Space Science Institute"],
-		["Io, Europa, Ganymed, Kallisto", "Galileo: NASA/JPL/University of Arizona, NASA/JPL-Caltech/SETI Institute, NASA/JPL, NASA/JPL/DLR"],
+		["Monde des Jupiter", "Galileo: NASA/JPL/University of Arizona, SETI Institute, JPL, JPL/DLR"],
 		["Enceladus", "Cassini: NASA/JPL-Caltech/Space Science Institute"],
 		["Uranus, Neptun", "Voyager 2: NASA Scientific Visualization Studio"],
-		["Deimos, Uranusmonde, Triton", "NASA/JPL-Caltech/University of Arizona; Voyager 2: NASA/JPL, NASA/JPL-Caltech/Lunar and Planetary Institute"],
+		["Weitere Monde", "NASA/JPL-Caltech/University of Arizona, NASA/JPL, Lunar and Planetary Institute"],
 		["Pluto", "New Horizons: NASA/JHUAPL/SwRI"],
+		["Kometen", "Bahnen: Minor Planet Center, NASA/JPL.  Form und Landschaft erfunden"],
 		["Andere Sterne", "HYG-Datenbank v4.1, D. Nash, CC BY-SA 4.0.  Open Exoplanet Catalogue, MIT"],
 		["Nebel (Hubble)", "NASA, ESA, Hubble Heritage, Robberto, Hester, Loll, O'Dell, Meixner, McCullough"],
 		["Nebel (Webb)", "NASA, ESA, CSA, STScI; Bild: J. DePasquale, A. Koekemoer, A. Pagan"],
@@ -24,6 +25,6 @@ func start() -> void:
 		["Schiffe, Musik, Klänge", "eigenes Werk, aus Formeln erzeugt"],
 	]
 	for i in z.size():
-		text(z[i][0], Vector2(RAND, 150 + i * 45), 33, BLASS, 460)
-		text(z[i][1], Vector2(RAND + 470, 152 + i * 45), 30, TEXT, 1290)
+		text(z[i][0], Vector2(RAND, 146 + i * 40), 33, BLASS, 460)
+		text(z[i][1], Vector2(RAND + 470, 148 + i * 40), 30, TEXT, 1290)
 	text("Die NASA unterstützt oder empfiehlt dieses Spiel nicht. Vollständige Liste: CREDITS.md im Projekt auf GitHub.", Vector2(RAND, 885), 30, BLASS)

@@ -20,6 +20,14 @@ const BAHNEN := {
 }
 ## Mittlere Anomalie von Ceres am Julianischen Tag 2459600,5 und Bewegung in Grad je Tag.
 const CERES := [2459600.5, 291.3755993, 0.21424735]
+## Kometen: Abstand der Sonnennaehe in AE, Neigung, Knoten, Winkel vom Knoten zum Perihel, Tag der Sonnennaehe, Umlaufzeit in Tagen und wie
+## kraeftig ihr Schweif wird (1 = Halley). Encke und 67P: Minor Planet Center, Juli 2026. Halley: NASA JPL fuer 2061, die Umlaufzeit
+## reicht von der letzten Sonnennaehe (9. Februar 1986) bis zur naechsten (28. Juli 2061).
+const KOMETEN := {
+	"halley": [0.59278, 161.96, 59.396, 112.05, 2474033.5, 27562.5, 1.0],
+	"encke": [0.338646, 11.3479, 334.0194, 187.2852, 2461446.7289, 1206.35, 0.45],
+	"tschuri": [1.212240, 3.8663, 36.2905, 22.2373, 2461871.0117, 2349.70, 0.65],
+}
 const SCHIEFE := 23.43928
 ## Diese Monde sind eigene Ziele. Auf der grossen Karte stehen sie dort, wo ihr Planet steht: [Planet, echter Abstand in km].
 const MONDE := {"mond": ["erde", 384400.0], "enceladus": ["saturn", 238000.0]}
@@ -79,6 +87,8 @@ func stellen(neu: float) -> void:
 		return
 	for n: String in BAHNEN:
 		orte[n] = _kepler(n, tag)
+	for n: String in KOMETEN:
+		orte[n] = _komet(n, tag)
 	for m: String in MONDE:
 		orte[m] = orte[MONDE[m][0]]
 
@@ -130,10 +140,48 @@ static func _kepler(n: String, tag_: float) -> PackedFloat64Array:
 		u -= (u - e * sin(u) - m) / (1.0 - e * cos(u))
 	var x := a * (cos(u) - e) * AE
 	var y := a * sqrt(1.0 - e * e) * sin(u) * AE
-	var w := perihel - knoten
+	return _im_raum(x, y, perihel - knoten, knoten, i)
+
+
+## Aus der Ebene der Bahn in den Raum. w = Winkel vom Knoten zum Perihel
+static func _im_raum(x: float, y: float, w: float, knoten: float, i: float) -> PackedFloat64Array:
 	var x1 := x * cos(w) - y * sin(w)
 	var y1 := x * sin(w) + y * cos(w)
 	return PackedFloat64Array([x1 * cos(knoten) - y1 * cos(i) * sin(knoten), x1 * sin(knoten) + y1 * cos(i) * cos(knoten), y1 * sin(i)])
+
+
+static func _komet(n: String, tag_: float) -> PackedFloat64Array:
+	var b: Array = KOMETEN[n]
+	var a := pow(float(b[5]) / 365.256898, 2.0 / 3.0)
+	var e := 1.0 - float(b[0]) / a
+	var m := wrapf((tag_ - float(b[4])) / float(b[5]), -0.5, 0.5) * TAU
+	var u := m + 0.85 * e * signf(m) # Die Bahn ist sehr langgestreckt, darum der groessere Anfang und mehr Schritte.
+	for k in 25:
+		u -= (u - e * sin(u) - m) / (1.0 - e * cos(u))
+	return _im_raum(a * (cos(u) - e) * AE, a * sqrt(1.0 - e * e) * sin(u) * AE, deg_to_rad(b[3]), deg_to_rad(b[2]), deg_to_rad(b[1]))
+
+
+## Abstand eines Kometen von der Sonne in AE
+func sonnenweite(n: String) -> float:
+	return km(n, "sonne") / AE
+
+
+## Wie kraeftig Eis verdampft: 0 = tief gefroren, weiter draussen als 3 AE, 1 = naeher an der Sonne als die Erde
+func aktiv(n: String) -> float:
+	return 1.0 - smoothstep(0.9, 3.2, sonnenweite(n)) if KOMETEN.has(n) else 0.0
+
+
+## Wohin ein Komet gerade fliegt
+func flugrichtung(n: String) -> Vector3:
+	var p: PackedFloat64Array = orte[n]
+	var q := _komet(n, tag + 0.2)
+	return Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalized()
+
+
+## Julianischer Tag, an dem er nach diesem Tag das naechste Mal der Sonne am naechsten ist
+static func sonnennaehe(n: String, ab: float) -> float:
+	var b: Array = KOMETEN[n]
+	return float(b[4]) + ceilf((ab - float(b[4])) / float(b[5])) * float(b[5])
 
 
 ## Richtung von a nach b.

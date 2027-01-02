@@ -13,7 +13,7 @@ signal angekommen(id: String)
 enum { FLUG, WENDE, SPRUNG, REISE, ANKUNFT, LANDUNG, GELANDET, START, HUEPFER }
 
 ## Alle Warpziele von der Sonne nach aussen.
-const ZIELE: Array[String] = ["merkur", "venus", "erde", "mond", "mars", "guertel", "jupiter", "saturn", "enceladus", "uranus", "neptun", "pluto"]
+const ZIELE: Array[String] = ["merkur", "venus", "erde", "mond", "mars", "guertel", "jupiter", "saturn", "enceladus", "uranus", "neptun", "pluto", "encke", "tschuri", "halley"]
 ## koerper: [Name, welcher ("haupt" oder Nummer des Monds im Himmel), echter Radius in km, Ebenen von oben nach unten]
 const ORTE := {
 	"merkur": {"name": "Merkur", "himmel": "merkur", "musik": "glut", "art": "Fester Boden, Landen möglich",
@@ -44,6 +44,12 @@ const ORTE := {
 		"koerper": [["Neptun", "haupt", 24622.0, ["neptun"]], ["Triton", 0, 1353.0, ["triton"]]], "fakt": "Hier wehen die schnellsten Winde aller Planeten: rund 2000 Kilometer pro Stunde."},
 	"pluto": {"name": "Pluto", "himmel": "pluto", "musik": "pluto", "art": "Fester Boden, Landen möglich",
 		"koerper": [["Pluto", "haupt", 1188.0, ["pluto"]], ["Charon", 0, 606.0, ["charon"]]], "fakt": "Das helle Herz auf dem Pluto ist eine Ebene aus gefrorenem Stickstoff."},
+	"encke": {"name": "Encke", "himmel": "encke", "musik": "eis", "art": "Komet, Landen möglich",
+		"koerper": [["Encke", "haupt", 2.4, ["komet"]]], "fakt": "Encke kommt alle 3,3 Jahre an die Sonne, so oft wie kein anderer heller Komet."},
+	"tschuri": {"name": "Tschuri", "himmel": "tschuri", "musik": "eis", "art": "Komet 67P, Landen möglich",
+		"koerper": [["Tschuri", "haupt", 2.0, ["komet"]]], "fakt": "Tschurjumow-Gerassimenko, kurz Tschuri. Hier landete 2014 die Sonde Philae, zum ersten Mal auf einem Kometen."},
+	"halley": {"name": "Halley", "himmel": "halley", "musik": "eis", "art": "Komet, Landen möglich",
+		"koerper": [["Halley", "haupt", 5.5, ["komet"]]], "fakt": "Der berühmteste Komet. Er kommt nur alle 75 Jahre in unsere Nähe, zuletzt 1986."},
 }
 ## Was unter dem Weltraum liegt. weich = Wolken ohne Boden. wo: Einflugort. funde: [Netz, x, z, Hoehe ueber Boden, Groesse, Gier, Text]
 const BODEN := {
@@ -78,6 +84,7 @@ const BODEN := {
 	"titania": {"himmel": "titania_boden", "fakt": "Titania ist der größte Mond des Uranus, aber nicht einmal halb so breit wie unser Mond."},
 	"oberon": {"himmel": "oberon_boden", "fakt": "Oberon kreist von den großen Monden am weitesten außen um den Uranus."},
 	"triton": {"himmel": "triton_boden", "fakt": "Triton umkreist den Neptun verkehrt herum. Aus seinem Eis schießen Fontänen aus Stickstoff."},
+	"komet": {"himmel": "komet_boden", "duesen": true, "fakt": "Schwarzer Staub auf Eis. In der Nähe der Sonne verdampft das Eis und reißt den Staub mit. So entsteht der Schweif."},
 }
 
 ## Der ganze Warp samt Wende und Ankunft: so lang mindestens und hoechstens, dazwischen je nach echter Entfernung.
@@ -100,7 +107,7 @@ const DRAUSSEN := 0.05
 const ABSTAND := {"Mond": 384400.0, "Phobos": 9376.0, "Io": 421700.0, "Europa": 671000.0, "Ganymed": 1070400.0, "Enceladus": 238000.0, "Rhea": 527100.0, "Titan": 1221900.0, "Charon": 19600.0,
 	"Deimos": 23463.0, "Kallisto": 1882700.0, "Miranda": 129900.0, "Ariel": 190900.0, "Umbriel": 266000.0, "Titania": 436300.0, "Oberon": 583500.0, "Triton": 354800.0}
 const ZU := {"merkur": "zum Merkur", "venus": "zur Venus", "erde": "zur Erde", "mond": "zum Mond", "mars": "zum Mars", "guertel": "zu Ceres", "jupiter": "zum Jupiter",
-	"saturn": "zum Saturn", "enceladus": "zum Enceladus", "uranus": "zum Uranus", "neptun": "zum Neptun", "pluto": "zum Pluto"}
+	"saturn": "zum Saturn", "enceladus": "zum Enceladus", "uranus": "zum Uranus", "neptun": "zum Neptun", "pluto": "zum Pluto", "encke": "zum Kometen Encke", "tschuri": "zum Kometen Tschuri", "halley": "zum Kometen Halley"}
 ## Wechsel zwischen Weltraum und Boden: dunkel nach so vielen Sekunden, wieder hell ab, fertig
 const DUNKEL := 0.55
 const HELL := 0.75
@@ -111,7 +118,7 @@ const EINFLUG := 270.0
 ## Weiter weg vom Hauptkoerper beginnt der Flug zwischen den Planeten (siehe Fernflug).
 const LEINE := 5600.0
 const RINGDICKE := 26.0
-const BILDER := {"erde": ["erde_orbit", "mond"], "saturn": ["saturn", "saturnlicht", "enceladus", "rhea"],
+const BILDER := {"erde": ["erde_orbit", "wolken", "mond"], "saturn": ["saturn", "saturnlicht", "enceladus", "rhea"],
 	"mars": ["mars", "deimos"], "jupiter": ["jupiter", "io", "europa", "ganymed", "kallisto"], "uranus": ["uranus", "miranda", "ariel", "umbriel", "titania", "oberon"], "neptun": ["neptun", "triton"]}
 ## So schnell kann die Zeit im Weltraum laufen, als Vielfaches der normalen Zeit im Spiel (1x = 2,4 Minuten je Sekunde). 0 = Echtzeit.
 ## NORMAL ist die Stufe, mit der jeder Flug beginnt.
@@ -351,10 +358,17 @@ func _himmel_stellen(h: Himmel, id: String) -> void:
 	var sicht := _system_fuer(id).lage(id, h.sonne) * Sonnensystem.sterne()
 	h.festmachen(sicht)
 	h.uhr_stellen(_uhr)
+	if Sonnensystem.KOMETEN.has(id):
+		_komet_stellen(h, id)
 	if Himmel.MONDE.has(h.art):
 		for k: Array in orts_werte(id)["koerper"]:
 			if k[1] is int:
 				h.mond_stellen(k[1], Himmel.mondort(h.art, k[1], _uhr, sicht), _uhr, sicht)
+
+
+func _komet_stellen(h: Himmel, id: String) -> void:
+	var s := _system_fuer(id)
+	h.komet_stellen(s.sonnenweite(id), s.aktiv(id), Sonnensystem.KOMETEN[id][6], s.lage(id, h.sonne) * s.flugrichtung(id))
 
 
 func _himmel_fuer(id: String) -> Himmel:
@@ -700,7 +714,7 @@ func _bilder(art: String) -> Array[String]:
 	var o: Dictionary = Himmel.werte(art)
 	var p: Array[String] = []
 	for n: String in BILDER.get(art, [o["karte"]] if o.has("karte") else []):
-		p.append("res://grafik/%s.%s" % [n, "webp" if n == "erde_orbit" else "jpg"])
+		p.append("res://grafik/%s.%s" % [n, "webp" if n in ["erde_orbit", "wolken"] else "jpg"])
 	if o.get("wunder", "") == "galaxie":
 		p.append_array(["res://grafik/galaxie.jpg", "res://netze/galaxie_sterne.res"])
 	elif o.get("wunder", "") == "nebel":
@@ -747,6 +761,8 @@ func wahl() -> Array[Array]:
 	if not fern and phase == FLUG and ebene < 0 and orts_werte(platz)["himmel"] == "erde":
 		for x: Array in [["sonnenfinsternis", "Nächste Sonnenfinsternis", true, "Der Mondschatten zieht über die Erde"], ["mondfinsternis", "Nächste Mondfinsternis", false, "Der Mond taucht in den Schatten der Erde"]]:
 			w.append([x[0], x[1], "%s     %s" % [datum(_finsternis_am(x[2]), 7), x[3]]])
+	if not fern and phase == FLUG and ebene < 0 and Sonnensystem.KOMETEN.has(platz):
+		w.append(["sonnennaehe", "Nächste Sonnennähe", "%s     Dann ist der Schweif am längsten" % datum(Sonnensystem.sonnennaehe(platz, _uhr + 0.5), 7)])
 	if Eingabe.controller: # Die Karten der Sterne liegen auf RB. B oeffnet hier keine Pause, darum steht sie in dieser Liste.
 		w.append(["pause", "Pause und Einstellungen", "Ansicht wechseln, Einstellungen, Flug verlassen"])
 	else:
@@ -905,6 +921,7 @@ func waehlen(id: String) -> void:
 		"tiefer": _hinab(unter, ebene + 1)
 		"hinab": _hinab(int(t[1]), 0)
 		"sonnenfinsternis", "mondfinsternis": _zur_finsternis(t[0] == "sonnenfinsternis")
+		"sonnennaehe": _zur_sonnennaehe()
 		"sterne": sternliste = true
 		"milchstrasse": galaxiekarte = true
 		"warp":
@@ -972,6 +989,8 @@ func _unten_ankommen(i: int, tiefe: int) -> void:
 	gelaende = l["gelaende"]
 	gelaende.visible = true
 	_funde = l["funde"]
+	if b.get("duesen", false) and system.aktiv(platz) < 0.1:
+		_funde = [] # So weit weg von der Sonne verdampft nichts.
 	boden_weich = b.get("weich", false)
 	var wo: Vector2 = b.get("wo", Vector2(1240, 1500))
 	_versetzen(Vector3(wo.x, maxf(EINFLUG, gelaende.gipfel(wo.x, wo.y, 60.0) + 90.0), wo.y), 0.0, -0.16 if gas >= 0.0 else 0.10)
@@ -1038,6 +1057,11 @@ func _funde_bauen(b: Dictionary) -> Array[Array]:
 			var k := _netz("saeule", {"korn": load("res://grafik/oberflaeche.png"), "farbe": Color(0.60, 0.82, 1.0), "staerke": 1.2}, self, "fontaene")
 			k.scale = Vector3(46.0, 330.0 + 60.0 * nr, 46.0)
 			liste.append([k, x, z, 0.0, "", true])
+	if b.get("duesen", false): # Staub und Dampf, die aus dem Kometen schiessen
+		for i in 16:
+			var k := _netz("saeule", {"korn": load("res://grafik/oberflaeche.png"), "farbe": Color(0.52, 0.56, 0.58), "staerke": 1.3, "fluss": 2.2}, self, "fontaene")
+			k.scale = Vector3(30.0 + 12.0 * (i % 3), 360.0 + 70.0 * (i % 4), 30.0 + 12.0 * (i % 3))
+			liste.append([k, 250.0 + 640.0 * (i % 4) + 170.0 * sin(i * 2.1), 200.0 + 640.0 * (i / 4) + 150.0 * cos(i * 1.7), -4.0, "", true])
 	return liste
 
 
@@ -1050,6 +1074,8 @@ func _funde_schritt() -> void:
 		var z: float = f[2] + bz * roundf((ort.z - f[2]) / bz)
 		var k: Node3D = f[0]
 		k.position = Vector3(x, gelaende.hoehe(x, z) + f[3], z)
+		if f[5] and f[4] == "": # Fontaenen sinken mit dem Boden hinter den Horizont.
+			k.position.y -= gelaende.kruemmung * Vector2(x - ort.x, z - ort.z).length_squared()
 		k.visible = Vector2(x - ort.x, z - ort.z).length() < 1000.0
 		if not f[5] and k.position.distance_to(ort) < 170.0:
 			f[5] = true
@@ -1397,6 +1423,18 @@ func zeit_schalten(r: int) -> bool:
 	return true
 
 
+## Wie viel von der Sonne zu sehen ist. Hinter einem Planeten oder Mond blendet sie nicht.
+func sonne_frei() -> float:
+	if fern or ebene >= 0:
+		return 1.0
+	var frei := 1.0
+	for k in koerper:
+		var zu: Vector3 = (k["ort"] as Vector3) - ort
+		var w := asin(clampf(float(k["radius"]) / zu.length(), 0.0, 1.0))
+		frei = minf(frei, smoothstep(w - 0.012, w + 0.025, zu.angle_to(himmel.sonne)))
+	return frei
+
+
 func zeit_normal() -> void:
 	zeitstufe = NORMAL
 
@@ -1591,6 +1629,20 @@ func _zur_finsternis(sonne_: bool) -> void:
 	print("FINSTERNIS %s %s" % ["Sonne" if sonne_ else "Mond", datum(t)])
 
 
+## Stellt die Uhr auf den Tag, an dem dieser Komet der Sonne am naechsten ist.
+func _zur_sonnennaehe() -> void:
+	if _wechsel >= 0.0:
+		return
+	zeit_normal()
+	_wechseln(func() -> void:
+		_uhr = Sonnensystem.sonnennaehe(platz, _uhr + 0.5)
+		_tag = _uhr
+		system.stellen(_tag)
+		_himmel_stellen(himmel, platz)
+		_ankommen(platz))
+	print("SONNENNAEHE %s" % platz)
+
+
 ## Alle Planeten stehen dort, wo sie an diesem Tag stehen. Das Schiff bleibt bei seinem Planeten. Die Sonne bleibt im Bild stehen, darum
 ## wandern die Sterne langsam an ihr vorbei.
 func _planeten_stellen(delta: float) -> void:
@@ -1604,11 +1656,14 @@ func _planeten_stellen(delta: float) -> void:
 			_p = PackedFloat64Array([neu[0] + zu.x, neu[1] + zu.y, neu[2] + zu.z])
 		_dreh = dreh
 		himmel.festmachen(dreh * Sonnensystem.sterne())
+	if Sonnensystem.KOMETEN.has(platz):
+		_komet_stellen(himmel, platz)
 	if not fern: # Im Fernflug macht das _fern_bild in jedem Bild.
 		var richtungen := {}
 		for id: String in wegweiser.richtungen:
 			richtungen[id] = himmel.sonne if id == system.stern else (dreh * system.richtung(platz, id)).normalized()
 		wegweiser.nachfuehren(richtungen, himmel.sonne, delta)
+		wegweiser.kometen_stellen(dreh, PackedFloat64Array())
 
 
 # ---------------------------------------------------------------- Fernflug
@@ -1964,6 +2019,7 @@ func _fern_bild(delta: float) -> void:
 			if id == platz or id == system.stern or system.fern.has(id):
 				richtungen[id] = _nach(_sternort(id)).normalized()
 		wegweiser.unterwegs(richtungen, sonne.normalized(), 1.0 - smoothstep(0.004, 0.010, w) if platz != system.stern else 0.0, delta)
+		wegweiser.kometen_stellen(_dreh, _p)
 
 
 ## So gross ist die Sonne an den bekannten Orten gezeichnet, dazwischen gleitend. Ganz nah zaehlt ihre echte Groesse.

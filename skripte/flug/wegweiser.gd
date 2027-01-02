@@ -5,7 +5,7 @@ extends Node3D
 
 ## Reihenfolge wie im Bild grafik/schilder.png (werkzeuge/schilder_malen.gd).
 const NAMEN: Array[String] = ["Merkur", "Venus", "Erde", "Mond", "Mars", "Phobos", "Ceres", "Jupiter", "Io", "Europa", "Ganymed", "Saturn", "Enceladus", "Rhea", "Titan", "Uranus", "Neptun", "Pluto", "Charon", "Sonne",
-	"Deimos", "Kallisto", "Miranda", "Ariel", "Umbriel", "Titania", "Oberon", "Triton"]
+	"Deimos", "Kallisto", "Miranda", "Ariel", "Umbriel", "Titania", "Oberon", "Triton", "Halley", "Encke", "Tschuri"]
 ## Ziel: [Name, Farbe des Punkts, Groesse]
 const FERNE := {
 	"merkur": ["Merkur", Color(0.86, 0.80, 0.72), 0.75],
@@ -18,6 +18,9 @@ const FERNE := {
 	"uranus": ["Uranus", Color(0.55, 0.92, 0.96), 0.85],
 	"neptun": ["Neptun", Color(0.40, 0.56, 1.0), 0.85],
 	"pluto": ["Pluto", Color(0.88, 0.76, 0.64), 0.65],
+	"halley": ["Halley", Color(0.66, 0.74, 0.80), 0.35],
+	"encke": ["Encke", Color(0.66, 0.74, 0.80), 0.35],
+	"tschuri": ["Tschuri", Color(0.66, 0.74, 0.80), 0.35],
 }
 ## Namen, die danach im Bild stehen: Sterne, ihre Begleiter und Planeten.
 static var _nummern := {}
@@ -27,6 +30,8 @@ const SCHRIFT_GEWAEHLT := 0.72
 const WEIT := 7500.0
 const PUNKT := 0.028
 const NAH := 6
+## So viele ferne Ziele kann ein System haben. Dahinter liegen die uebrigen Schilder und Punkte.
+const REIHE := 13
 const RUHIG := Color(0.74, 0.90, 1.0)
 const GEWAEHLT := Color(1.0, 0.86, 0.42)
 
@@ -59,7 +64,13 @@ var _verdeckt := {}
 ## Im Fernflug: der Ort, dessen Planet als Kugel zu sehen ist. Von weitem wird auch er zum Punkt.
 var _platz := ""
 var _hier := ""
+var _von := ""
 var _platz_punkt := 0.0
+## Ferner Komet -> [Staubschweif, Gasschweif, wie aktiv er gerade ist]. Wer tief gefroren ist, hat keinen und bleibt ohne Namen.
+var _kometen := {}
+var _ferne := 1.0
+var _system: Sonnensystem
+var _dreh := Basis.IDENTITY
 ## Pfeile am Bildrand zu dem, was gerade nicht im Bild ist
 var pfeile: Randpfeile
 var _hoch_soll := {}
@@ -72,7 +83,7 @@ func _init() -> void:
 		m.use_custom_data = true
 		m.use_colors = true
 		m.mesh = QuadMesh.new()
-		m.instance_count = 18 if m == _schilder else 24
+		m.instance_count = REIHE + 2 + NAH if m == _schilder else REIHE * 2 + 4
 		for i in m.instance_count:
 			m.set_instance_transform(i, Transform3D.IDENTITY)
 			m.set_instance_color(i, Color.WHITE)
@@ -107,24 +118,27 @@ func _knoten(m: MultiMesh, shader: String, werte: Dictionary, rang: int) -> Shad
 ## hier_: Richtungen, falls das Schiff weit weg von der Mitte des Orts steht.
 func aufstellen(von: String, system: Sonnensystem, himmel: Himmel, koerper: Array[Dictionary], hier_ := {}) -> void:
 	_koerper = koerper
+	_system = system
 	_markiert = ""
 	_nur = ""
 	_platz = ""
 	_stern = system.stern
 	_sternname = Sterne.ort(_stern)["name"]
 	_fernziele = system.fern
+	_von = von
 	sonne_w = atan(Himmel.kern(himmel.art) * 0.2)
 	_anderer = ""
 	richtungen = {}
 	_reihe.clear()
 	_verdeckt.clear()
-	var dreh := system.lage(von, himmel.sonne)
+	_dreh = system.lage(von, himmel.sonne)
 	var hier: String = Sonnensystem.MONDE[von][0] if Sonnensystem.MONDE.has(von) else von
 	for n: String in _fernziele:
 		if n != hier:
-			richtungen[n] = hier_[n] if hier_.has(n) else (dreh * system.richtung(von, n)).normalized()
+			richtungen[n] = hier_[n] if hier_.has(n) else (_dreh * system.richtung(von, n)).normalized()
 			_reihe.append(n)
 	richtungen[_stern] = himmel.sonne
+	kometen_stellen(_dreh, PackedFloat64Array())
 	_hoch = _verteilen(himmel.sonne)
 	_hoch_rest = 0.0
 	for i in _schilder.instance_count:
@@ -136,18 +150,74 @@ func aufstellen(von: String, system: Sonnensystem, himmel: Himmel, koerper: Arra
 		var lage_ := Transform3D(Basis.IDENTITY, (richtungen[n] as Vector3) * WEIT)
 		_schilder.set_instance_transform(i, lage_)
 		_punkte.set_instance_transform(i, lage_)
-		_punkte.set_instance_transform(12 + i, lage_)
+		_punkte.set_instance_transform(REIHE + 1 + i, lage_)
 		_zeichnen(i)
 	_hier = von
 	_stern_zeichnen()
 
 
+## Stellt die Schweife der fernen Kometen. dreh: vom Sonnensystem in den Raum des Spiels. von: Ort des Schiffs, leer = am Ort selbst
+func kometen_stellen(dreh: Basis, von: PackedFloat64Array) -> void:
+	_dreh = dreh
+	if von.is_empty():
+		von = _system.orte[_von]
+	for n: String in Sonnensystem.KOMETEN:
+		var da := _system.stern == "sonne" and richtungen.has(n) and not (n == _von and _platz == "")
+		if not da and not _kometen.has(n):
+			continue
+		if not _kometen.has(n):
+			_kometen[n] = [_schweif(false), _schweif(true), 0.0]
+		var k: Array = _kometen[n]
+		k[2] = _system.aktiv(n) if da else 0.0
+		for i in 2:
+			(k[i] as Node3D).visible = k[2] > 0.0
+		if k[2] <= 0.0:
+			continue
+		var o: PackedFloat64Array = _system.orte[n]
+		var d := sqrt(pow(o[0] - von[0], 2) + pow(o[1] - von[1], 2) + pow(o[2] - von[2], 2)) / Sonnensystem.AE
+		var kraft: float = k[2] * float(Sonnensystem.KOMETEN[n][6])
+		for i in 2:
+			var m := (k[i] as MeshInstance3D).material_override as ShaderMaterial
+			(k[i] as Node3D).transform = Transform3D(Basis.from_scale(Vector3.ONE * WEIT / maxf(d, 1e-4)), (richtungen[n] as Vector3) * WEIT)
+			m.set_shader_parameter("achse", dreh * _system.richtung("sonne", n))
+			m.set_shader_parameter("biegung", dreh * _system.flugrichtung(n) * (-0.32 if i == 0 else -0.03))
+			m.set_shader_parameter("lang", (0.20 if i == 0 else 0.30) * kraft)
+			m.set_shader_parameter("farbe", ([Vector3(0.46, 0.43, 0.36), Vector3(0.16, 0.28, 0.48)][i] as Vector3) * sqrt(kraft))
+	_kometen_zeigen()
+
+
+## Im Warp ist nur das Ziel zu sehen. Beim Kometen dieses Orts uebernimmt aus der Naehe der Schweif in himmel.gd.
+func _kometen_zeigen() -> void:
+	for n: String in _kometen:
+		var w := _ferne if _nur in ["", n] else 0.0
+		if n == _platz:
+			w *= _platz_punkt
+		for i in 2:
+			((_kometen[n][i] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("ferne", w)
+
+
+func _schweif(gas: bool) -> MeshInstance3D:
+	var k := Himmel.schweif(gas)
+	var m := k.material_override as ShaderMaterial
+	m.set_shader_parameter("vorn", 0.004)
+	m.set_shader_parameter("hinten", 0.012 if gas else 0.040)
+	m.set_shader_parameter("weit", WEIT)
+	m.render_priority = 23
+	add_child(k)
+	return k
+
+
+## Gefrorene Kometen sind von weitem nicht zu sehen. Ihren Namen zeigen sie erst, wenn man genau auf sie zielt.
+func _still(n: String) -> bool:
+	return Sonnensystem.KOMETEN.has(n) and n != _markiert and (not _kometen.has(n) or _kometen[n][2] < 0.02)
+
+
 ## Name des Sterns in der Mitte. Steht das Schiff bei ihm, traegt er seinen Namen wie jeder nahe Koerper.
 func _stern_zeichnen() -> void:
 	var an := _nur in ["", _stern] and _hier != _stern
-	_schilder.set_instance_transform(11, Transform3D(Basis.IDENTITY, (richtungen[_stern] as Vector3) * WEIT))
-	_schilder.set_instance_color(11, GEWAEHLT if _markiert == _stern else RUHIG)
-	_schilder.set_instance_custom_data(11, Color(nummer(_sternname), _hoch["sonne"], SCHRIFT_GEWAEHLT if _markiert == _stern else SCHRIFT, 1.0 if an else 0.0))
+	_schilder.set_instance_transform(REIHE + 1, Transform3D(Basis.IDENTITY, (richtungen[_stern] as Vector3) * WEIT))
+	_schilder.set_instance_color(REIHE + 1, GEWAEHLT if _markiert == _stern else RUHIG)
+	_schilder.set_instance_custom_data(REIHE + 1, Color(nummer(_sternname), _hoch["sonne"], SCHRIFT_GEWAEHLT if _markiert == _stern else SCHRIFT, 1.0 if an else 0.0))
 
 
 ## Zeigt einen fernen Stern mit Punkt und Namen. Leer = keinen.
@@ -158,13 +228,13 @@ func anderer_stern(id: String, richtung: Vector3) -> void:
 		_anderer = id
 		_anderer_name = Sterne.ort(id).get("name", "")
 	var l := Transform3D(Basis.IDENTITY, richtung * WEIT)
-	_schilder.set_instance_transform(10, l)
-	_schilder.set_instance_color(10, GEWAEHLT)
-	_schilder.set_instance_custom_data(10, Color(nummer(_anderer_name), 0.070, SCHRIFT_GEWAEHLT, 1.0 if id != "" else 0.0))
-	_punkte.set_instance_transform(22, l)
-	_punkte.set_instance_color(22, Color.WHITE)
+	_schilder.set_instance_transform(REIHE, l)
+	_schilder.set_instance_color(REIHE, GEWAEHLT)
+	_schilder.set_instance_custom_data(REIHE, Color(nummer(_anderer_name), 0.070, SCHRIFT_GEWAEHLT, 1.0 if id != "" else 0.0))
+	_punkte.set_instance_transform(REIHE * 2 + 1, l)
+	_punkte.set_instance_color(REIHE * 2 + 1, Color.WHITE)
 	var r := PUNKT * 0.7 if id != "" else 0.0
-	_punkte.set_instance_custom_data(22, Color(r, r, 0, 0))
+	_punkte.set_instance_custom_data(REIHE * 2 + 1, Color(r, r, 0, 0))
 
 
 func nummer(name_: String) -> int:
@@ -221,7 +291,7 @@ static func alle_namen() -> Array[String]:
 
 func _zeichnen(i: int) -> void:
 	var n := _reihe[i]
-	var an := (_nur == "" or _nur == n) and not _verdeckt.has(n)
+	var an := (_nur == "" or _nur == n) and not _verdeckt.has(n) and not _still(n)
 	var gross := SCHRIFT_GEWAEHLT if n == _markiert else SCHRIFT
 	var hoch: float = _hoch[n]
 	_schilder.set_instance_color(i, GEWAEHLT if n == _markiert else RUHIG)
@@ -231,8 +301,8 @@ func _zeichnen(i: int) -> void:
 	_punkte.set_instance_custom_data(i, Color(r, r, 0, 0))
 	# Steht der Name weiter weg, fuehrt ein Strich zu ihm.
 	var strich := maxf(0.0, hoch - 0.060) if an and hoch > 0.085 else 0.0
-	_punkte.set_instance_color(12 + i, GEWAEHLT if n == _markiert else RUHIG)
-	_punkte.set_instance_custom_data(12 + i, Color(0.0018 if strich > 0.0 else 0.0, strich * 0.5, 0.028 + strich * 0.5, 1))
+	_punkte.set_instance_color(REIHE + 1 + i, GEWAEHLT if n == _markiert else RUHIG)
+	_punkte.set_instance_custom_data(REIHE + 1 + i, Color(0.0018 if strich > 0.0 else 0.0, strich * 0.5, 0.028 + strich * 0.5, 1))
 
 
 ## Von weit draussen draengen sich die inneren Planeten dicht um die Sonne. Ihre Namen stehen dann uebereinander.
@@ -240,6 +310,9 @@ func _verteilen(sonne: Vector3) -> Dictionary:
 	var erg := {}
 	var alle: Array[Array] = [["sonne", sonne, 26.0 + 19.0 * minf(_sternname.length(), 11.0) if _sternname != "Sonne" else 100.0]]
 	for n in _reihe:
+		if _still(n):
+			erg[n] = 0.060
+			continue
 		alle.append([n, richtungen[n], 26.0 + 19.0 * minf((_fernziele[n][0] as String).length(), 11.0)])
 	# Grad -> halbe Bildhoehen, nahe der Bildmitte
 	var punkte: Array[Array] = []
@@ -278,8 +351,8 @@ func fern_an(platz: String) -> void:
 func unterwegs(neu: Dictionary, sonne: Vector3, punkt: float, delta: float) -> void:
 	nachfuehren(neu, sonne, delta)
 	_platz_punkt = punkt
-	_punkte.set_instance_transform(10, Transform3D(Basis.IDENTITY, (richtungen[_platz] as Vector3) * WEIT))
-	_punkte.set_instance_color(10, _platz_werte()[1])
+	_punkte.set_instance_transform(REIHE, Transform3D(Basis.IDENTITY, (richtungen[_platz] as Vector3) * WEIT))
+	_punkte.set_instance_color(REIHE, _platz_werte()[1])
 	_platz_zeichnen()
 
 
@@ -296,7 +369,7 @@ func nachfuehren(neu: Dictionary, sonne: Vector3, delta: float) -> void:
 		var l := Transform3D(Basis.IDENTITY, (richtungen[_reihe[i]] as Vector3) * WEIT)
 		_schilder.set_instance_transform(i, l)
 		_punkte.set_instance_transform(i, l)
-		_punkte.set_instance_transform(12 + i, l)
+		_punkte.set_instance_transform(REIHE + 1 + i, l)
 		_zeichnen(i)
 	_stern_zeichnen()
 
@@ -307,7 +380,7 @@ func _platz_werte() -> Array:
 
 func _platz_zeichnen() -> void:
 	var r: float = PUNKT * (_platz_werte()[2] as float) * _platz_punkt if _platz != "" and _nur in ["", _platz] else 0.0
-	_punkte.set_instance_custom_data(10, Color(r, r, 0, 0))
+	_punkte.set_instance_custom_data(REIHE, Color(r, r, 0, 0))
 
 
 static func _quer(a: Array, b: Array) -> float:
@@ -335,6 +408,7 @@ func nur(n: String) -> void:
 		_zeichnen(i)
 	_stern_zeichnen()
 	_platz_zeichnen()
+	_kometen_zeigen()
 
 
 ## 0 = unsichtbar, 1 = ganz da
@@ -342,6 +416,8 @@ func ferne(w: float) -> void:
 	_schild_mat.set_shader_parameter("ferne", w)
 	_punkt_mat.set_shader_parameter("ferne", w)
 	visible = w > 0.0
+	_ferne = w
+	_kometen_zeigen()
 
 
 ## Wie gross das Ziel gerade erscheint, halber Winkel im Bogenmass.
@@ -354,7 +430,7 @@ func winkel(n: String) -> float:
 ## Der Punkt des Ziels waechst waehrend der Reise ein wenig.
 func wachsen(n: String, w: float) -> void:
 	if n == _anderer:
-		_punkte.set_instance_custom_data(22, Color(PUNKT * w, PUNKT * w, 0, 0))
+		_punkte.set_instance_custom_data(REIHE * 2 + 1, Color(PUNKT * w, PUNKT * w, 0, 0))
 		return
 	var i := _reihe.find(n)
 	if i >= 0 and winkel(n) < 0.01:
@@ -401,8 +477,8 @@ func folgen(kamera: Vector3, wo_: Vector3, nah: float, gewaehlt := "") -> void:
 			if _platz != "" and (k["name"] as String) != _platz_werte()[0]:
 				grund *= 1.0 - smoothstep(6000.0, 9000.0, d)
 			if grund > 0.0:
-				_schilder.set_instance_transform(12 + i, Transform3D(Basis.IDENTITY, zu / d * clampf(d - float(k["radius"]) * 1.02, 1.0, 7500.0)))
-				_schilder.set_instance_color(12 + i, GEWAEHLT if k["name"] == gewaehlt else RUHIG)
-				_schilder.set_instance_custom_data(12 + i, Color(nummer(k["name"]), tan(w) / 0.4663 + 0.048, SCHRIFT_GEWAEHLT if k["name"] == gewaehlt else SCHRIFT, grund))
+				_schilder.set_instance_transform(REIHE + 2 + i, Transform3D(Basis.IDENTITY, zu / d * clampf(d - float(k["radius"]) * 1.02, 1.0, 7500.0)))
+				_schilder.set_instance_color(REIHE + 2 + i, GEWAEHLT if k["name"] == gewaehlt else RUHIG)
+				_schilder.set_instance_custom_data(REIHE + 2 + i, Color(nummer(k["name"]), tan(w) / 0.4663 + 0.048, SCHRIFT_GEWAEHLT if k["name"] == gewaehlt else SCHRIFT, grund))
 		if grund <= 0.0:
-			_schilder.set_instance_custom_data(12 + i, Color(0, 0, 0, 0))
+			_schilder.set_instance_custom_data(REIHE + 2 + i, Color(0, 0, 0, 0))

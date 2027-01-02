@@ -15,11 +15,17 @@ const SATURN_RADIUS := 1455.0
 
 ## So viele Stunden dauert in Wirklichkeit eine Drehung unter der Sonne, unter 0 = andersherum. Uranus dreht sich um seine gekippte Achse.
 ## Monde stehen in MONDE: Sie zeigen ihrem Planeten immer dieselbe Seite.
-const STUNDEN := {"merkur": 4222.6, "venus": -2802.0, "erde": 24.0, "mars": 24.66, "ceres": 9.07, "jupiter": 9.93, "saturn": 10.66, "uranus": 17.24, "neptun": 16.11, "pluto": 153.3}
+const STUNDEN := {"merkur": 4222.6, "venus": -2802.0, "erde": 24.0, "mars": 24.66, "ceres": 9.07, "jupiter": 9.93, "saturn": 10.66, "uranus": 17.24, "neptun": 16.11, "pluto": 153.3, "halley": 52.8, "encke": 11.1, "tschuri": 12.4}
 ## So viel schneller laufen die Drehungen im Spiel: die Erde einmal in 10 Minuten.
 const ZEITRAFFER := 144.0
 ## Auf diesem Laengengrad ist in den Missionen zu Beginn Mittag. So liegen Europa und Afrika vorn im Licht. Im freien Flug gilt die echte Uhrzeit (uhr_stellen).
 const MITTAG := -20.0
+## So weit ziehen die Wolken am Tag nach Osten, in Umdrehungen: knapp 13 Grad, das entspricht dem Westwind in unseren Breiten.
+const WOLKENZUG := 0.035
+## Breite und Laenge der Gegenden mit den meisten Gewittern (Satellitenmessungen der NASA, LIS/OTD)
+const GEWITTER: Array[Vector2] = [Vector2(0, 22), Vector2(-2, 28), Vector2(8, 8), Vector2(-4, -62), Vector2(-9, -54), Vector2(7, -74), Vector2(9.8, -71.6), Vector2(27, -81), Vector2(21, -79), Vector2(-30, -60),
+	Vector2(3, 102), Vector2(-6, 107), Vector2(0, 114), Vector2(-13, 132), Vector2(24, 89), Vector2(33, 73), Vector2(-27, 29), Vector2(19, -100), Vector2(30, -92), Vector2(12, 123), Vector2(24, 112), Vector2(45, 11)]
+static var _schweifnetz: ArrayMesh
 ## Oefter als so oft in der Sekunde dreht sich im Bild nichts, sonst flimmerte es nur noch.
 const DREHUNGEN := 0.75
 ## Im freien Flug kreisen die Monde: [Radius, Abstand von der Mitte des Planeten, Name, Stunden fuer einen Umlauf, echter Abstand in
@@ -61,6 +67,11 @@ const ORTE := {
 	# Karrierekarte: nur Sterne, die Planeten stellt die Seite selbst auf.
 	"karte": {"sonne": Vector3(-0.72, 0.38, 0.58), "schein": Vector3(0.08, 0.09, 0.12), "stein_a": Vector3(0.52, 0.44, 0.36), "stein_b": Vector3(0.36, 0.36, 0.39)},
 	# --- Unten auf der Oberflaeche. sonne muss zu werkzeuge/gelaende_backen.py passen.
+	# Kometen: komet = Farbe des Kerns. Schweif, Dunst und Sonne stellt komet_stellen().
+	"halley": {"komet": Vector3(0.20, 0.18, 0.17), "radius": 210.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.72, 0.34, 0.46), "schein": Vector3(0.06, 0.06, 0.07), "stein_a": Vector3(0.30, 0.29, 0.28), "stein_b": Vector3(0.25, 0.25, 0.26)},
+	"encke": {"komet": Vector3(0.20, 0.19, 0.19), "radius": 200.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.78, 0.26, 0.42), "schein": Vector3(0.06, 0.06, 0.07), "stein_a": Vector3(0.30, 0.29, 0.28), "stein_b": Vector3(0.25, 0.25, 0.26)},
+	"tschuri": {"komet": Vector3(0.24, 0.22, 0.20), "radius": 205.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.66, 0.42, 0.50), "schein": Vector3(0.06, 0.06, 0.07), "stein_a": Vector3(0.30, 0.29, 0.28), "stein_b": Vector3(0.25, 0.25, 0.26)},
+	"komet_boden": {"sonne": Vector3(-0.62, 0.36, -0.45), "kern": 0.045, "schein": Vector3(0.05, 0.05, 0.06), "stein_a": Vector3(0.26, 0.25, 0.24), "stein_b": Vector3(0.21, 0.21, 0.22)},
 	"mond_boden": {"sonne": Vector3(-0.62, 0.36, -0.45), "erde": Vector3(0.36, 0.30, -0.88), "schein": Vector3(0.10, 0.10, 0.11), "stein_a": Vector3(0.46, 0.45, 0.43), "stein_b": Vector3(0.38, 0.38, 0.39)},
 	"mars_boden": {"sonne": Vector3(0.55, 0.62, 0.45), "dom": [Color(0.86, 0.62, 0.43), Color(0.50, 0.36, 0.30), Color(0.84, 0.60, 0.41), Color(1.0, 0.92, 0.85)],
 		"schein": Vector3(0.36, 0.24, 0.16), "stein_a": Vector3(0.52, 0.27, 0.16), "stein_b": Vector3(0.42, 0.24, 0.16)},
@@ -139,7 +150,14 @@ var _dunkel := false
 var _stern: ShaderMaterial
 ## Zu jedem Mond seine Knoten und der Radius, mit dem er gebaut ist
 var _monde: Array[Array] = []
+## Komet: leuchtender Dunst um den Kern, Staubschweif und Gasschweif
+var _koma: MeshInstance3D
+var _schweife: Array[MeshInstance3D] = []
+## So gross steht die Sonne gerade am Himmel eines Kometen, siehe kern()
+static var _kometensonne := {}
 var _erdball: MeshInstance3D
+## Polarlichter und Blitze, nur im freien Flug
+var _lichter: Node3D
 ## Luftsaum und feine Ringe des Planeten, sie neigen sich mit ihm.
 var _saum: MeshInstance3D
 var _reife: Array[MeshInstance3D] = []
@@ -224,6 +242,18 @@ func _ort(o: Dictionary) -> void:
 			luft.scale = Vector3(1, o.get("flach", 1.0), 1)
 			luft.material_override.render_priority = -5
 			_saum = luft
+	if o.has("komet"):
+		_planet = _koerper(load("res://netze/komet.res"), "riese", {"oberflaeche": load("res://grafik/oberflaeche.png"), "farbe": o["komet"], "muster": 2.2}, hin * ERDE_WEIT, self)
+		_planet.material_override.render_priority = 5
+		_planet.scale = Vector3.ONE * float(o["radius"])
+		_planet.custom_aabb = AABB(-Vector3.ONE * 1.2, Vector3.ONE * 2.4)
+		_koma = _koerper(QuadMesh.new(), "schein", {"farbe": Color(0.62, 0.74, 0.72), "kern": -0.1, "strahlen": 0.0}, _planet.position, self)
+		_koma.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2.0)
+		for gas: bool in [false, true]:
+			var s := schweif(gas)
+			s.position = _planet.position
+			_schweife.append(s)
+			add_child(s)
 	if o.has("erde"):
 		_planet = _koerper(_kugel(300.0, 48, 24), "erde", erdwerte(), (o["erde"] as Vector3).normalized() * ERDE_WEIT, self)
 		_planet.basis = erdlage(_erdachse(sonne, _planet.position), sonne)
@@ -385,7 +415,7 @@ static func _erdachse(zur_sonne: Vector3, wo: Vector3) -> Vector3:
 
 
 static func erdwerte() -> Dictionary:
-	return {"karte": load("res://grafik/erde_orbit.webp"), "umlauf": umlauf(STUNDEN["erde"])}
+	return {"karte": load("res://grafik/erde_orbit.webp"), "wolken": load("res://grafik/wolken.webp"), "umlauf": umlauf(STUNDEN["erde"])}
 
 
 func _erde() -> void:
@@ -605,12 +635,140 @@ func _schattenfleck() -> MeshInstance3D:
 
 # ---------------------------------------------------------------- Drehung
 
+## Ein Band aus 24 Stuecken, das der Shader zum Schweif biegt
+static func schweif(gas: bool) -> MeshInstance3D:
+	if _schweifnetz == null:
+		var p := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var idx := PackedInt32Array()
+		for i in 25:
+			for x in 3:
+				p.append(Vector3(x - 1.0, i / 24.0, 0.0))
+				uv.append(Vector2(x - 1.0, i / 24.0))
+				if i < 24 and x < 2:
+					var n := i * 3 + x
+					idx.append_array([n, n + 1, n + 3, n + 1, n + 4, n + 3])
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = p
+		a[Mesh.ARRAY_TEX_UV] = uv
+		a[Mesh.ARRAY_INDEX] = idx
+		_schweifnetz = ArrayMesh.new()
+		_schweifnetz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var k := MeshInstance3D.new()
+	k.mesh = _schweifnetz
+	k.material_override = material("schweif", {"streifen": 0.5 if gas else 0.15})
+	k.material_override.render_priority = -4
+	k.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
+	return k
+
+
+## ae: Abstand zur Sonne. aktiv: wie kraeftig das Eis gerade verdampft. flug: wohin der Komet fliegt, im Raum des Spiels
+func komet_stellen(ae: float, aktiv: float, kraft: float, flug: Vector3) -> void:
+	_kometensonne[art] = clampf(0.075 * pow(ae, -0.8), 0.007, 0.2)
+	if _sonne_fern == Vector3.ZERO:
+		_sonne_malen(kern(art))
+	var w := aktiv * (0.55 + 0.45 * kraft)
+	_koma.visible = w > 0.0
+	_koma.scale = Vector3.ONE * lerpf(700.0, 2600.0, w)
+	_koma.material_override.set_shader_parameter("hinter", 230.0 / _koma.scale.x)
+	_koma.material_override.set_shader_parameter("staerke", 0.75 * sqrt(w))
+	var quer := flug - sonne * flug.dot(sonne)
+	for i in 2:
+		_schweife[i].visible = w > 0.0
+		var m := _schweife[i].material_override as ShaderMaterial
+		m.set_shader_parameter("achse", -sonne)
+		m.set_shader_parameter("anfang", 110.0)
+		m.set_shader_parameter("biegung", quer * (-0.15 if i == 0 else -0.03))
+		m.set_shader_parameter("lang", (5200.0 if i == 0 else 6600.0) * (0.3 + 0.7 * w))
+		m.set_shader_parameter("vorn", 330.0 if i == 0 else 130.0)
+		m.set_shader_parameter("hinten", 1250.0 if i == 0 else 380.0)
+		m.set_shader_parameter("farbe", ([Vector3(0.50, 0.46, 0.38), Vector3(0.14, 0.30, 0.56)][i] as Vector3) * sqrt(w))
+
+
 ## Stellt die Erde auf die echte Uhrzeit: Ueber welchem Laengengrad steht die Sonne?
 func uhr_stellen(tag: float) -> void:
 	if _erdball == null:
 		return
-	(_erdball.material_override as ShaderMaterial).set_shader_parameter("umlauf", 0.0)
-	(_erdball.material_override as ShaderMaterial).set_shader_parameter("drehung", fposmod((MITTAG - rad_to_deg(sonnenlaenge(tag))) / 360.0, 1.0))
+	var m := _erdball.material_override as ShaderMaterial
+	var dreh := fposmod((MITTAG - rad_to_deg(sonnenlaenge(tag))) / 360.0, 1.0)
+	m.set_shader_parameter("umlauf", 0.0)
+	m.set_shader_parameter("drehung", dreh)
+	m.set_shader_parameter("zug", fposmod((tag - Mondbahn.J2000) * WOLKENZUG, 1.0))
+	if _lichter == null:
+		_lichter = _nachtlichter()
+		_erdball.add_child(_lichter)
+	_lichter.rotation.y = dreh * TAU # Anders als die Karte dreht sich hier der Knoten.
+
+
+## Was nachts von selbst leuchtet: Polarlichter um die beiden Magnetpole und Blitze dort, wo es wirklich oft gewittert.
+static func _nachtlichter() -> Node3D:
+	var k := Node3D.new()
+	var licht := _koerper(_polarring(), "polarlicht", {}, Vector3.ZERO, k)
+	licht.material_override.render_priority = -4
+	licht.custom_aabb = AABB(Vector3.ONE * -1800.0, Vector3.ONE * 3600.0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var q := PlaneMesh.new()
+	q.size = Vector2(2, 2)
+	mm.mesh = q
+	mm.instance_count = GEWITTER.size() * 3
+	var r := RandomNumberGenerator.new()
+	r.seed = 4
+	for i in mm.instance_count:
+		var g: Vector2 = GEWITTER[i / 3] + Vector2(r.randfn(), r.randfn()) * 4.0
+		var n := erdpunkt(g.x, g.y)
+		var b := Basis(n.cross(Vector3.UP).normalized(), n, n.cross(Vector3.UP).normalized().cross(n)).scaled(Vector3.ONE * 20.0)
+		mm.set_instance_transform(i, Transform3D(b, n * 1650.0 * 1.005))
+		mm.set_instance_custom_data(i, Color(r.randf_range(2.5, 11.0), r.randf(), 0, 0))
+	var blitze := MultiMeshInstance3D.new()
+	blitze.multimesh = mm
+	blitze.material_override = material("blitze")
+	blitze.material_override.render_priority = -4
+	k.add_child(blitze)
+	return k
+
+
+## Breite und Laenge in Grad -> Richtung im Netz der Erde
+static func erdpunkt(breite: float, laenge: float) -> Vector3:
+	var b := deg_to_rad(breite)
+	var l := deg_to_rad(laenge)
+	return Vector3(-sin(l) * cos(b), sin(b), -cos(l) * cos(b))
+
+
+static func _polarring() -> ArrayMesh:
+	var p := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var art_ := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for pol: Vector3 in [erdpunkt(80.7, -72.7), erdpunkt(-80.7, 107.3)]:
+		var quer := pol.cross(Vector3.RIGHT).normalized()
+		for vorhang: int in [0, 1, 2]: # ein breiter Schimmer, darueber zwei Vorhaenge nebeneinander
+			var reihen := 4 if vorhang == 0 else 3
+			var start := p.size()
+			for i in 321:
+				var a := TAU * i / 320.0
+				var mitte_ := 19.5 + 0.9 * sin(a * 2.0 + 1.0) + 0.35 * sin(a * 7.0) + (0.0 if vorhang == 0 else 0.22 * sin(a * 23.0 + 2.0) + (0.5 if vorhang == 1 else -0.8 + 0.5 * sin(a * 5.0)))
+				for j in reihen + 1:
+					var v := j / float(reihen)
+					var w := deg_to_rad(mitte_ + (lerpf(-4.2, 4.2, v) if vorhang == 0 else 0.0))
+					var n := pol * cos(w) + (quer * cos(a) + pol.cross(quer) * sin(a)) * sin(w)
+					p.append(n * 1650.0 * (1.005 if vorhang == 0 else 1.005 + 0.055 * v))
+					uv.append(Vector2(i / 320.0, v))
+					art_.append(Vector2(minf(vorhang, 1.0), vorhang))
+					if i < 320 and j < reihen:
+						var e := start + i * (reihen + 1) + j
+						idx.append_array([e, e + 1, e + reihen + 1, e + 1, e + reihen + 2, e + reihen + 1])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = art_
+	a[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 
 
 ## Laengengrad (Bogenmass, Osten positiv), auf dem gerade wahrer Mittag ist
@@ -629,6 +787,8 @@ func drehen(stunden_: float, delta: float) -> void:
 			if u != null and u != 0.0 and k != _erdball: # Die Erde geht nach der Uhr.
 				_dreher.append([m, float(u) * 3600.0 / ZEITRAFFER, 0.0])
 				m.set_shader_parameter("umlauf", 0.0)
+	if _koma != null: # Der Kern ist keine Kugel, hier dreht sich der ganze Knoten.
+		_planet.rotate(Vector3(0.35, 0.90, 0.25).normalized(), TAU * clampf(stunden_ / float(STUNDEN[art]), -DREHUNGEN * delta, DREHUNGEN * delta))
 	for d: Array in _dreher:
 		d[2] = fposmod(d[2] + clampf(d[1] * stunden_, -DREHUNGEN * delta, DREHUNGEN * delta), 1.0)
 		d[0].set_shader_parameter("drehung", d[2])
@@ -683,6 +843,8 @@ static func werte(wo: String) -> Dictionary:
 
 ## Radius der Sonnenscheibe in Bruchteilen des Scheins, der von der Erde aus 0.2 (Tangens) gross ist.
 static func kern(wo: String) -> float:
+	if _kometensonne.has(wo):
+		return _kometensonne[wo]
 	return werte(wo).get("kern", 0.075 if wo in ["erde", "mond", "mond_boden"] else 0.03)
 
 

@@ -21,6 +21,9 @@
 | Jupitermond Io | Raumsonde Galileo, PIA02308: https://photojournal.jpl.nasa.gov/catalog/PIA02308 | NASA/JPL/University of Arizona, frei verwendbar mit Nennung |
 | Jupitermond Europa | Raumsonde Galileo, PIA19048: https://photojournal.jpl.nasa.gov/catalog/PIA19048 | NASA/JPL-Caltech/SETI Institute, frei verwendbar mit Nennung |
 | Jupitermond Ganymed | Raumsonde Galileo, PIA00716: https://photojournal.jpl.nasa.gov/catalog/PIA00716 | NASA/JPL, frei verwendbar mit Nennung |
+| Bahnen der Kometen Encke und 67P | Minor Planet Center, CometEls vom Juli 2026: https://www.minorplanetcenter.net/iau/Ephemerides/Comets/CometEls.txt (gelesen aus einer Kopie auf GitHub) | frei verwendbar mit Nennung |
+| Bahn des Kometen Halley (Sonnennähe 28. Juli 2061) | NASA/JPL, nachgeschlagen über Wikipedia: https://en.wikipedia.org/wiki/Halley%27s_Comet | Zahlenwerte |
+| Gegenden mit den meisten Gewittern | grob nach den Blitzkarten der NASA-Satelliten (LIS/OTD) | Zahlenwerte |
 | Jupitermond Kallisto (Vorderseite Foto, Rest aus Stücken davon ergänzt) | Raumsonde Galileo, PIA03456: https://photojournal.jpl.nasa.gov/catalog/PIA03456 | NASA/JPL/DLR, frei verwendbar mit Nennung |
 | Marsmond Deimos (Vorderseite Foto, Rest ergänzt) | Mars Reconnaissance Orbiter, HiRISE, PIA11826: https://photojournal.jpl.nasa.gov/catalog/PIA11826 | NASA/JPL-Caltech/University of Arizona, frei verwendbar mit Nennung |
 | Uranusmonde Miranda, Ariel, Umbriel, Titania und Oberon (Vorderseite Foto, Rest ergänzt) | Raumsonde Voyager 2, PIA18185, PIA01534, PIA00040, PIA00036, PIA00034: https://photojournal.jpl.nasa.gov/ | NASA/JPL, frei verwendbar mit Nennung |

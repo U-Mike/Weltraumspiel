@@ -34,12 +34,14 @@ const WERTE := {
 	"titania": {"netz": "mond", "bild": "mond", "ton": Vector3(0.96, 0.89, 0.84), "kruemmung": 0.00008, "kornkraft": 0.6, "kornmass": 51.0},
 	"oberon": {"netz": "merkur", "bild": "merkur", "ton": Vector3(0.84, 0.77, 0.74), "kruemmung": 0.00008, "kornkraft": 0.7, "kornmass": 51.0},
 	"triton": {"netz": "enceladus", "bild": "enceladus", "ton": Vector3(1.02, 0.82, 0.70), "kruemmung": 0.00006, "kornkraft": 0.5, "kornmass": 43.0},
+	"komet": {"netz": "mond", "bild": "mond", "ton": Vector3(0.42, 0.39, 0.37), "kruemmung": 0.00016, "kornkraft": 0.9, "kornmass": 41.0},
 	"saturn": {"netz": "jupiter", "bild": "venus", "ton": Vector3(1.02, 1.02, 1.15), "kruemmung": 0.00003, "dunst": Vector2(100, 1150), "dunstfarbe": Color(0.92, 0.82, 0.58), "kornkraft": 0.0},
 	"uranus": {"netz": "jupiter", "bild": "neptun", "ton": Vector3(2.3, 1.75, 1.05), "kruemmung": 0.00003, "dunst": Vector2(80, 1100), "dunstfarbe": Color(0.56, 0.86, 0.90), "kornkraft": 0.0},
 }
 
 var name_ := ""
 var material: ShaderMaterial
+var kruemmung := 0.0
 var _nx := 0
 var _nz := 0
 var _hoehen := PackedFloat32Array()
@@ -57,6 +59,7 @@ static func werte_fuer(n: String) -> Dictionary:
 
 func _init(name__: String, werte := {}) -> void:
 	name_ = name__
+	kruemmung = werte.get("kruemmung", 0.0)
 	_netze = load("res://netze/gelaende_%s.res" % werte.get("netz", name_))
 	_nx = _netze.get_meta("breite")
 	_nz = _netze.get_meta("laenge")
