@@ -102,9 +102,10 @@ jobs:
           }
           for teil in grundlagen runde missionen reisen; do pruefen "$teil" & done
           wait
-          pruefen seiten
+          for teil in seiten tageszeit; do pruefen "$teil" & done
+          wait
           cat pruefung_*.log
-          [ "$(cat pruefung_*.log | grep -c "PRUEFUNG: BESTANDEN")" = 5 ]
+          [ "$(cat pruefung_*.log | grep -c "PRUEFUNG: BESTANDEN")" = 6 ]
           ! grep -q "SCRIPT ERROR" pruefung_*.log
 
       - name: Android-Vorlage und Version

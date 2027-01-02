@@ -74,6 +74,7 @@ func _ready() -> void:
 		"erdnacht": await _erdnacht()
 		"kometen": await _kometen(was.size() > 1)
 		"sonnennah": await _sonnennah(was.size() > 1)
+		"tageszeit": await _tageszeiten(was[1].split(",") if was.size() > 1 else PackedStringArray())
 		"umlauf": await _umlaufkarte(was[1].split(",") if was.size() > 1 else PackedStringArray())
 		"zeitlauf": await _zeitlauf(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray())
 		"rechenzeit": await _rechenzeit(was[1])
@@ -2142,6 +2143,144 @@ var _nr := 0
 
 
 ## Bildschirm "Umlaufbahnen". fotos: Orte, von denen es Bilder geben soll ("jupiter", "sonne", "erde+" = zweiter Druck auf die Taste)
+## Auf den Boden nr des Koerpers i hinab
+func _hinunter(f: Seite, i := 0, tiefe := 0) -> void:
+	var w: Erkundung = f._erkunden
+	w._hinab(i, 0)
+	_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 8.0)
+	if tiefe > 0:
+		w._hinab(i, tiefe)
+		_frei_bis(f, func() -> bool: return w.ebene == tiefe and w._wechsel < 0.0, 8.0)
+
+
+## fotos: ORT[.KOERPER[.TIEFE]][@WINKEL;WINKEL...], ohne Winkel ein ganzer Tag
+func _tageszeiten(fotos: PackedStringArray) -> void:
+	print("Tageszeiten")
+	for o in fotos:
+		var t := o.get_slice("@", 0).split(".")
+		var f := _frei_neu(t[0])
+		_frei_bis(f, func() -> bool: return false, 0.3)
+		_hinunter(f, int(t[1]) if t.size() > 1 else 0, int(t[2]) if t.size() > 2 else 0)
+		var w: Erkundung = f._erkunden
+		var winkel := o.get_slice("@", 1).split(";") if o.contains("@") else PackedStringArray(["-30", "-9", "-3", "2", "8", "8+", "25", "90", "165+", "174", "180", "187"])
+		for x in winkel:
+			if x in ["auf", "unter", "landen", "liste"]: # So, wie man es im Spiel macht
+				Eingabe.controller = true
+				if x == "landen":
+					w._landung_beginnen()
+					_frei_bis(f, func() -> bool: return w.phase == Erkundung.GELANDET, 20.0)
+					continue
+				if x == "liste":
+					f._auswahl_an()
+					_frei_bis(f, func() -> bool: return false, 0.2)
+				else:
+					w.waehlen("sonnenaufgang" if x == "auf" else "sonnenuntergang")
+					_frei_bis(f, func() -> bool: return w._wechsel < 0.0, 4.0)
+					_frei_bis(f, func() -> bool: return false, 6.0)
+				await _foto("tag_%s_%s%d" % [o.get_slice("@", 0).replace(".", "-"), x, _nr], false)
+				_nr += 1
+				f._auswahl_aus()
+				Eingabe.controller = false
+				continue
+			var g := deg_to_rad(float(x))
+			w._stand = g
+			var hin := w.tageszeit.richtung(clampf(g, 0.0, PI))
+			w._versetzen(w.ort, atan2(-hin.x, -hin.z) + (0.16 if not x.ends_with("+") else 2.6), -0.10)
+			_frei_bis(f, func() -> bool: return false, 0.05)
+			await _foto("tag_%s_%02d" % [o.get_slice("@", 0).replace(".", "-"), _nr], false)
+			_nr += 1
+		_haupt.menue()
+	_nr = 0
+	if not fotos.is_empty():
+		return
+	# Jeder Boden im Sonnensystem hat einen Tag, und die Sonne steht unten so hoch, wie man es von oben gesehen hat.
+	var lang := PackedStringArray()
+	for o: String in Erkundung.ORTE:
+		var liste: Array = Erkundung.ORTE[o]["koerper"]
+		if o == "sonne" or (liste[0][3] as Array).is_empty():
+			continue
+		var f := _frei_neu(o)
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 0.1)
+		for i in liste.size():
+			if (liste[i][3] as Array).is_empty() or i > 0 and o in ["erde"]:
+				continue
+			for seite: float in [0.35, 2.4]: # einmal auf der hellen, einmal auf der dunklen Seite
+				var k := w.koerper[i]
+				var s := w.himmel.sonne
+				var ab := s.rotated(s.cross(Vector3(0.3, 1.0, 0.2)).normalized(), seite)
+				w._versetzen((k["ort"] as Vector3) + ab * (float(k["radius"]) + 200.0), 0.0, 0.0)
+				_hinunter(f, i)
+				var gut := w.ebene == 0 and w.tageszeit != null
+				if gut:
+					gut = (w.tageszeit.sonne.y > 0.3) == (seite < 1.0) and (w.tageszeit.sonne.y < 0.0) == (seite > 1.0) and (w._sonnentag() != 0.0)
+					if seite < 1.0:
+						lang.append("%s %.1f" % [k["name"], w._sonnentag()])
+				if not gut:
+					_soll(false, "%s, %s: unten %s" % [o, k["name"], w.tageszeit.worte() if w.tageszeit != null else "nicht angekommen"])
+				w._hinauf()
+				_frei_bis(f, func() -> bool: return w._wechsel < 0.0, 3.0)
+				# Nach kurzer Zeit kommt man fast dort wieder heraus, wo man hineingeflogen ist.
+				if w._ab.angle_to(ab) > 0.25 and not Sonnensystem.KOMETEN.has(o):
+					_soll(false, "%s, %s: kommt %.0f Grad daneben heraus" % [o, k["name"], rad_to_deg(w._ab.angle_to(ab))])
+		_haupt.menue()
+	_soll(lang.size() >= 30, "%d Boeden, Stunden je Tag: %s" % [lang.size(), ", ".join(lang)])
+	# Uhr und Sonne laufen zusammen, auf dem Mond ab 2x so schnell wie auf der Erde.
+	for o: String in ["erde", "mond"]:
+		var f := _frei_neu(o)
+		var w: Erkundung = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 0.2)
+		_hinunter(f)
+		w._stand = 1.0
+		for stufe: int in [1, 6]:
+			w.zeitstufe = stufe
+			_frei_bis(f, func() -> bool: return false, 2.0)
+			var vorher := [w._stand, w._uhr]
+			_frei_bis(f, func() -> bool: return false, 2.0)
+			var grad: float = rad_to_deg(w._stand - vorher[0]) / 2.0
+			var soll := 0.6 * Erkundung.ZEITSTUFEN[stufe] * (24.0 / 708.7 if o == "mond" and stufe == 1 else 1.0)
+			_soll(absf(grad / soll - 1.0) < 0.05 and absf((w._uhr - vorher[1]) * 24.0 / absf(w._sonnentag()) * 180.0 / grad - 1.0) < 0.05, "%s bei %dx: die Sonne wandert %.2f Grad je Sekunde" % [o, Erkundung.ZEITSTUFEN[stufe], grad])
+		# Sonnenaufgang und Sonnenuntergang im Menue, im Flug und gelandet
+		for gelandet: bool in [false, true]:
+			if gelandet:
+				w._landung_beginnen()
+				_frei_bis(f, func() -> bool: return w.phase == Erkundung.GELANDET, 20.0)
+				_soll(w.phase == Erkundung.GELANDET and w.zeit_frei(), "%s: gelandet, die Zeit laesst sich stellen" % o)
+			for auf: bool in [true, false]:
+				var n := "sonnenaufgang" if auf else "sonnenuntergang"
+				_soll(w.wahl().any(func(x: Array) -> bool: return x[0] == n), "%s: %s steht im Menue" % [o, n])
+				var uhr := w._uhr
+				w.waehlen(n)
+				_frei_bis(f, func() -> bool: return w._wechsel < 0.0, 4.0)
+				var start := w.tageszeit.sonne.y
+				_frei_bis(f, func() -> bool: return false, 14.0)
+				var ende := w.tageszeit.sonne.y
+				var b := _haupt.stereo.global_basis
+				var vorn := Vector3(-b.z.x, 0, -b.z.z).normalized().dot(Vector3(w.tageszeit.sonne.x, 0, w.tageszeit.sonne.z).normalized())
+				_soll((start < 0.0 and ende > 0.05 if auf else start > 0.0 and ende < 0.0) and vorn > 0.8 and w._uhr > uhr, "%s %s: Sonne von %.2f nach %.2f, im Blick (%.2f), %s" % [o, n, start, ende, vorn, w.zeit_worte()])
+		_haupt.menue()
+	# Das Licht wird in jedem Bild neu gestellt, das muss schnell gehen.
+	var fm := _frei_neu("mars")
+	_frei_bis(fm, func() -> bool: return false, 0.2)
+	_hinunter(fm)
+	var t0 := Time.get_ticks_usec()
+	for i in 1000:
+		fm._erkunden.tageszeit.stellen(i * 0.006, 200.0)
+	var ms := (Time.get_ticks_usec() - t0) / 1e6
+	_soll(ms < 0.3, "Licht stellen kostet %.3f ms je Bild" % ms)
+	_haupt.menue()
+	# Wo ein Planet seinem Stern immer dieselbe Seite zeigt, bleibt die Sonne stehen.
+	var f := _frei_neu("barnard_d")
+	var w: Erkundung = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 0.2)
+	_hinunter(f)
+	var stand := w._stand
+	w.zeitstufe = 11
+	_frei_bis(f, func() -> bool: return false, 2.0)
+	_soll(w._sonnentag() == 0.0 and w._stand == stand and not w.wahl().any(func(x: Array) -> bool: return x[0] == "sonnenaufgang"), "Barnard d: die Sonne steht still")
+	_haupt.menue()
+
+
 func _umlaufkarte(fotos: PackedStringArray) -> void:
 	print("Umlaufbahnen")
 	for o in fotos:
@@ -3131,8 +3270,10 @@ func _zeitlauf(orte: PackedStringArray) -> void:
 	_soll((w.ort - (w.koerper[0]["ort"] as Vector3)).distance_to(weg) < 5.0, "Das Schiff kreist mit dem Enceladus mit (%.1f m daneben)" % (w.ort - (w.koerper[0]["ort"] as Vector3)).distance_to(weg))
 	w.waehlen("hinab:0")
 	_frei_bis(f, func() -> bool: return w.ebene >= 0 and w._wechsel < 0.0, 20.0)
+	_soll(w.zeitstufe == Erkundung.NORMAL, "Nach dem Hinabfliegen laeuft die Zeit normal")
 	_kreuz(f, 19)
-	_soll(w.zeitstufe == Erkundung.NORMAL and f._zeit.text == "", "Ueber dem Boden laeuft die Zeit normal")
+	_frei_bis(f, func() -> bool: return false, 0.3)
+	_soll(w.zeitstufe == Erkundung.NORMAL + 1 and f._zeit.text.begins_with("Zeit:  2x"), "Auch ueber dem Boden laesst sich die Zeit stellen: %s" % f._zeit.text)
 	w.waehlen("hinauf")
 	_frei_bis(f, func() -> bool: return w.ebene < 0 and w._wechsel < 0.0, 20.0)
 	_soll(w._ueber(w.koerper[0], w.ort) > 0.0 and w._mit == 0, "Wieder oben beim Enceladus")

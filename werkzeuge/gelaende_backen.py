@@ -3,7 +3,12 @@
 Licht, Schatten und Farben stecken fertig in der Karte. Die Sonnenrichtungen muessen zu skripte/flug/himmel.gd passen.
 
 Ergebnis je Landschaft: grafik/gelaende_NAME.jpg und ROH/NAME.gel (Hoehen alle 10 m), daraus baut
-werkzeuge/gelaende_bauen.gd die Netze.   Aufruf: gelaende_backen.py ROHORDNER [NAME ...]   (braucht scipy)"""
+werkzeuge/gelaende_bauen.gd die Netze.   Aufruf: gelaende_backen.py ROHORDNER [NAME ...]   (braucht scipy)
+
+Im freien Flug wandert die Sonne. Dafuer gibt es zusaetzlich grafik/grund_NAME.jpg (Farbe ohne Licht) und grafik/licht_NAME.png:
+Rot und Gruen sagen, wie hoch die Sonne morgens und abends stehen muss, damit sie diese Stelle trifft (Wurzel aus Winkel / 90 Grad),
+Blau und Alpha, wie stark der Boden zum Aufgangspunkt und zum hoechsten Punkt der Bahn geneigt ist. Die Bahnen (WEGE) stehen auch in
+skripte/flug/tageszeit.gd."""
 import sys
 
 import numpy as np
@@ -12,6 +17,14 @@ from scipy import ndimage as nd
 
 roh = sys.argv[1]
 RASTER = 10.0
+# Aufgang (Grad, 0 = vorn, rechts herum), Seite, zu der die Bahn kippt, und ihre groesste Hoehe. Alle gehen durch die Sonne, mit der die Karte gerechnet ist.
+WEGE = {"mond": (-39.56, -1, 62), "mars": (156.93, -1, 62), "jupiter": (-49.75, -1, 62), "merkur": (55.08, 1, 62), "enceladus": (-115.38, -1, 62),
+        "pluto": (-109.31, -1, 62), "venusboden": (-22.79, -1, 72), "erde": (-37.08, -1, 62)}
+
+
+def bahn(name):
+    a, seite, hoch = WEGE[name]; a = np.radians(a); b = a + seite * np.pi / 2; t = np.radians(hoch)
+    return np.array([np.sin(a), 0, -np.cos(a)]), np.array([np.sin(b) * np.cos(t), np.sin(t), -np.cos(b) * np.cos(t)])
 
 
 def srgb(f):
@@ -77,6 +90,32 @@ class Land:
             ao *= np.clip(1 + k * (h - nd.gaussian_filter(h, w_ / s.je, mode="wrap")) / w_ * 2.4, .35, 1.12)
         return lam * sch, ao, n
 
+    def grund(s, name, farbe, guete=88):
+        Image.fromarray(srgb(farbe)).save(f"grafik/grund_{name}.jpg", quality=guete)
+
+    def tageslauf(s, name, h, weit):
+        """Ab welchem Winkel der Bahn die Sonne jede Stelle morgens und abends erreicht, halb so fein wie die Karte."""
+        aufgang, oben = bahn(name)
+        h = (h[::2, ::2] + h[1::2, ::2] + h[::2, 1::2] + h[1::2, 1::2]) / 4; je = s.je * 2
+        dz, dx = [(np.roll(h, -1, a) - np.roll(h, 1, a)) / (2 * je) for a in (0, 1)]
+        n = np.stack([-dx, np.ones_like(h), -dz], 2); n /= np.linalg.norm(n, axis=2, keepdims=True)
+        winkel = np.radians([0, 1, 2, 3.5, 5, 7, 9.5, 12, 15, 18, 22, 26, 31, 36, 42, 49, 57, 66, 77, 90]); r = []
+        for vor in (1, -1):
+            ab = np.zeros_like(h); davor = None
+            for i, w in enumerate(winkel):
+                so = aufgang * vor * np.cos(w) + oben * np.sin(w); flach = np.hypot(so[0], so[2])
+                rx, rz, st = so[0] / flach, so[2] / flach, so[1] / flach; frei = np.ones_like(h) * 9; d = je * 1.2
+                while d < weit and d * st < np.ptp(h):
+                    o = nd.shift(h, (-rz * d / je, -rx * d / je), order=1, mode="grid-wrap")
+                    frei = np.minimum(frei, st - (o - h) / d); d *= 1.07; d += je * .5
+                if davor is not None:                    # Zwischen zwei Winkeln liegt der Durchgang dort, wo frei gerade 0 wird.
+                    t = np.clip(-davor / np.maximum(frei - davor, 1e-6), 0, 1)
+                    ab = np.where((davor < 0) & (frei >= 0), winkel[i - 1] + t * (w - winkel[i - 1]), np.where(frei < 0, w, ab))
+                davor = frei
+            r.append(np.sqrt(ab / (np.pi / 2)))
+        b = np.stack([r[0], r[1], n @ aufgang * .5 + .5, n @ oben * .5 + .5], 2)
+        Image.fromarray((np.clip(b, 0, 1) * 255 + .5).astype(np.uint8), "RGBA").save(f"grafik/licht_{name}.png", optimize=True)
+
     def speichern(s, name, h, farbe, guete=88):
         Image.fromarray(srgb(farbe)).save(f"grafik/gelaende_{name}.jpg", quality=guete)
         g = nd.gaussian_filter(h, RASTER / s.je * .35, mode="wrap")
@@ -99,6 +138,7 @@ def bauen_mond():
     ton = .30 + .030 * l.rauschen(500, 30) + .012 * l.rauschen(30, 3, 1.2) + .055 * np.clip(hell, 0, 1.6)
     ton += .05 * stufe(1 - n[..., 1], .10, .35)
     f = np.clip(ton, .1, .6)[..., None] * (li[..., None] * np.array([1.55, 1.48, 1.38]) * 1.35 + (.030 * ao)[..., None] * np.array([.8, 1., 1.5]))
+    l.grund("mond", np.clip(ton, .1, .6)[..., None] * np.ones(3) * ao[..., None] ** .6); l.tageslauf("mond", h, 900)
     l.speichern("mond", h, f * ao[..., None] ** .5)
 
 
@@ -127,6 +167,7 @@ def bauen_mars():
     alb = sand * (1 - steil) + fels * steil
     alb = alb * (1 + .05 * l.rauschen(16, 3, 1.1) + .10 * np.clip(hell, 0, 1))[..., None]
     f = alb * (li[..., None] * np.array([1.75, 1.55, 1.30]) + (.34 * ao)[..., None] * np.array([1.0, .74, .58]))
+    l.grund("mars", alb * ao[..., None] ** .8); l.tageslauf("mars", h, 800)
     l.speichern("mars", h, f * ao[..., None] ** .6)
 
 
@@ -149,6 +190,9 @@ def wolken(name, dunkel, hell, tief, sonne, schatten, guete=90):
     alb += np.array(tief) * stufe(-grob, .8, 1.8)[..., None]
     durch = stufe(ball, -.5, 1.6)[..., None]
     f = alb * (li[..., None] * np.array(sonne) * 1.05 + (.24 + .16 * durch) * ao[..., None] * np.array(schatten))
+    l.grund(name, alb * ao[..., None] ** .4 * (.9 + .2 * durch), guete)
+    if name == "jupiter":
+        l.tageslauf(name, h, 1100)
     l.speichern(name, h, f, guete)
 
 
@@ -186,6 +230,7 @@ def bauen_merkur():
     ton = .27 + .024 * l.rauschen(500, 30) + .012 * l.rauschen(30, 3, 1.2) + .085 * np.clip(hell, 0, 1.6)
     steil = stufe(1 - n[..., 1], .10, .40); ton = ton * (1 - .18 * steil) + .03 * steil * l.rauschen(24, 4, 1.2)
     f = np.clip(ton, .08, .6)[..., None] * np.array([1.08, .98, .86]) * (li[..., None] * np.array([2.7, 2.42, 2.0]) * 1.5 + (.055 * ao)[..., None] * np.array([.75, .95, 1.6]))
+    l.grund("merkur", np.clip(ton, .08, .6)[..., None] * np.array([1.08, .98, .86]) * ao[..., None] ** .6); l.tageslauf("merkur", h, 1000)
     l.speichern("merkur", h, f * ao[..., None] ** .5)
 
 
@@ -223,6 +268,7 @@ def bauen_enceladus():
     alb = np.array([.80, .84, .88]) * (1 + .035 * l.rauschen(300, 20) + .03 * l.rauschen(14, 3, 1.1))[..., None]
     alb = alb * (1 - blau[..., None]) + np.array([.16, .52, .68]) * blau[..., None]
     f = alb * (li[..., None] * np.array([1.18, 1.12, 1.02]) + (.19 * ao)[..., None] * np.array([.62, .92, 1.40]) + (.10 * blau * ao)[..., None] * np.array([.2, .9, 1.3]))
+    l.grund("enceladus", alb * (1 + blau[..., None] * np.array([.03, .15, .2])) * ao[..., None] ** .65); l.tageslauf("enceladus", h, 800)
     l.speichern("enceladus", h, f * ao[..., None] ** .5)
 
 
@@ -246,6 +292,7 @@ def bauen_pluto():
     fels = grau * (1 - st) + rot * st; fels = fels * (1 + .08 * l.rauschen(20, 3, 1.2))[..., None]
     b = stufe(berg, .05, .5)[..., None]; alb = eis * (1 - b) + fels * b
     f = alb * (li[..., None] * np.array([1.16, 1.06, .96]) + (.10 * ao)[..., None] * np.array([.55, .78, 1.45]))
+    l.grund("pluto", alb * ao[..., None] ** .6); l.tageslauf("pluto", h, 900)
     l.speichern("pluto", h, f * ao[..., None] ** .5)
 
 
@@ -269,6 +316,8 @@ def bauen_venusboden():
     f = alb * ((.5 + .5 * li)[..., None] * np.array([2.3, 1.30, .60]) * (ao ** .8)[..., None] + schein[..., None] * np.array([2.6, .62, .08]))
     kruste = .62 + .38 * stufe(l.rauschen(26, 4, 1.4), -.9, .5)
     f = f * (1 - glut[..., None]) + (glut * kruste)[..., None] * np.array([1.0, .34, .035]) * 1.15 + (glut ** 3 * kruste ** 4)[..., None] * np.array([.2, .30, .06])
+    eigen = (schein[..., None] * alb * np.array([2.6, .62, .08])) * (1 - glut[..., None]) + f * glut[..., None]   # leuchtet von selbst
+    l.grund("venusboden", alb * (ao ** .8)[..., None] * (1 - glut[..., None]) + eigen); l.tageslauf("venusboden", h, 900)
     l.speichern("venusboden", h, f)
 
 
@@ -298,6 +347,7 @@ def bauen_erde():
     meer = meer * (.55 + .45 * li / li[see].max())[..., None] * (1 + .10 * l.rauschen(30, 5, 1.2, (1.0, .45)) + .05 * l.rauschen(200, 30))[..., None] * 1.25
     gischt = (stufe(hoch, -1.1, -.15) * (.55 + .45 * np.clip(l.rauschen(24, 4, 1.2), -1, 1)))[..., None]; meer = meer * (1 - gischt * .7) + np.array([.62, .72, .74]) * gischt * .7
     f = np.where(see[..., None], meer, f)
+    l.grund("erde", np.where(see[..., None], meer / (.55 + .45 * li / li[see].max())[..., None] / 1.19, alb * ao[..., None] ** .7)); l.tageslauf("erde", h, 900)
     l.speichern("erde", h - 60, f)
 
 

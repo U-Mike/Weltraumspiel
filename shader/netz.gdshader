@@ -25,7 +25,7 @@ void vertex() {
 	float glanz = step(0.25, COLOR.a) * matt;
 	float rand = 1.0 - max(dot(n, v), 0.0);
 	s_ = dot(n, sonne);
-	float sp = pow(max(dot(n, normalize(sonne + v)), 0.0), 38.0) * step(0.0, s_);
+	float sp = pow(max(dot(n, normalize(sonne + v)), 0.0), 38.0) * step(0.0, s_) * min(sonnenlicht.g, 1.0);
 	sonnig = f * sonnenlicht * matt;
 	grund = f * mix(vec3(glut * 1.6), scheinfarbe * max(dot(n, erdschein) * 0.6 + 0.4, 0.0) + streulicht, matt);
 	zusatz = glanz * (vec3(1.0, 0.95, 0.85) * sp * 0.55 + vec3(0.05, 0.09, 0.15) * rand * rand * rand)

@@ -143,6 +143,11 @@ var zeitstufe := NORMAL
 var _zeitfaktor := Himmel.ZEITRAFFER
 ## Die Uhr im Spiel als Julianischer Tag, beginnt mit diesem Augenblick. Danach richten sich Erddrehung, Monde und Finsternisse.
 var _uhr := 0.0
+## Tag und Nacht auf dem Boden: Winkel der Sonne auf ihrer Bahn, jetzt und beim Hinabfliegen
+var tageszeit: Tageszeit
+var _stand := 0.0
+var _stand_ab := 0.0
+var _stand_von_oben := false
 ## Fuer diesen Tag stehen die Planeten da. Folgt der Uhr, wartet aber, solange das Schiff bei normaler Zeit fliegt.
 var _tag := 0.0
 var _tag_rest := 0.0
@@ -454,7 +459,7 @@ func _warp_bauen() -> void:
 
 ## Jeden Shader, der spaeter irgendwo vorkommt, schon beim Laden uebersetzen lassen.
 func _shader_vorwaermen() -> void:
-	for s: String in ["boden", "dom", "planet", "luft", "erde", "mond", "saturn", "saturnringe", "saturnringe_fern", "kartenring", "stern", "nebel", "loch", "galaxie", "galaxiekern", "sterne_loch", "fontaene", "netz", "brocken", "milchstrasse", "sterne"]:
+	for s: String in ["boden", "dom", "tagboden", "tagdom", "planet", "luft", "erde", "mond", "saturn", "saturnringe", "saturnringe_fern", "kartenring", "stern", "nebel", "loch", "galaxie", "galaxiekern", "sterne_loch", "fontaene", "netz", "brocken", "milchstrasse", "sterne"]:
 		var k := Himmel._koerper(QuadMesh.new(), s, {}, Vector3.ZERO, self)
 		k.visible = false
 		_spaeter_dabei(k)
@@ -668,7 +673,11 @@ func _pfade(boden: String) -> Array[String]:
 	var b: Dictionary = boden_werte(boden)
 	var g: String = b.get("gelaende", boden)
 	var w: Dictionary = Gelaende.werte_fuer(g)
-	var p: Array[String] = ["res://netze/gelaende_%s.res" % w.get("netz", g), "res://grafik/gelaende_%s.jpg" % w.get("bild", g)]
+	var p: Array[String] = ["res://netze/gelaende_%s.res" % w.get("netz", g)]
+	p.append_array(Gelaende.bilder(g, w, true))
+	var himmel_: Dictionary = Himmel.werte(b["himmel"])
+	if himmel_.get("system", "sonne") != "sonne" and himmel_.has("dom"): # Nachts sieht man auch durch die Luft die Sterne.
+		p.append("res://netze/sterne_%s.res" % Sterne.sternbild(himmel_["system"]))
 	for f: Array in b.get("funde", []):
 		p.append("res://netze/%s.res" % f[0])
 	return p + _bilder(b["himmel"])
@@ -698,7 +707,8 @@ func _bauen_schritt() -> void:
 	_zu_bauen.pop_front()
 	var b: Dictionary = boden_werte(id)
 	var g: String = b.get("gelaende", id)
-	var netz := Gelaende.new(g, Gelaende.werte_fuer(g))
+	var werte := Gelaende.werte_fuer(g)
+	var netz := Gelaende.new(g, werte, true)
 	add_child(netz)
 	var wo: Vector2 = b.get("wo", Vector2(1240, 1500))
 	netz.folgen(Vector3(wo.x, 0, wo.y))
@@ -707,7 +717,8 @@ func _bauen_schritt() -> void:
 	netz.visible = false
 	for f in liste:
 		f[0].visible = false
-	_boden_lager[id] = {"gelaende": netz, "himmel": h, "funde": liste}
+	var zeit_ := Tageszeit.new(h, netz, werte.get("netz", g), werte.get("bild", g), liste)
+	_boden_lager[id] = {"gelaende": netz, "himmel": h, "funde": liste, "zeit": zeit_}
 	_aufwaermen_boden.append(netz)
 	_aufwaermen_boden.append(h)
 	for f in liste:
@@ -767,6 +778,9 @@ func wahl() -> Array[Array]:
 			w.append([x[0], x[1], "%s     %s" % [datum(_finsternis_am(x[2]), 7), x[3]]])
 	if not fern and phase == FLUG and ebene < 0 and Sonnensystem.KOMETEN.has(platz):
 		w.append(["sonnennaehe", "Nächste Sonnennähe", "%s     Dann ist der Schweif am längsten" % datum(Sonnensystem.sonnennaehe(platz, _uhr + 0.5), 7)])
+	if ebene >= 0 and tageszeit != null and _sonnentag() != 0.0:
+		w.append(["sonnenaufgang", "Sonnenaufgang", "Ein Tag dauert hier %s" % _tageslaenge()])
+		w.append(["sonnenuntergang", "Sonnenuntergang", "Ein Tag dauert hier %s" % _tageslaenge()])
 	if Eingabe.controller: # Die Karten der Sterne liegen auf RB. B oeffnet hier keine Pause, darum steht sie in dieser Liste.
 		w.append(["pause", "Pause und Einstellungen", "Ansicht wechseln, Einstellungen, Flug verlassen"])
 	else:
@@ -775,6 +789,11 @@ func wahl() -> Array[Array]:
 		w.append(["sterne", "Sternkarte", "%d echte Sterne, %d Nebel und ein Schwarzes Loch" % [Sterne.STERNE.size(), Sterne.WUNDER.size() - 1]])
 		w.append(["milchstrasse", "Karte der Milchstraße", "Hunderttausende Sterne zum Entdecken"])
 	return w
+
+
+func _tageslaenge() -> String:
+	var h := absf(_sonnentag())
+	return "%d Stunden" % roundi(h) if h < 72.0 else "%d Erdentage" % roundi(h / 24.0)
 
 
 ## Alle anderen Sterne, Nebel und das Schwarze Loch, die naechsten zuerst. Zuletzt der Aussichtspunkt ueber der Milchstrasse.
@@ -928,6 +947,7 @@ func waehlen(id: String) -> void:
 		"hinab": _hinab(int(t[1]), 0)
 		"sonnenfinsternis", "mondfinsternis": _zur_finsternis(t[0] == "sonnenfinsternis")
 		"sonnennaehe": _zur_sonnennaehe()
+		"sonnenaufgang", "sonnenuntergang": _zur_sonne(t[0] == "sonnenaufgang")
 		"sterne": sternliste = true
 		"milchstrasse": galaxiekarte = true
 		"umlauf": umlauf = Umlaufkarte.moeglich(self)[0]
@@ -950,6 +970,7 @@ func _hinab(i: int, tiefe: int) -> void:
 	var k := koerper[i]
 	if ebene < 0:
 		_ab = (ort - (k["ort"] as Vector3)).normalized()
+		_stand_von_oben = true
 	zeit_normal()
 	_warten_auf = k["ebenen"][tiefe]
 	if _warten_auf in _zu_bauen: # Vordraengeln: Laedt noch etwas von einem anderen Ort, soll das hier nicht darauf warten.
@@ -995,6 +1016,11 @@ func _unten_ankommen(i: int, tiefe: int) -> void:
 	_im_ring = false
 	gelaende = l["gelaende"]
 	gelaende.visible = true
+	tageszeit = l["zeit"]
+	if _stand_von_oben:
+		_stand = _stand_hier()
+		_stand_ab = _stand
+		_stand_von_oben = false
 	_funde = l["funde"]
 	if b.get("duesen", false) and system.aktiv(platz) < 0.1:
 		_funde = [] # So weit weg von der Sonne verdampft nichts.
@@ -1003,6 +1029,7 @@ func _unten_ankommen(i: int, tiefe: int) -> void:
 	_versetzen(Vector3(wo.x, maxf(EINFLUG, gelaende.gipfel(wo.x, wo.y, 60.0) + 90.0), wo.y), 0.0, -0.16 if gas >= 0.0 else 0.10)
 	phase = FLUG
 	_tief_gesagt = false
+	_licht_stellen()
 	print("UNTEN %s" % id)
 
 
@@ -1010,6 +1037,7 @@ func _boden_weg() -> void:
 	if gelaende != null:
 		gelaende.visible = false
 		gelaende = null
+	tageszeit = null
 	boden_weich = false
 	for f in _funde:
 		f[0].visible = false
@@ -1017,7 +1045,7 @@ func _boden_weg() -> void:
 
 
 func _hinauf() -> void:
-	var k := koerper[unter]
+	zeit_normal()
 	if ebene > 0:
 		# Aus der Tiefe erst wieder ueber die Wolken.
 		_unten_ankommen(unter, ebene - 1)
@@ -1026,7 +1054,15 @@ func _hinauf() -> void:
 	ebene = -1
 	_schau_a = 0.0
 	Klang.triebwerk(ton())
+	# Unten ist Zeit vergangen: Der Boden hat sich mit seinem Planeten weitergedreht, und die Monde stehen anderswo.
+	var gedreht := _stand - _stand_ab
+	_tag = _uhr
+	system.stellen(_tag)
 	_himmel_tauschen(_himmel_fuer(platz))
+	_dreh = system.lage(platz, himmel.sonne)
+	koerper = _koerper_lesen(platz)
+	_ab = _ab.rotated(_drehachse(), gedreht * signf(_sonnentag()))
+	var k := koerper[unter]
 	wegweiser.ferne(1.0)
 	_im_ring = true
 	var r: float = k["radius"]
@@ -1416,9 +1452,9 @@ func _ablauf(delta: float) -> void:
 
 # ---------------------------------------------------------------- Zeit
 
-## Kann man gerade an der Zeit drehen? Auf dem Boden und im Warp laeuft sie immer normal.
+## Kann man gerade an der Zeit drehen? Im Warp, beim Landen und beim Abheben laeuft sie immer normal.
 func zeit_frei() -> bool:
-	return phase == FLUG and ebene < 0 and _wechsel < 0.0
+	return phase in [FLUG, GELANDET] and _wechsel < 0.0
 
 
 ## 1 = eine Stufe schneller, -1 = langsamer. false: es geht nicht weiter.
@@ -1432,7 +1468,9 @@ func zeit_schalten(r: int) -> bool:
 
 ## Wie viel von der Sonne zu sehen ist. Hinter einem Planeten oder Mond blendet sie nicht.
 func sonne_frei() -> float:
-	if fern or ebene >= 0:
+	if ebene >= 0 and tageszeit != null:
+		return tageszeit.blendet
+	if fern:
 		return 1.0
 	var frei := 1.0
 	for k in koerper:
@@ -1448,12 +1486,14 @@ func zeit_normal() -> void:
 
 ## Spielsekunden je Sekunde in der eingestellten Stufe
 func zeit_soll() -> float:
+	if ebene >= 0: # Auf dem Mond dauert ein Tag vier Wochen. Ab 2x vergeht er dort so schnell wie auf der Erde.
+		return (ZEITSTUFEN[zeitstufe] * Himmel.ZEITRAFFER * (maxf(absf(_sonnentag()) / 24.0, 1.0) if zeitstufe > NORMAL else 1.0)) if zeitstufe > 0 else 1.0
 	# Unsere Planeten brauchen Monate bis Jahrhunderte fuer eine Runde. Bei der Sonne laeuft die Zeit darum ab 2x noch viel schneller.
 	return ZEITSTUFEN[zeitstufe] * Himmel.ZEITRAFFER * (BEI_DER_SONNE if zeitstufe > NORMAL and am_stern and platz == "sonne" else 1.0) if zeitstufe > 0 else 1.0
 
 
 func zeit_worte() -> String:
-	return "Zeit:  %s     %s" % ["%dx" % ZEITSTUFEN[zeitstufe] if zeitstufe > 0 else "Echtzeit", datum(_uhr, zeitstufe)] if zeit_frei() else ""
+	return "Zeit:  %s     %s" % ["%dx" % ZEITSTUFEN[zeitstufe] if zeitstufe > 0 else "Echtzeit", datum(_uhr, zeitstufe) if ebene < 0 or tageszeit == null else tageszeit.worte()] if zeit_frei() else ""
 
 
 ## Datum und Uhrzeit, wie sie hier auf der Uhr stehen. Je schneller die Zeit laeuft, desto weniger Ziffern.
@@ -1490,6 +1530,9 @@ static func _sommer(unix: float) -> bool:
 
 ## Laesst die Zeit laufen: Planeten drehen sich, Monde kreisen, und alle Planeten ruecken auf ihrer Bahn um die Sonne weiter.
 func _zeit_schritt(delta: float) -> void:
+	if ebene >= 0 and tageszeit != null:
+		_boden_zeit(delta)
+		return
 	if not zeit_frei():
 		_zeitfaktor = Himmel.ZEITRAFFER
 		himmel.drehen(delta * _zeitfaktor / 3600.0, delta)
@@ -1520,6 +1563,83 @@ func _zeit_schritt(delta: float) -> void:
 	if absf(_tag - system.tag) > (0.0 if system.stern != "sonne" else (0.004 if zeitstufe <= NORMAL else 0.02)):
 		_planeten_stellen(_tag_rest)
 		_tag_rest = 0.0
+
+
+## Auf dem Boden wandert die Sonne. Die Uhr laeuft mit, die Monde und Planeten ruecken erst beim Aufsteigen nach.
+func _boden_zeit(delta: float) -> void:
+	var soll := zeit_soll() if zeit_frei() else Himmel.ZEITRAFFER
+	_zeitfaktor = exp(lerpf(log(_zeitfaktor), log(soll), 1.0 - exp(-5.0 * delta)))
+	var stunden := delta * _zeitfaktor / 3600.0
+	var tag := absf(_sonnentag())
+	himmel.drehen(stunden, delta)
+	if zeitstufe > 0:
+		_uhr += stunden / 24.0
+	else: # Zurueck zu jetzt: Uhr und Sonne springen gemeinsam.
+		var weit := Sonnensystem.jetzt() - _uhr
+		stunden = (weit * (1.0 - exp(-3.0 * delta)) if absf(weit) < 1.0 and absf(weit) > 1e-5 else weit) * 24.0
+		_uhr += stunden / 24.0
+	if tag > 0.0:
+		_stand += TAU * stunden / tag
+	_licht_stellen()
+
+
+func _licht_stellen() -> void:
+	tageszeit.stellen(_stand, ort.y - gelaende.mittel)
+
+
+## So viele Stunden dauert hier ein Tag von Mittag bis Mittag. Unter 0: Die Sonne geht im Westen auf. 0: Immer dieselbe Seite liegt im Licht.
+func _sonnentag() -> float:
+	var art: String = orts_werte(platz)["himmel"]
+	var k := koerper[unter]
+	if k.has("mond"):
+		if art == "erde":
+			return 708.7
+		return 24.0 * 360.0 / absf(float(Mondbahn.MONDE[Himmel.MONDE[art][k["mond"]][2]][3]))
+	art = art if Himmel.STUNDEN.has(art) else (k["name"] as String).to_lower() # Ceres steht im Himmel des Asteroidenguertels.
+	return float(Himmel.STUNDEN[art]) if Himmel.STUNDEN.has(art) else Himmel.stunden(Himmel.werte(orts_werte(platz)["himmel"]))
+
+
+## Achse, um die sich der Boden unter dem Schiff dreht
+func _drehachse() -> Vector3:
+	var art: String = orts_werte(platz)["himmel"]
+	if koerper[unter].has("mond"):
+		return Himmel.mondachse(art, koerper[unter]["mond"], _uhr, _sicht(platz))
+	return Himmel.achse(art, _sicht(platz))
+
+
+## Wie hoch steht die Sonne dort, wo das Schiff hinabgeflogen ist? Auf der hellen Seite ist Tag, auf der dunklen Nacht.
+func _stand_hier() -> float:
+	var s := (_himmel_fuer(platz)).sonne
+	var a := _drehachse()
+	var richtung := 1.0 if _sonnentag() >= 0.0 else -1.0
+	var u := _ab - a * _ab.dot(a)
+	var v := s - a * s.dot(a)
+	return tageszeit.winkel_fuer(_ab.dot(s), v.signed_angle_to(u, a) * richtung < 0.0)
+
+
+## Stellt die Uhr kurz vor den naechsten Sonnenaufgang oder Sonnenuntergang und dreht den Blick zur Sonne.
+func _zur_sonne(auf: bool) -> void:
+	if _wechsel >= 0.0:
+		return
+	_wechseln(func() -> void:
+		var ziel := deg_to_rad(-4.0 if auf else 175.0)
+		var vor := fposmod(ziel - _stand, TAU)
+		_stand += vor
+		_uhr += vor / TAU * absf(_sonnentag()) / 24.0
+		zeitstufe = NORMAL if absf(_sonnentag()) < 40.0 else NORMAL + 1 # Sie braucht dann rund zehn Sekunden.
+		var hin := tageszeit.richtung(deg_to_rad(3.0 if auf else 177.0))
+		var gier := atan2(-hin.x, -hin.z)
+		if phase == GELANDET:
+			_schau = Vector2(wrapf(gier - _gier + 0.35, -PI, PI), 0.02)
+			_schau_ruht = -60.0 # So lange bleibt der Blick dort.
+		else:
+			# Kein Berg soll davor stehen.
+			var hoch := ort.y
+			for i in range(1, 25):
+				hoch = maxf(hoch, gelaende.hoehe(ort.x + hin.x * i * 60.0, ort.z + hin.z * i * 60.0) + 24.0)
+			_versetzen(Vector3(ort.x, hoch, ort.z), gier + 0.24, -0.15)
+		_licht_stellen())
+	print("SONNE %s %s" % ["AUF" if auf else "UNTER", boden_id()])
 
 
 ## In Echtzeit gilt die Uhr des Geraets. Ist die Uhr im Spiel nur etwas vorgelaufen, gleitet sie zurueck, sonst springt sie.

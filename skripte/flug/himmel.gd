@@ -803,8 +803,47 @@ func leuchten() -> void:
 	RenderingServer.global_shader_parameter_set("scheinfarbe", _schein[1])
 	RenderingServer.global_shader_parameter_set("stein_a", _schein[2])
 	RenderingServer.global_shader_parameter_set("stein_b", _schein[3])
+	RenderingServer.global_shader_parameter_set("sonnenlicht", _sonnenlicht())
+
+
+func _sonnenlicht() -> Vector3:
 	var l: Color = werte(art).get("licht", Color.BLACK)
-	RenderingServer.global_shader_parameter_set("sonnenlicht", Vector3(1.45, 1.36, 1.24) if l == Color.BLACK else (Vector3.ONE * 0.4 + Vector3(l.r, l.g, l.b) * 0.6) * 1.45)
+	return Vector3(1.45, 1.36, 1.24) if l == Color.BLACK else (Vector3.ONE * 0.4 + Vector3(l.r, l.g, l.b) * 0.6) * 1.45
+
+
+## Fuer den Boden im freien Flug: Hier wird es Tag und Nacht (tageszeit.gd). Welten mit Luft bekommen dafuer Sterne hinter ihren
+## Himmel, zurueck kommt sein Material. null: keine Luft, der Himmel ist immer schwarz.
+func mit_tageszeit() -> ShaderMaterial:
+	if not werte(art).has("dom"):
+		return null
+	for k in get_children():
+		if k is MeshInstance3D and ((k as MeshInstance3D).material_override as ShaderMaterial).shader.resource_path.ends_with("dom.gdshader"):
+			_sterne()
+			_fern.visible = false
+			var m := material("tagdom")
+			m.render_priority = -18 # Nach den Sternen, aber vor der Sonne
+			(k as MeshInstance3D).material_override = m
+			return m
+	return null
+
+
+## Stellt Schiff, Brocken und Landschaft ins Licht dieser Tageszeit.
+func tag_licht(richtung: Vector3, staerke: Vector3, rest: Vector3) -> void:
+	sonne = richtung
+	RenderingServer.global_shader_parameter_set("sonne", sonne)
+	RenderingServer.global_shader_parameter_set("sonnenlicht", _sonnenlicht() * staerke)
+	RenderingServer.global_shader_parameter_set("scheinfarbe", (_schein[1] as Vector3) * rest)
+
+
+func sonnenscheibe(richtung: Vector3, farbe: Vector3, staerke: float, strahlen: float) -> void:
+	sonnenfleck.visible = staerke > 0.0
+	sonnenfleck.position = richtung * 6500.0
+	var l: Color = werte(art).get("licht", Color(1.0, 0.84, 0.62))
+	var m := sonnenfleck.material_override as ShaderMaterial
+	m.set_shader_parameter("farbe", Color(l.r * farbe.x, l.g * farbe.y, l.b * farbe.z))
+	m.set_shader_parameter("staerke", staerke)
+	m.set_shader_parameter("strahlen", strahlen)
+	m.set_shader_parameter("weiss", 0.25 + 0.55 * strahlen)
 
 
 ## Fuer den freien Flug. Sterne und Sonne bleiben an ihrem Platz, auch wenn dieser Knoten verkleinert wird (siehe ziehen).

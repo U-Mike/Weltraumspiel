@@ -42,6 +42,10 @@ const WERTE := {
 var name_ := ""
 var material: ShaderMaterial
 var kruemmung := 0.0
+## Bis hierher reicht der Boden, dahinter faellt er ab.
+var sichtweite := 950.0
+## Mittlere Hoehe
+var mittel := 0.0
 var _nx := 0
 var _nz := 0
 var _hoehen := PackedFloat32Array()
@@ -57,20 +61,30 @@ static func werte_fuer(n: String) -> Dictionary:
 	return WERTE[n] if WERTE.has(n) else Sterne.gelaende(n)
 
 
-func _init(name__: String, werte := {}) -> void:
+## tag: im freien Flug wandert die Sonne (tageszeit.gd), sonst steckt ihr Licht fest in der Karte.
+func _init(name__: String, werte := {}, tag := false) -> void:
 	name_ = name__
 	kruemmung = werte.get("kruemmung", 0.0)
+	sichtweite = (werte.get("rand", Vector2(950.0, 1250.0)) as Vector2).x
 	_netze = load("res://netze/gelaende_%s.res" % werte.get("netz", name_))
 	_nx = _netze.get_meta("breite")
 	_nz = _netze.get_meta("laenge")
 	_hoehen = _netze.get_meta("hoehen")
+	for i in range(0, _hoehen.size(), 97):
+		mittel += _hoehen[i] * 97.0 / _hoehen.size()
 	_fx = roundi(_nx * RASTER / FELD)
 	_fz = roundi(_nz * RASTER / FELD)
-	var w := {"karte": load("res://grafik/gelaende_%s.jpg" % werte.get("bild", name_)), "korn": load("res://grafik/oberflaeche.png"), "groesse": Vector2(_nx, _nz) * RASTER}
+	var w := {"korn": load("res://grafik/oberflaeche.png"), "groesse": Vector2(_nx, _nz) * RASTER}
+	for p: String in bilder(name_, werte, tag):
+		w["karte" if not tag else "licht" if p.contains("/licht_") else "grund"] = load(p)
 	w.merge(werte, true)
 	w.erase("netz")
 	w.erase("bild")
-	material = Himmel.material("boden", w)
+	if tag:
+		w.erase("dunstfarbe") # Der Dunst hat dann die Farbe des Himmels dahinter.
+		w["glut"] = 1.0 if werte.get("bild", name_) == "venusboden" else 0.0
+		w["meer"] = 1.0 if werte.get("netz", name_) == "erde" else 0.0
+	material = Himmel.material("tagboden" if tag else "boden", w)
 	for i in _fx * _fz:
 		var k := MeshInstance3D.new()
 		k.material_override = material
@@ -79,6 +93,15 @@ func _init(name__: String, werte := {}) -> void:
 		add_child(k)
 		_felder.append(k)
 		_fein.append(-1)
+
+
+## Die Bilder einer Landschaft
+static func bilder(n: String, werte: Dictionary, tag: bool) -> Array[String]:
+	var b: String = werte.get("bild", n)
+	if not tag:
+		return ["res://grafik/gelaende_%s.jpg" % b]
+	var netz: String = werte.get("netz", n)
+	return ["res://grafik/grund_%s.jpg" % b, "res://grafik/licht_%s.png" % netz]
 
 
 ## Hoehe des Bodens an dieser Stelle.

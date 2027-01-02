@@ -129,6 +129,8 @@ static func _eintrag(flug: Erkundung, w: Array) -> Dictionary:
 				"ok": "OK: Uhr vorstellen und hinfliegen"}, true)
 		"sonnennaehe":
 			e.merge({"gruppe": "knopf", "bild": flug.platz, "art": w[2], "text": "Der Tag ist echt berechnet. Zurück zu jetzt: Steuerkreuz nach unten bis Echtzeit.", "ok": "OK: Uhr vorstellen"}, true)
+		"sonnenaufgang", "sonnenuntergang":
+			e.merge({"gruppe": "knopf", "bild": Zielbild.name_fuer(flug.platz, flug.boden_id()), "art": w[2], "text": "Die Uhr wird vorgestellt, und der Blick geht zur Sonne." + (" Hier unten können Berge sie verdecken, im Flug ist sie frei zu sehen." if flug.phase == Erkundung.GELANDET else ""), "ok": "OK: ansehen"}, true)
 		"pause":
 			e.merge({"gruppe": "knopf", "text": "Ansicht wechseln, Einstellungen ändern oder den Flug verlassen.", "ok": "OK: öffnen"}, true)
 	return e

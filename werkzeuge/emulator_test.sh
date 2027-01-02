@@ -114,16 +114,18 @@ taste 82; warte_auf AUSWAHL-AN 2 20; nimm -3; warte_auf "UMLAUF-AN monde" 1 20; 
 taste 82; warte_auf AUSWAHL-AN 3 20; nimm 0; warte_auf "UNTEN mond" 1 120; foto 44_unten 8; laeuft Sinkflug
 taste 23; warte_auf AUSWAHL-AN 4 20; taste 23; warte_auf "GELANDET mond" 1 240; foto 45_gelandet 8; laeuft Landung
 taste 23; warte_auf AUSWAHL-AN 5 20; taste 23; warte_auf "ABGEHOBEN mond" 1 30; foto 46_start 15; laeuft Start
+# Fuenftletzter Eintrag: der Sonnenaufgang. Ueber dem Mond wandert die Sonne dabei 1,2 Grad je Sekunde.
+taste 82; warte_auf AUSWAHL-AN 6 20; nimm -5; warte_auf "SONNE AUF mond" 1 20; foto 46_sonnenaufgang 9; laeuft Sonnenaufgang
 # Vorletzter Eintrag der Auswahl: die Sternkarte. Von dort zum Orionnebel und weiter zum Schwarzen Loch (Wege wie in pruefung.gd, _kartenweg).
-taste 82; warte_auf AUSWAHL-AN 6 20; nimm -2; warte_auf AUSWAHL-AN 7 20; foto 50_sternkarte 2
+taste 82; warte_auf AUSWAHL-AN 7 20; nimm -2; warte_auf AUSWAHL-AN 8 20; foto 50_sternkarte 2
 taste 22 22 22 23; warte_auf "WARP orion" 1 30; warte_auf "ANGEKOMMEN orion" 1 300; foto 51_orion 12; laeuft Orionnebel
-taste 82; warte_auf AUSWAHL-AN 8 20; nimm -2; warte_auf AUSWAHL-AN 9 20; taste 22 21 21 23; warte_auf "WARP sgra" 1 30
+taste 82; warte_auf AUSWAHL-AN 9 20; nimm -2; warte_auf AUSWAHL-AN 10 20; taste 22 21 21 23; warte_auf "WARP sgra" 1 30
 warte_auf "ANGEKOMMEN sgra" 1 300; foto 52_schwarzes_loch 12; laeuft "Schwarzes Loch"
 # Karte der ganzen Milchstrasse (letzter Eintrag): ein Stueck fahren, dorthin springen, danach der Blick von aussen.
 # Hier oeffnet die Menuetaste (82) die Auswahl, denn OK floege sofort los, wenn zufaellig gerade ein Planet vor der Nase steht.
-taste 82; warte_auf AUSWAHL-AN 10 20; nimm -1; warte_auf GALAXIE-AN 1 20; taste 19 21 19 21 19; foto 53_galaxiekarte 2
+taste 82; warte_auf AUSWAHL-AN 11 20; nimm -1; warte_auf GALAXIE-AN 1 20; taste 19 21 19 21 19; foto 53_galaxiekarte 2
 taste 23; warte_auf "WARP g_" 1 30; warte_auf "ANGEKOMMEN g_" 1 300; foto 54_erfundener_stern 12; laeuft "Erfundener Stern"
-taste 82; warte_auf AUSWAHL-AN 11 20; nimm -2; warte_auf AUSWAHL-AN 12 20; taste 22 23; warte_auf "WARP aussen" 1 30; warte_auf "ANGEKOMMEN aussen" 1 300; foto 55_von_aussen 12; laeuft "Blick von aussen"
+taste 82; warte_auf AUSWAHL-AN 12 20; nimm -2; warte_auf AUSWAHL-AN 13 20; taste 22 23; warte_auf "WARP aussen" 1 30; warte_auf "ANGEKOMMEN aussen" 1 300; foto 55_von_aussen 12; laeuft "Blick von aussen"
 taste 4; warte_auf PAUSE-AN 4 20; taste 19 23; seite hauptmenue 5
 taste 20 20 20 20 23; seite optionen 2; taste 19 23; seite diagnose 3
 taste 20 20 20 20 23; seite sensoren; foto 12_sensoren 2; laeuft Sensoren; taste 4
