@@ -55,6 +55,8 @@ var stick_lenkt := false
 var kreuz_am_controller := false
 ## Der linke Stick waehlt in Menues.
 var menue_sticks := true
+## Waehrend aktion laeuft: Sie kommt vom Stick, nicht vom Steuerkreuz.
+var vom_stick := false
 var _stick_da := false
 var _knoepfe := {}
 var _stick_wahl := ""
@@ -233,10 +235,16 @@ func _stick_waehlen() -> void:
 	elif n != _stick_wahl:
 		_stick_wahl = n
 		_stick_naechste = _jetzt() + 0.45
-		aktion.emit(n)
+		_stick_aktion(n)
 	elif _jetzt() >= _stick_naechste:
 		_stick_naechste = _jetzt() + 0.12
-		aktion.emit(n)
+		_stick_aktion(n)
+
+
+func _stick_aktion(n: String) -> void:
+	vom_stick = true
+	aktion.emit(n)
+	vom_stick = false
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

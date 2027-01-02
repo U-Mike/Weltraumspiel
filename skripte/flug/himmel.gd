@@ -18,6 +18,8 @@ const SATURN_RADIUS := 1455.0
 const STUNDEN := {"merkur": 4222.6, "venus": -2802.0, "erde": 24.0, "mars": 24.66, "ceres": 9.07, "jupiter": 9.93, "saturn": 10.66, "uranus": 17.24, "neptun": 16.11, "pluto": 153.3}
 ## So viel schneller laufen die Drehungen im Spiel: die Erde einmal in 10 Minuten.
 const ZEITRAFFER := 144.0
+## Auf diesem Laengengrad ist zu Beginn Mittag. So liegen Europa und Afrika vorn im Licht. Die Uhrzeit ist also nicht die echte.
+const MITTAG := -20.0
 ## Oefter als so oft in der Sekunde dreht sich im Bild nichts, sonst flimmerte es nur noch.
 const DREHUNGEN := 0.75
 ## Im freien Flug kreisen die Monde: [Radius, Abstand von der Mitte des Planeten, Winkel zu Beginn in Grad (0 = vorn beim Schiff, 180 = hinter
@@ -37,16 +39,16 @@ const MONDE := {
 const ORTE := {
 	"mond": {"karte": "mond", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.75, 0.35, 0.10), "dreh": 170.0, "hell": 0.80, "weich": 0.02,
 		"schein": Vector3(0.10, 0.10, 0.11), "stein_a": Vector3(0.44, 0.43, 0.42), "stein_b": Vector3(0.36, 0.36, 0.37)},
-	"mars": {"karte": "mars", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.55, 0.62, 0.30), "dunst": Color(0.75, 0.45, 0.30), "hell": 1.02,
+	"mars": {"karte": "mars", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.55, 0.62, 0.30), "kippen": 20.0, "dunst": Color(0.75, 0.45, 0.30), "hell": 1.02,
 		"schein": Vector3(0.26, 0.15, 0.09), "stein_a": Vector3(0.52, 0.32, 0.22), "stein_b": Vector3(0.42, 0.29, 0.22), "monde": [["oberflaeche", 34.0, Vector3(-0.25, 0.22, -0.94), 2600.0]]},
 	"guertel": {"sonne": Vector3(-0.62, 0.34, -0.52), "kern": 0.032, "schein": Vector3(0.07, 0.07, 0.08), "stein_a": Vector3(0.52, 0.44, 0.36), "stein_b": Vector3(0.36, 0.36, 0.39),
 		"monde": [["merkur", 230.0, Vector3(0.50, -0.20, -0.84), 3000.0, "ceres"]]},
 	"jupiter": {"karte": "jupiter", "radius": 1650.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.72, 0.30, 0.42), "dreh": 25.0, "dunst": Color(0.55, 0.42, 0.32), "hell": 0.92, "flach": 0.935, "kern": 0.022,
 		"schein": Vector3(0.30, 0.23, 0.17), "stein_a": Vector3(0.50, 0.44, 0.38), "stein_b": Vector3(0.42, 0.40, 0.40),
 		"monde": [["io", 120.0, Vector3(-0.34, 0.20, -0.92), 2300.0], ["europa", 62.0, Vector3(-0.62, 0.05, -0.78), 2500.0], ["ganymed", 46.0, Vector3(-0.10, 0.42, -0.90), 2900.0]]},
-	"merkur": {"karte": "merkur", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.78, 0.30, -0.35), "dreh": 60.0, "hell": 1.35, "weich": 0.02, "kern": 0.17,
+	"merkur": {"karte": "merkur", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.78, 0.30, -0.35), "dreh": 60.0, "kippen": 33.0, "hell": 1.35, "weich": 0.02, "kern": 0.17,
 		"schein": Vector3(0.12, 0.10, 0.08), "stein_a": Vector3(0.46, 0.42, 0.37), "stein_b": Vector3(0.36, 0.34, 0.32)},
-	"venus": {"karte": "venus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.82, 0.30, 0.20), "dunst": Color(1.0, 0.85, 0.55), "hell": 0.80, "kern": 0.12,
+	"venus": {"karte": "venus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.82, 0.30, 0.20), "kippen": 16.0, "dunst": Color(1.0, 0.85, 0.55), "hell": 0.80, "kern": 0.12,
 		"schein": Vector3(0.36, 0.30, 0.20), "stein_a": Vector3(0.50, 0.42, 0.30), "stein_b": Vector3(0.40, 0.36, 0.30)},
 	"uranus": {"karte": "uranus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.66, 0.30, 0.52), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0, "ringe_fein": true,
 		"schein": Vector3(0.14, 0.24, 0.27), "stein_a": Vector3(0.42, 0.46, 0.50), "stein_b": Vector3(0.36, 0.38, 0.42)},
@@ -119,6 +121,7 @@ var _dunkel := false
 var _stern: ShaderMaterial
 ## Zu jedem Mond seine Knoten und der Radius, mit dem er gebaut ist
 var _monde: Array[Array] = []
+var _erdball: MeshInstance3D
 ## Was sich dreht: [Material, Umdrehungen je Stunde, Stand]. null = noch nicht gesucht.
 var _dreher: Variant = null
 
@@ -198,7 +201,7 @@ func _ort(o: Dictionary) -> void:
 			luft.material_override.render_priority = -5
 	if o.has("erde"):
 		_planet = _koerper(_kugel(300.0, 48, 24), "erde", erdwerte(), (o["erde"] as Vector3).normalized() * ERDE_WEIT, self)
-		_planet.basis = Basis(Vector3(0.35, 0.1, 1.0).normalized(), 0.55) * Basis(Vector3.UP, deg_to_rad(107.0))
+		_planet.basis = erdlage(_erdachse(sonne, _planet.position), sonne)
 		_planet.material_override.render_priority = 5
 		_koerper(_kugel(318.0, 48, 24), "luft", {"schaerfe": 3.0}, _planet.position, self).material_override.render_priority = -5
 	if o.has("saturn"):
@@ -338,6 +341,21 @@ static func umlauf(h: float) -> float:
 	return ZEITRAFFER / (h * 3600.0) if h != 0.0 else 0.0
 
 
+## Lage der Erde zu ihrer Achse und der Sonne. Zu Beginn ist auf dem Laengengrad MITTAG gerade Mittag.
+static func erdlage(achse_: Vector3, zur_sonne: Vector3) -> Basis:
+	var mittag := (zur_sonne - achse_ * zur_sonne.dot(achse_)).normalized()
+	var null_ := mittag.rotated(achse_, deg_to_rad(-MITTAG)) # Dort liegt der Laengengrad 0, im Netz ist das -Z.
+	return Basis(achse_.cross(-null_), achse_, -null_)
+
+
+## Fuer Missionen: Fruehling, Tag und Nacht sind ueberall gleich lang. Die Achse steht 23,4 Grad schraeg, der Norden neigt sich zum Betrachter.
+static func _erdachse(zur_sonne: Vector3, wo: Vector3) -> Vector3:
+	var gerade := (Vector3.UP - zur_sonne * zur_sonne.y).normalized()
+	var a := gerade.rotated(zur_sonne, deg_to_rad(Sonnensystem.SCHIEFE))
+	var b := gerade.rotated(zur_sonne, deg_to_rad(-Sonnensystem.SCHIEFE))
+	return a if a.dot(-wo) > b.dot(-wo) else b
+
+
 static func erdwerte() -> Dictionary:
 	return {"karte": load("res://grafik/erde_orbit.webp"), "umlauf": umlauf(STUNDEN["erde"])}
 
@@ -346,8 +364,8 @@ func _erde() -> void:
 	var r := 1650.0
 	var erde := _koerper(_kugel(r, 80, 40), "erde", erdwerte(), ERDE.normalized() * ERDE_WEIT, self)
 	erde.material_override.render_priority = 5
-	# Europa und Afrika liegen am Tag vorn, die Nachtgrenze laeuft durchs Bild.
-	erde.basis = Basis(Vector3(0.35, 0.1, 1.0).normalized(), 0.55) * Basis(Vector3.UP, deg_to_rad(107.0))
+	erde.basis = erdlage(_erdachse(sonne, erde.position), sonne)
+	_erdball = erde
 	var luft := _koerper(_kugel(r * 1.045, 80, 40), "luft", {"schaerfe": 3.3}, erde.position, self)
 	luft.material_override.render_priority = -5
 	var mond := _koerper(_kugel(115.0, 56, 28), "mond", {"bild": load("res://grafik/mond.jpg")}, MOND.normalized() * 3000.0, self)
@@ -469,6 +487,8 @@ func festmachen(sterne: Basis) -> void:
 	_fern.top_level = true
 	_fern.transform = Transform3D(sterne.scaled(Vector3.ONE * 1.2), Vector3.ZERO)
 	sonnenfleck.top_level = true
+	if _erdball != null: # Die Erdachse zeigt immer zum Himmelspol. So stimmen Tag, Nacht und Jahreszeit.
+		_erdball.basis = erdlage(sterne.y, sonne)
 	if werte(art).get("wunder", "") == "galaxie":
 		_planet.basis = sterne * Milchstrasse.scheibe()
 

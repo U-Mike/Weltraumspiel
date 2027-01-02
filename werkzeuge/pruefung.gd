@@ -1787,6 +1787,8 @@ func _zielbilder(teil: int, von: int) -> void:
 		f._hud.visible = false
 		_haupt.stereo.stufe = 4
 		_haupt.stereo.ui_neu(3)
+		if n in ["erde", "mond"]:
+			w.himmel.drehen(19.0, 1e6) # Europa und Afrika nach vorn
 		RenderingServer.render_loop_enabled = true
 		await _bilder(5)
 		await RenderingServer.frame_post_draw
@@ -2589,6 +2591,30 @@ func _drehung(orte: PackedStringArray) -> void:
 			_soll(absf(1.0 / u - 600.0) < 0.5, "Die Erde dreht sich einmal in %.1f Minuten" % (1.0 / u / 60.0))
 	_soll(n == 1, "An der Erde dreht sich nur die Erde, der Mond steht")
 	h.free()
+	# Tag und Nacht: Die Sonne steht hoechstens so weit noerdlich oder suedlich wie in echt, und nach einem halben Tag ist es dunkel.
+	for z: Array in [["mars", 25.2], ["merkur", 1.0], ["venus", 3.0], ["jupiter", 6.0], ["saturn", 26.8], ["neptun", 28.4]]:
+		h = Himmel.new(z[0])
+		var breite := rad_to_deg(asin(Himmel.achse(z[0]).dot(h.sonne)))
+		_soll(absf(breite) <= z[1], "%s: Die Sonne steht ueber %.0f Grad Breite" % [z[0], breite])
+		h.free()
+	h = Himmel.new("erde")
+	var sys := Sonnensystem.new(0.0)
+	var ab := sys.tag
+	for d: Array in [[2461120.1, 0.0], [2461212.8, 23.4], [2461396.3, -23.4], [0.0, INF]]:
+		sys.stellen(d[0] if d[0] > 0.0 else ab)
+		h.festmachen(sys.lage("erde", h.sonne) * Sonnensystem.sterne())
+		var b := h._erdball.basis
+		var breite := rad_to_deg(asin(b.y.dot(h.sonne)))
+		_soll(absf(breite) < 23.6 and (d[1] == INF or absf(breite - d[1]) < 1.0) and b.is_equal_approx(b.orthonormalized()) and b.determinant() > 0.9, "Erde, Tag %.0f: Die Sonne steht ueber %.1f Grad Breite" % [sys.tag, breite])
+		for o: Array in [["Berlin", 52.5, 13.4], ["Kairo", 30.0, 31.2], ["Sydney", -33.9, 151.2], ["Quito", 0.0, -78.5]]:
+			var hell := 0
+			for i in 96:
+				var lg := deg_to_rad(float(o[2]) + 360.0 * i / 96.0)
+				var br := deg_to_rad(o[1])
+				if (b * Vector3(-sin(lg) * cos(br), sin(br), -cos(lg) * cos(br))).dot(h.sonne) > 0.0:
+					hell += 1
+			_soll(hell > 28 and hell < 68, "  %s: %.1f Stunden Tag" % [o[0], hell / 4.0])
+	h.free()
 	for z: Array in [["merkur", 1, 1759.0], ["venus", -1, 1167.0], ["mond", 0, 0.0], ["mars", 1, 10.3], ["guertel", 1, 3.8], ["jupiter", 1, 4.1], ["saturn", 1, 4.4], ["uranus", 1, 7.2], ["neptun", 1, 6.7], ["pluto", 1, 63.9],
 			["io_boden", 1, 4.1], ["charon_boden", 1, 63.9], ["mond_boden", 1, 10.0], ["enceladus_boden", 1, 4.4], ["x_trappist_e", 0, 0.0], ["x_pollux_b", 1, 4.2]]:
 		h = Himmel.new(z[0])
@@ -2660,17 +2686,17 @@ func _zeitlauf(orte: PackedStringArray) -> void:
 	f.automatik = false
 	w.automatik = false
 	_frei_bis(f, func() -> bool: return false, 1.0)
-	_soll(w.zeitstufe == Erkundung.NORMAL and f._zeit.text == "Zeit:  1 s = 2,4 Minuten", "Beginnt mit %s" % f._zeit.text)
+	_soll(w.zeitstufe == Erkundung.NORMAL and f._zeit.text == "Zeit:  1x", "Beginnt mit %s" % f._zeit.text)
 	var lage := w.lage
 	_kreuz(f, 20)
 	_soll(w.zeitstufe == 0 and f._zeit.text == "Zeit:  Echtzeit", "Runter: %s" % f._zeit.text)
 	_kreuz(f, 20)
 	_soll(w.zeitstufe == 0, "Langsamer als Echtzeit geht nicht")
 	var namen := PackedStringArray()
-	for i in 6:
+	for i in 12:
 		_kreuz(f, 19)
-		namen.append(f._zeit.text)
-	_soll(w.zeitstufe == 5 and f._zeit.text == "Zeit:  1 s = 1 Tag", "Hoch: %s" % " | ".join(namen))
+		namen.append(f._zeit.text.trim_prefix("Zeit:  "))
+	_soll(" ".join(namen) == "1x 2x 3x 5x 7x 10x 20x 30x 50x 70x 100x 100x", "Hoch: %s" % " ".join(namen))
 	_soll(w.lage.is_equal_approx(lage) and w.ort.is_equal_approx(w._ankunftslage("saturn", w.koerper)["ort"]), "Das Steuerkreuz lenkt dabei nicht")
 	_kreuz(f, 21)
 	_soll(w.zeitstufe == Erkundung.NORMAL, "Links: wieder normal")
@@ -2678,23 +2704,21 @@ func _zeitlauf(orte: PackedStringArray) -> void:
 	_kreuz(f, 19)
 	_kreuz(f, 22)
 	_soll(w.zeitstufe == Erkundung.NORMAL, "Rechts: wieder normal")
-	# 1 Sekunde = 3 Stunden: Enceladus braucht 32,9 / 3 Sekunden fuer eine Runde.
-	_kreuz(f, 19)
-	_kreuz(f, 19)
+	# 100x = 4 Stunden je Sekunde: Enceladus braucht 32,9 / 4 Sekunden fuer eine Runde.
+	for i in 10:
+		_kreuz(f, 19)
 	for m: Array in [["Enceladus", 32.9], ["Rhea", 108.4], ["Titan", 382.7]]:
 		var nr := w._koerper_nr((m[0] as String).to_lower())
 		var mitte := w._hauptkoerper()
 		var vor: Vector3 = w.koerper[nr]["ort"] - mitte
 		_frei_bis(f, func() -> bool: return false, 2.0)
 		var nach: Vector3 = w.koerper[nr]["ort"] - mitte
-		_soll(absf(vor.signed_angle_to(nach, Vector3.UP) - TAU * 6.0 / float(m[1])) < 0.02 and w.himmel.knoten_bei(w.koerper[nr]["ort"]) != null, "%s wandert in 2 s um %.1f Grad" % [m[0], rad_to_deg(vor.signed_angle_to(nach, Vector3.UP))])
+		_soll(absf(vor.signed_angle_to(nach, Vector3.UP) - TAU * 8.0 / float(m[1])) < 0.02 and w.himmel.knoten_bei(w.koerper[nr]["ort"]) != null, "%s wandert in 2 s um %.1f Grad" % [m[0], rad_to_deg(vor.signed_angle_to(nach, Vector3.UP))])
 	# Tage vergehen: Die Planeten ziehen weiter.
-	_kreuz(f, 19)
-	_kreuz(f, 19)
 	var tag := w.system.tag
 	var merkur := w.system.richtung("sonne", "merkur")
-	_frei_bis(f, func() -> bool: return false, 10.0)
-	_soll(absf(w.system.tag - tag - 10.0) < 0.2 and rad_to_deg(merkur.angle_to(w.system.richtung("sonne", "merkur"))) > 25.0, "In 10 s vergehen %.1f Tage, der Merkur rueckt %.0f Grad weiter" % [w.system.tag - tag, rad_to_deg(merkur.angle_to(w.system.richtung("sonne", "merkur")))])
+	_frei_bis(f, func() -> bool: return false, 30.0)
+	_soll(absf(w.system.tag - tag - 5.0) < 0.1 and rad_to_deg(merkur.angle_to(w.system.richtung("sonne", "merkur"))) > 12.0, "In 30 s vergehen %.1f Tage, der Merkur rueckt %.0f Grad weiter" % [w.system.tag - tag, rad_to_deg(merkur.angle_to(w.system.richtung("sonne", "merkur")))])
 	var schlecht := 0
 	for id: String in w.wegweiser.richtungen:
 		if id != "sonne" and (w.wegweiser.richtungen[id] as Vector3).angle_to((w._dreh * w.system.richtung("saturn", id)).normalized()) > 0.01:
@@ -2707,7 +2731,7 @@ func _zeitlauf(orte: PackedStringArray) -> void:
 	_frei_bis(f, func() -> bool: return false, 1.0)
 	_soll(w.platz == "enceladus" and w._mit == 0, "Beim Enceladus angekommen")
 	var weg := w.ort - (w.koerper[0]["ort"] as Vector3)
-	for i in 3:
+	for i in 10:
 		_kreuz(f, 19)
 	_frei_bis(f, func() -> bool: return false, 7.0)
 	_soll((w.ort - (w.koerper[0]["ort"] as Vector3)).distance_to(weg) < 5.0, "Das Schiff kreist mit dem Enceladus mit (%.1f m daneben)" % (w.ort - (w.koerper[0]["ort"] as Vector3)).distance_to(weg))
@@ -2718,6 +2742,26 @@ func _zeitlauf(orte: PackedStringArray) -> void:
 	w.waehlen("hinauf")
 	_frei_bis(f, func() -> bool: return w.ebene < 0 and w._wechsel < 0.0, 20.0)
 	_soll(w._ueber(w.koerper[0], w.ort) > 0.0 and w._mit == 0, "Wieder oben beim Enceladus")
+	_haupt.menue()
+	# Danach fliegen: Die Sticks stellen die Zeit nicht.
+	f = _frei_neu("saturn")
+	w = f._erkunden
+	f.automatik = false
+	w.automatik = false
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	_kreuz(f, 19)
+	var ort_ := w.ort
+	var verstellt := PackedStringArray()
+	for x: Array in [["links vor", 0, -1.0, 1], ["links zurueck", 0, 1.0, 1], ["links seitlich", 1.0, 0, 0], ["links seitlich", -1.0, 0, 0]]:
+		for da: bool in [true, false]:
+			Geraet.probe_sticks = PackedFloat32Array([x[1] if da else 0.0, x[2] if da else 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+			for i in 3:
+				Eingabe._sticks_lesen()
+				Eingabe._stick_naechste = minf(Eingabe._stick_naechste, 0.0) # als waere die Wartezeit um
+				_frei_bis(f, func() -> bool: return false, 0.2)
+				if w.zeitstufe != Erkundung.NORMAL + 1:
+					verstellt.append(x[0])
+	_soll(verstellt.is_empty() and w.ort != ort_, "Fliegen mit dem Stick verstellt die Zeit nicht %s" % [verstellt])
 	_haupt.menue()
 	# Zwischen den Planeten und bei fremden Sternen
 	for id: String in ["mars", "trappist", "trappist_e", "aussen"]:
@@ -2731,10 +2775,10 @@ func _zeitlauf(orte: PackedStringArray) -> void:
 			_frei_bis(f, func() -> bool: return false, 0.5)
 		var wo := w.wo()
 		var fern := w.fern
-		for i in 4:
+		for i in 10:
 			_kreuz(f, 19)
 		_frei_bis(f, func() -> bool: return false, 5.0)
-		_soll(w.zeitstufe == 5 and w.fern == fern and w.wo().distance_to(wo) < maxf(3.0, wo.length() * 1e-3), "%s: Schiff bleibt beim Planeten (%.1f m)" % [id, w.wo().distance_to(wo)])
+		_soll(w.zeitstufe == 11 and w.fern == fern and w.wo().distance_to(wo) < maxf(3.0, wo.length() * 1e-3), "%s: Schiff bleibt beim Planeten (%.1f m)" % [id, w.wo().distance_to(wo)])
 		_haupt.menue()
 	# Die Fernbedienung lenkt weiter mit dem Steuerkreuz.
 	f = _frei_neu("mars")
@@ -2756,7 +2800,7 @@ func _zeitlauf(orte: PackedStringArray) -> void:
 		w.automatik = false
 		_frei_bis(f, func() -> bool: return false, 2.0)
 		await _foto("zeit_%s_0" % id, false)
-		for i in 2:
+		for i in 9:
 			_kreuz(f, 19)
 		for i in 5:
 			_frei_bis(f, func() -> bool: return false, 1.5)

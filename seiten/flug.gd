@@ -26,6 +26,7 @@ var _hud := Control.new()
 var _wo: Label
 var _fahrt: Label
 var _zeit: Label
+var _zeit_geschaltet := 0
 var _ring: Label
 var _rate: Label
 var _nachricht: Label
@@ -630,7 +631,9 @@ func aktion(n: String) -> void:
 			Klang.effekt("klick")
 			_auswahl_zeichnen()
 	elif _erkunden != null and n in Eingabe.RICHTUNGEN and Eingabe.kreuz_am_controller:
-		if Eingabe.dauer(n) < 0.1: # Wer die Taste haelt, schaltet trotzdem nur eine Stufe.
+		# Mit den Sticks fliegt man nur. Wer das Steuerkreuz haelt, schaltet gemaechlich weiter.
+		if not Eingabe.vom_stick and (Eingabe.dauer(n) < 0.1 or Time.get_ticks_msec() - _zeit_geschaltet >= 230):
+			_zeit_geschaltet = Time.get_ticks_msec()
 			_zeit_schalten(n)
 	elif _regler != null and n in ["hoch", "runter", "zurueck"]:
 		if n == "zurueck":

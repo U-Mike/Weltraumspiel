@@ -280,6 +280,14 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
   die Sonne bleibt im Bild stehen und die Sterne wandern. Monde stehen näher als in echt (außer Phobos) und kleine sind größer, Reihenfolge und Umlaufzeiten stimmen. Jeder Flug beginnt wieder mit dem heutigen Tag.
   Bei normaler Zeit warten die Planeten, solange man fliegt, sonst stiege die Entfernung zwischendurch. Wer mit Gas auf einen Mond zeigt, zieht weich mit ihm mit (`_mit_anteil`), sonst liefe er vor der Nase weg.
   Rhea ist neu (Boden: Mondlandschaft in hellem Ton). Prüfung: `zeitlauf`, auch in der Cloud, mit Orten macht sie Bilder.
+- **Rückmeldung zu 0.1.66 (wörtlich):** „Stimmt die Position der Erde zur Sonne, weil es den Anschein hat, dass immer die gleiche Seite zur Sonne zeigt, anstatt Tag und Nacht auf der Erde zu erzeugen.
+  Der Stick zum vorwärts rückwärts fliegen verändert jetzt aber auch die Zeit. Das soll natürlich nicht passieren.“
+  Gebaut mit 0.1.67: Die Erdachse war frei nach Aussehen gekippt, die Sonne stand über 55 Grad Nord, darum hatte die Nordhalbkugel fast immer Tag. Jetzt zeigt die Achse zum Himmelspol (`erdlage`, `festmachen` in
+  `himmel.gd`), Tageslängen und Jahreszeiten stimmen zum Datum im Spiel. Die Uhrzeit ist nicht echt (`MITTAG`). Mars, Merkur und Venus sind ebenfalls richtig geneigt.
+  Der linke Stick meldet auch `aktion` wie in Menüs. `Eingabe.vom_stick` unterscheidet das vom Steuerkreuz. Prüfungen: `drehung`, `zeitlauf`.
+- **Wunsch (wörtlich):** „die Anzeige für die zeit soll 1x 2x 3x 5x 7x 10x 20x bis 100x sein“
+  Gebaut mit 0.1.67: Stufen Echtzeit, 1x, 2x, 3x, 5x, 7x, 10x, 20x, 30x, 50x, 70x, 100x. 1x ist das normale Spieltempo (1 s = 2,4 Minuten), nicht die Echtzeit, sonst sähe man auch bei 100x keinen Mond kreisen.
+  Echtzeit bleibt darunter als langsamste Stufe (früherer Wunsch). 100x = 4 Stunden je Sekunde. Steuerkreuz halten schaltet weiter.
 - **Meldung während des Baus (wörtlich):** „wenn ich den Mond in der Liste auswählen und dann mit Warp hinfliege gibt es gar keine Erde“
   Ursache: Der Mond hatte einen eigenen Himmel, die Erde war dort nur eine winzige Kugel in echter Größe. Mit 0.1.66 stehen Erde und Mond im selben Raum wie Saturn und Enceladus (`Sonnensystem.MONDE`).
   Nach dem Warp steht die Erde groß schräg hinter dem Mond. Der Himmel `mond` gehört nur noch zur Mission.

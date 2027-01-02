@@ -102,8 +102,9 @@ const EINFLUG := 270.0
 const LEINE := 5600.0
 const RINGDICKE := 26.0
 const BILDER := {"erde": ["erde_orbit", "mond"], "saturn": ["saturn", "saturnlicht", "enceladus", "rhea"]}
-## So schnell kann die Zeit im Weltraum laufen: [Spielsekunden je Sekunde, Worte]. NORMAL ist die Stufe, mit der jeder Flug beginnt.
-const ZEITSTUFEN: Array[Array] = [[1.0, "Echtzeit"], [Himmel.ZEITRAFFER, "1 s = 2,4 Minuten"], [3600.0, "1 s = 1 Stunde"], [10800.0, "1 s = 3 Stunden"], [21600.0, "1 s = 6 Stunden"], [86400.0, "1 s = 1 Tag"]]
+## So schnell kann die Zeit im Weltraum laufen, als Vielfaches der normalen Zeit im Spiel (1x = 2,4 Minuten je Sekunde). 0 = Echtzeit.
+## NORMAL ist die Stufe, mit der jeder Flug beginnt.
+const ZEITSTUFEN: Array[int] = [0, 1, 2, 3, 5, 7, 10, 20, 30, 50, 70, 100]
 const NORMAL := 1
 
 var phase := FLUG
@@ -1359,8 +1360,13 @@ func zeit_normal() -> void:
 	zeitstufe = NORMAL
 
 
+## Spielsekunden je Sekunde in der eingestellten Stufe
+func zeit_soll() -> float:
+	return ZEITSTUFEN[zeitstufe] * Himmel.ZEITRAFFER if zeitstufe > 0 else 1.0
+
+
 func zeit_worte() -> String:
-	return "Zeit:  %s" % ZEITSTUFEN[zeitstufe][1] if zeit_frei() else ""
+	return "Zeit:  %s" % ("%dx" % ZEITSTUFEN[zeitstufe] if zeitstufe > 0 else "Echtzeit") if zeit_frei() else ""
 
 
 ## Laesst die Zeit laufen: Planeten drehen sich, Monde kreisen, und alle Planeten ruecken auf ihrer Bahn um die Sonne weiter.
@@ -1369,7 +1375,7 @@ func _zeit_schritt(delta: float) -> void:
 		_zeitfaktor = Himmel.ZEITRAFFER
 		himmel.drehen(delta * _zeitfaktor / 3600.0, delta)
 		return # Die Monde warten, damit das Ziel nicht wegfliegt.
-	_zeitfaktor = exp(lerpf(log(_zeitfaktor), log(float(ZEITSTUFEN[zeitstufe][0])), 1.0 - exp(-5.0 * delta)))
+	_zeitfaktor = exp(lerpf(log(_zeitfaktor), log(zeit_soll()), 1.0 - exp(-5.0 * delta)))
 	var stunden := delta * _zeitfaktor / 3600.0
 	himmel.drehen(stunden, delta)
 	_mit_suchen(delta)
