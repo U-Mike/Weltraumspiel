@@ -25,11 +25,11 @@ const ORTE := {
 	"mond": {"name": "Mond", "himmel": "erde", "musik": "mond", "art": "Fester Boden, Landen möglich",
 		"koerper": [["Mond", 0, 1737.0, ["mond"]], ["Erde", "haupt", 6371.0, ["erde"]]], "fakt": "Der einzige fremde Boden, auf dem schon Menschen standen."},
 	"mars": {"name": "Mars", "himmel": "mars", "musik": "mars", "art": "Fester Boden, Landen möglich",
-		"koerper": [["Mars", "haupt", 3390.0, ["mars"]], ["Phobos", 0, 11.0, ["phobos"]]], "fakt": "Hier steht Olympus Mons, ein Vulkan, mehr als doppelt so hoch wie der Mount Everest."},
+		"koerper": [["Mars", "haupt", 3390.0, ["mars"]], ["Phobos", 0, 11.0, ["phobos"]], ["Deimos", 1, 6.2, ["deimos"]]], "fakt": "Hier steht Olympus Mons, ein Vulkan, mehr als doppelt so hoch wie der Mount Everest."},
 	"guertel": {"name": "Asteroidengürtel", "himmel": "guertel", "musik": "saturn", "art": "Zwergplanet Ceres, Landen möglich",
 		"koerper": [["Ceres", 0, 470.0, ["ceres"]]], "fakt": "Ceres ist der größte Körper im Gürtel. In Wirklichkeit liegen die Asteroiden viel weiter auseinander."},
 	"jupiter": {"name": "Jupiter", "himmel": "jupiter", "musik": "jupiter", "art": "Gasriese ohne Boden, Landen nur auf den Monden",
-		"koerper": [["Jupiter", "haupt", 69911.0, ["jupiter"]], ["Io", 0, 1822.0, ["io"]], ["Europa", 1, 1561.0, ["europa"]], ["Ganymed", 2, 2634.0, ["ganymed"]]],
+		"koerper": [["Jupiter", "haupt", 69911.0, ["jupiter"]], ["Io", 0, 1822.0, ["io"]], ["Europa", 1, 1561.0, ["europa"]], ["Ganymed", 2, 2634.0, ["ganymed"]], ["Kallisto", 3, 2410.0, ["kallisto"]]],
 		"fakt": "Jupiter ist schwerer als alle anderen Planeten zusammen."},
 	"saturn": {"name": "Saturn", "himmel": "saturn", "musik": "saturn", "art": "Gasriese ohne Boden, Landen nur auf den Monden",
 		"koerper": [["Saturn", "haupt", 58232.0, ["saturn"]], ["Enceladus", 0, 252.0, ["enceladus"]], ["Rhea", 2, 764.0, ["rhea"]], ["Titan", 1, 2575.0, ["titan"]]],
@@ -37,10 +37,11 @@ const ORTE := {
 	"enceladus": {"name": "Enceladus", "himmel": "saturn", "musik": "eis", "art": "Eismond des Saturn, Landen möglich",
 		"koerper": [["Enceladus", 0, 252.0, ["enceladus"]], ["Saturn", "haupt", 58232.0, ["saturn"]], ["Rhea", 2, 764.0, ["rhea"]], ["Titan", 1, 2575.0, ["titan"]]],
 		"fakt": "Unter dem Eis dieses kleinen Monds liegt ein Ozean aus Salzwasser."},
-	"uranus": {"name": "Uranus", "himmel": "uranus", "musik": "eis", "art": "Eisriese ohne festen Boden",
-		"koerper": [["Uranus", "haupt", 25362.0, ["uranus"]]], "fakt": "Der Uranus ist umgekippt und rollt auf der Seite um die Sonne."},
-	"neptun": {"name": "Neptun", "himmel": "neptun", "musik": "neptun", "art": "Eisriese ohne festen Boden",
-		"koerper": [["Neptun", "haupt", 24622.0, ["neptun"]]], "fakt": "Hier wehen die schnellsten Winde aller Planeten: rund 2000 Kilometer pro Stunde."},
+	"uranus": {"name": "Uranus", "himmel": "uranus", "musik": "eis", "art": "Eisriese ohne Boden, Landen nur auf den Monden",
+		"koerper": [["Uranus", "haupt", 25362.0, ["uranus"]], ["Miranda", 0, 236.0, ["miranda"]], ["Ariel", 1, 579.0, ["ariel"]], ["Umbriel", 2, 585.0, ["umbriel"]],
+			["Titania", 3, 789.0, ["titania"]], ["Oberon", 4, 761.0, ["oberon"]]], "fakt": "Der Uranus ist umgekippt und rollt auf der Seite um die Sonne."},
+	"neptun": {"name": "Neptun", "himmel": "neptun", "musik": "neptun", "art": "Eisriese ohne Boden, Landen nur auf Triton",
+		"koerper": [["Neptun", "haupt", 24622.0, ["neptun"]], ["Triton", 0, 1353.0, ["triton"]]], "fakt": "Hier wehen die schnellsten Winde aller Planeten: rund 2000 Kilometer pro Stunde."},
 	"pluto": {"name": "Pluto", "himmel": "pluto", "musik": "pluto", "art": "Fester Boden, Landen möglich",
 		"koerper": [["Pluto", "haupt", 1188.0, ["pluto"]], ["Charon", 0, 606.0, ["charon"]]], "fakt": "Das helle Herz auf dem Pluto ist eine Ebene aus gefrorenem Stickstoff."},
 }
@@ -69,6 +70,14 @@ const BODEN := {
 	"pluto": {"himmel": "pluto_boden", "fakt": "Minus 230 Grad. Die Sonne ist von hier aus nur ein sehr heller Stern."},
 	"rhea": {"himmel": "rhea_boden", "fakt": "Rhea ist der zweitgrößte Mond des Saturn. Sie besteht fast nur aus hart gefrorenem Eis."},
 	"charon": {"himmel": "charon_boden", "fakt": "Charon und Pluto zeigen sich immer dieselbe Seite."},
+	"deimos": {"himmel": "deimos_boden", "fakt": "Deimos ist nur 15 Kilometer lang. Wer hier kräftig springt, kommt nie wieder herunter."},
+	"kallisto": {"himmel": "kallisto_boden", "fakt": "Kein Boden im Sonnensystem hat mehr Krater. Er ist rund vier Milliarden Jahre alt."},
+	"miranda": {"himmel": "miranda_boden", "fakt": "Auf Miranda steht die höchste bekannte Klippe: Verona Rupes, bis zu 20 Kilometer hoch."},
+	"ariel": {"himmel": "ariel_boden", "fakt": "Ariel ist der hellste Mond des Uranus. Lange Täler durchziehen sein Eis."},
+	"umbriel": {"himmel": "umbriel_boden", "fakt": "Umbriel ist der dunkelste der großen Uranusmonde. Warum, weiß niemand genau."},
+	"titania": {"himmel": "titania_boden", "fakt": "Titania ist der größte Mond des Uranus, aber nicht einmal halb so breit wie unser Mond."},
+	"oberon": {"himmel": "oberon_boden", "fakt": "Oberon kreist von den großen Monden am weitesten außen um den Uranus."},
+	"triton": {"himmel": "triton_boden", "fakt": "Triton umkreist den Neptun verkehrt herum. Aus seinem Eis schießen Fontänen aus Stickstoff."},
 }
 
 ## Der ganze Warp samt Wende und Ankunft: so lang mindestens und hoechstens, dazwischen je nach echter Entfernung.
@@ -88,7 +97,8 @@ const GAS_ZURUECK := 1.0
 ## Weiter weg von seinem Stern (Lichtjahre) ist das Schiff zwischen den Sternen. Planeten sind dann nicht mehr zu unterscheiden.
 const DRAUSSEN := 0.05
 ## So weit sind die Monde wirklich von ihrem Planeten weg (Kilometer).
-const ABSTAND := {"Mond": 384400.0, "Phobos": 9376.0, "Io": 421700.0, "Europa": 671000.0, "Ganymed": 1070400.0, "Enceladus": 238000.0, "Rhea": 527100.0, "Titan": 1221900.0, "Charon": 19600.0}
+const ABSTAND := {"Mond": 384400.0, "Phobos": 9376.0, "Io": 421700.0, "Europa": 671000.0, "Ganymed": 1070400.0, "Enceladus": 238000.0, "Rhea": 527100.0, "Titan": 1221900.0, "Charon": 19600.0,
+	"Deimos": 23463.0, "Kallisto": 1882700.0, "Miranda": 129900.0, "Ariel": 190900.0, "Umbriel": 266000.0, "Titania": 436300.0, "Oberon": 583500.0, "Triton": 354800.0}
 const ZU := {"merkur": "zum Merkur", "venus": "zur Venus", "erde": "zur Erde", "mond": "zum Mond", "mars": "zum Mars", "guertel": "zu Ceres", "jupiter": "zum Jupiter",
 	"saturn": "zum Saturn", "enceladus": "zum Enceladus", "uranus": "zum Uranus", "neptun": "zum Neptun", "pluto": "zum Pluto"}
 ## Wechsel zwischen Weltraum und Boden: dunkel nach so vielen Sekunden, wieder hell ab, fertig
@@ -101,7 +111,8 @@ const EINFLUG := 270.0
 ## Weiter weg vom Hauptkoerper beginnt der Flug zwischen den Planeten (siehe Fernflug).
 const LEINE := 5600.0
 const RINGDICKE := 26.0
-const BILDER := {"erde": ["erde_orbit", "mond"], "saturn": ["saturn", "saturnlicht", "enceladus", "rhea"]}
+const BILDER := {"erde": ["erde_orbit", "mond"], "saturn": ["saturn", "saturnlicht", "enceladus", "rhea"],
+	"mars": ["mars", "deimos"], "jupiter": ["jupiter", "io", "europa", "ganymed", "kallisto"], "uranus": ["uranus", "miranda", "ariel", "umbriel", "titania", "oberon"], "neptun": ["neptun", "triton"]}
 ## So schnell kann die Zeit im Weltraum laufen, als Vielfaches der normalen Zeit im Spiel (1x = 2,4 Minuten je Sekunde). 0 = Echtzeit.
 ## NORMAL ist die Stufe, mit der jeder Flug beginnt.
 const ZEITSTUFEN: Array[int] = [0, 1, 2, 3, 5, 7, 10, 20, 30, 50, 70, 100]
@@ -121,11 +132,13 @@ var zeitstufe := NORMAL
 
 ## Was davon gerade wirkt, weich nachgefuehrt
 var _zeitfaktor := Himmel.ZEITRAFFER
-## Julianischer Tag im Spiel. Beginnt mit heute.
+## Die Uhr im Spiel als Julianischer Tag, beginnt mit diesem Augenblick. Danach richten sich Erddrehung, Monde und Finsternisse.
+var _uhr := 0.0
+## Fuer diesen Tag stehen die Planeten da. Folgt der Uhr, wartet aber, solange das Schiff bei normaler Zeit fliegt.
 var _tag := 0.0
 var _tag_rest := 0.0
-## Mond -> Umlaeufe seit Beginn, nur der Rest unter 1
-var _umlaeufe := {}
+## Die naechsten beiden Finsternisse, gesucht ab dem Tag "ab"
+var _finster_am := {}
 ## Der Mond, bei dem das Schiff steht. Es kreist mit ihm, sonst floege er davon. -1 = keiner
 var _mit := -1
 ## Wie weit es schon mitzieht, 0 bis 1. So gibt es beim Wechsel keinen Ruck.
@@ -242,6 +255,7 @@ func _init(keim := 0, stand_ := {}) -> void:
 		platz = "erde"
 	_system_setzen(platz)
 	_tag = system.tag
+	_uhr = _tag
 
 
 ## Alles ueber einen Ort, auch bei anderen Sternen (sterne.gd).
@@ -256,7 +270,7 @@ static func boden_werte(id: String) -> Dictionary:
 func _system_fuer(id: String) -> Sonnensystem:
 	var s := Sterne.stern_von(id)
 	if not _systeme.has(s):
-		_systeme[s] = Sonnensystem.new(Time.get_unix_time_from_system(), s)
+		_systeme[s] = Sonnensystem.new(-1.0, s)
 	if _tag > 0.0 and absf((_systeme[s] as Sonnensystem).tag - _tag) > 0.02:
 		_systeme[s].stellen(_tag)
 	return _systeme[s]
@@ -334,11 +348,13 @@ func _himmel_neu(art: String, id := "") -> Himmel:
 
 ## Sterne und Monde stehen so, wie es die Uhr des Spiels sagt.
 func _himmel_stellen(h: Himmel, id: String) -> void:
-	h.festmachen(_system_fuer(id).lage(id, h.sonne) * Sonnensystem.sterne())
+	var sicht := _system_fuer(id).lage(id, h.sonne) * Sonnensystem.sterne()
+	h.festmachen(sicht)
+	h.uhr_stellen(_uhr)
 	if Himmel.MONDE.has(h.art):
 		for k: Array in orts_werte(id)["koerper"]:
 			if k[1] is int:
-				h.mond_stellen(k[1], Himmel.mondort(h.art, k[1], _umlaeufe.get(k[0], 0.0)))
+				h.mond_stellen(k[1], Himmel.mondort(h.art, k[1], _uhr, sicht), _uhr, sicht)
 
 
 func _himmel_fuer(id: String) -> Himmel:
@@ -434,6 +450,7 @@ func _ankunftslage(id: String, liste: Array[Dictionary]) -> Dictionary:
 	var zu: Vector3 = (k["ort"] as Vector3).normalized()
 	var r: float = k["radius"]
 	var wo := Vector3.ZERO
+	var daneben := 0.0
 	if Sterne.wunder(id) != "":
 		wo = zu * (-1900.0 if Sterne.wunder(id) == "nebel" else -900.0) # So passt das Ganze ins Bild.
 		if id == "aussen":
@@ -441,9 +458,12 @@ func _ankunftslage(id: String, liste: Array[Dictionary]) -> Dictionary:
 	elif orts_werte(id)["himmel"] == "saturn" and r > 1000.0:
 		wo = Vector3(0, 560, 260)
 	elif r > 1000.0 and Himmel.MONDE.has(orts_werte(id)["himmel"]) and orts_werte(id)["himmel"] != "erde":
-		# Etwas von oben, dann sieht man die Monde kreisen und nicht nur hin und her wandern. An der Erde ist das ohnehin so.
-		var a := Himmel.achse(orts_werte(id)["himmel"])
-		wo = (k["ort"] as Vector3) + (-(k["ort"] as Vector3)).rotated(zu.cross(a).normalized(), deg_to_rad(-18.0))
+		# Etwas von oben oder unten, dann sieht man die Monde kreisen und nicht nur hin und her wandern. Dort stoesst auch keiner an.
+		var art: String = orts_werte(id)["himmel"]
+		var a := Himmel.mondachse(art, 0, _uhr, _sicht(id))
+		var hoch := asin(clampf(-zu.dot(a), -1.0, 1.0))
+		var soll := (1.0 if hoch >= 0.0 else -1.0) * maxf(absf(hoch), deg_to_rad(24.0))
+		wo = (k["ort"] as Vector3) + ((-zu - a * sin(hoch)).normalized() * cos(soll) + a * sin(soll)) * (k["ort"] as Vector3).length()
 	elif k.has("mond"):
 		# Beim Mond steht der Planet schraeg dahinter, auf der Seite, von der aus der Mond gut beleuchtet ist.
 		var s: Vector3 = Himmel.werte(orts_werte(id)["himmel"]).get("sonne", Himmel.SONNE_SATURN if orts_werte(id)["himmel"] == "saturn" else Himmel.SONNE_ERDE).normalized()
@@ -451,13 +471,22 @@ func _ankunftslage(id: String, liste: Array[Dictionary]) -> Dictionary:
 		var quer := (s - zu * s.dot(zu)) * Vector3(1.0, 0.25, 1.0) # Lieber daneben als darueber
 		quer -= zu * quer.dot(zu)
 		quer = quer.normalized() if quer.length() > 0.05 else zu.cross(Vector3.UP).normalized()
-		zu = zu.rotated(zu.cross(-quer).normalized(), deg_to_rad(lerpf(30.0, 55.0, smoothstep(0.0, 1.0, s.dot(zu)))))
-		wo = (k["ort"] as Vector3) - zu * (r * 3.0 + 160.0)
+		# Steht der Planet von hier aus vor der Sonne (Vollmond), muss das Schiff weiter herum, sonst saehe man nur die Nachtseite.
+		var w := lerpf(30.0, 72.0, smoothstep(-0.2, 1.0, s.dot(zu)))
+		var ab := (r * 3.0 + 160.0)
+		for versuch: float in [0.0, 12.0, -12.0, 24.0, -24.0]: # Kein anderer Mond soll dort stehen.
+			var hin := zu.rotated(zu.cross(-quer).normalized(), deg_to_rad(w + versuch))
+			wo = (k["ort"] as Vector3) - hin * ab
+			if liste.all(func(m: Dictionary) -> bool: return m == k or _ueber(m, wo) > float(m["radius"]) + 120.0):
+				break
+		daneben = smoothstep(0.1, 1.0, s.dot(zu)) * 0.22
+		if zu.dot(Vector3(-((k["ort"] as Vector3) - wo).z, 0.0, ((k["ort"] as Vector3) - wo).x)) > 0.0:
+			daneben = -daneben - 0.48 # Der Planet steht rechts vom Mond, also schaut das Schiff etwas nach rechts.
 	elif r <= 1000.0:
 		wo = (k["ort"] as Vector3) - zu * (r * 3.0 + 160.0)
 	# Der Planet liegt etwas neben der Flugrichtung, so verdeckt ihn das Schiff nicht.
 	var rel: Vector3 = (k["ort"] as Vector3) - wo
-	return {"ort": wo, "gier": atan2(-rel.x, -rel.z) + 0.24, "nick": clampf(asin(rel.normalized().y) + 0.10, -0.6, 0.6), "hin": rel.normalized()}
+	return {"ort": wo, "gier": atan2(-rel.x, -rel.z) + 0.24 + daneben, "nick": clampf(asin(rel.normalized().y) + 0.10, -0.6, 0.6), "hin": rel.normalized()}
 
 
 ## Stellt das Schiff an seinen Platz an diesem Ort. Himmel und Brocken stehen schon.
@@ -503,15 +532,23 @@ func _ankommen(id: String) -> void:
 		Spielstand.sichern()
 
 
+## Dreht das Netz der Sterne so, wie es an diesem Ort zu sehen ist.
+func _sicht(id: String) -> Basis:
+	var art: String = orts_werte(id)["himmel"]
+	var s: Vector3 = Himmel.werte(art).get("sonne", Himmel.SONNE_SATURN if art == "saturn" else Himmel.SONNE_ERDE)
+	return _system_fuer(id).lage(id, s.normalized()) * Sonnensystem.sterne()
+
+
 func _koerper_lesen(id: String) -> Array[Dictionary]:
 	var liste: Array[Dictionary] = []
 	var art: String = orts_werte(id)["himmel"]
 	var o: Dictionary = Himmel.werte(art)
+	var sicht := _sicht(id)
 	for k: Array in orts_werte(id)["koerper"]:
 		var d := {"name": k[0], "km": k[2], "ebenen": k[3], "platt": 1.0, "durch": o.get("wunder", "") in ["nebel", "galaxie"]}
 		if k[1] is int and Himmel.MONDE.has(art):
 			d["mond"] = k[1]
-			d["ort"] = Himmel.mondort(art, k[1], _umlaeufe.get(k[0], 0.0))
+			d["ort"] = Himmel.mondort(art, k[1], _uhr, sicht)
 			d["radius"] = Himmel.MONDE[art][k[1]][0]
 		elif art == "erde":
 			d["ort"] = Himmel.mitte(art)
@@ -707,6 +744,9 @@ func wahl() -> Array[Array]:
 			w.append(["warp:" + id, "Warp:  %s" % orts_werte(id)["name"], "%s     %s" % [system.weit(platz, id) if not fern else Sonnensystem.worte(entfernung(id)), orts_werte(id)["art"]]])
 	if system.stern != "sonne":
 		w.append(["warp:erde", "Nach Hause:  Erde", _lichtjahre(_lj_bis("sonne"))])
+	if not fern and phase == FLUG and ebene < 0 and orts_werte(platz)["himmel"] == "erde":
+		for x: Array in [["sonnenfinsternis", "Nächste Sonnenfinsternis", true, "Der Mondschatten zieht über die Erde"], ["mondfinsternis", "Nächste Mondfinsternis", false, "Der Mond taucht in den Schatten der Erde"]]:
+			w.append([x[0], x[1], "%s     %s" % [datum(_finsternis_am(x[2]), 7), x[3]]])
 	if Eingabe.controller: # Die Karten der Sterne liegen auf RB. B oeffnet hier keine Pause, darum steht sie in dieser Liste.
 		w.append(["pause", "Pause und Einstellungen", "Ansicht wechseln, Einstellungen, Flug verlassen"])
 	else:
@@ -864,6 +904,7 @@ func waehlen(id: String) -> void:
 		"hinauf": _wechseln(_hinauf)
 		"tiefer": _hinab(unter, ebene + 1)
 		"hinab": _hinab(int(t[1]), 0)
+		"sonnenfinsternis", "mondfinsternis": _zur_finsternis(t[0] == "sonnenfinsternis")
 		"sterne": sternliste = true
 		"milchstrasse": galaxiekarte = true
 		"warp":
@@ -1366,7 +1407,39 @@ func zeit_soll() -> float:
 
 
 func zeit_worte() -> String:
-	return "Zeit:  %s" % ("%dx" % ZEITSTUFEN[zeitstufe] if zeitstufe > 0 else "Echtzeit") if zeit_frei() else ""
+	return "Zeit:  %s     %s" % ["%dx" % ZEITSTUFEN[zeitstufe] if zeitstufe > 0 else "Echtzeit", datum(_uhr, zeitstufe)] if zeit_frei() else ""
+
+
+## Datum und Uhrzeit, wie sie hier auf der Uhr stehen. Je schneller die Zeit laeuft, desto weniger Ziffern.
+static func datum(tag: float, stufe := 0) -> String:
+	const MONATE := ["Jan.", "Feb.", "März", "April", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."]
+	var unix := (tag - 2440587.5) * 86400.0
+	var z := Time.get_datetime_dict_from_unix_time(roundi(unix + _ortszeit(unix)))
+	var s := "%d. %s %d" % [z["day"], MONATE[int(z["month"]) - 1], z["year"]]
+	if stufe == 0:
+		s += ", %d:%02d Uhr" % [z["hour"], z["minute"]]
+	elif stufe <= 6:
+		s += ", %d Uhr" % z["hour"]
+	return s
+
+
+## Unterschied zur Weltzeit in Sekunden. In Europa gilt im Sommer die Sommerzeit, auch wenn das Spiel dorthin nur vorausschaut.
+static func _ortszeit(unix: float) -> float:
+	var jetzt_ := Time.get_unix_time_from_system()
+	var b := float(Time.get_time_zone_from_system()["bias"]) * 60.0
+	if b >= 0.0 and b <= 10800.0 and (b > 0.0 or _sommer(jetzt_)) :
+		b += (3600.0 if _sommer(unix) else 0.0) - (3600.0 if _sommer(jetzt_) else 0.0)
+	return b
+
+
+## Vom letzten Sonntag im Maerz bis zum letzten Sonntag im Oktober, jeweils 1 Uhr Weltzeit
+static func _sommer(unix: float) -> bool:
+	var jahr: int = Time.get_datetime_dict_from_unix_time(int(unix))["year"]
+	var grenzen: Array[float] = []
+	for monat: int in [3, 10]:
+		var letzter := Time.get_unix_time_from_datetime_dict({"year": jahr, "month": monat, "day": 31, "hour": 1, "minute": 0, "second": 0})
+		grenzen.append(float(letzter - 86400 * int(Time.get_datetime_dict_from_unix_time(letzter)["weekday"])))
+	return unix >= grenzen[0] and unix < grenzen[1]
 
 
 ## Laesst die Zeit laufen: Planeten drehen sich, Monde kreisen, und alle Planeten ruecken auf ihrer Bahn um die Sonne weiter.
@@ -1374,23 +1447,45 @@ func _zeit_schritt(delta: float) -> void:
 	if not zeit_frei():
 		_zeitfaktor = Himmel.ZEITRAFFER
 		himmel.drehen(delta * _zeitfaktor / 3600.0, delta)
-		return # Die Monde warten, damit das Ziel nicht wegfliegt.
+		return # Uhr und Monde warten, damit das Ziel nicht wegfliegt.
 	_zeitfaktor = exp(lerpf(log(_zeitfaktor), log(zeit_soll()), 1.0 - exp(-5.0 * delta)))
 	var stunden := delta * _zeitfaktor / 3600.0
 	himmel.drehen(stunden, delta)
 	_mit_suchen(delta)
+	if zeitstufe > 0:
+		_uhr += stunden / 24.0
+	else:
+		_uhr_stellen_auf_jetzt(delta)
+	himmel.uhr_stellen(_uhr)
+	var sicht := _dreh * Sonnensystem.sterne()
 	for i in koerper.size():
 		if koerper[i].has("mond"):
-			_mond_schritt(i, stunden, delta)
+			_mond_schritt(i, sicht)
 	var jahr := system.jahr(platz)
 	# Manche fremden Planeten umrunden ihren Stern in wenigen Tagen. Der Himmel soll sich dabei nicht schneller als 6 Grad je Sekunde drehen.
 	# Bei normaler Zeit warten die Planeten, solange das Schiff fliegt. Sonst wuerde die Entfernung zwischendurch wieder steigen.
 	if zeitstufe > NORMAL or tempo == 0.0:
-		_tag += stunden / 24.0 if jahr == 0.0 else minf(stunden / 24.0, jahr / 60.0 * delta)
+		if jahr == 0.0:
+			_tag += stunden / 24.0
+			_tag += (_uhr - _tag) * (1.0 - exp(-1.5 * delta)) # Was sie dabei versaeumt haben, holen sie nach.
+		else:
+			_tag += minf(stunden / 24.0, jahr / 60.0 * delta)
 	_tag_rest += delta
 	if absf(_tag - system.tag) > (0.0 if system.stern != "sonne" else (0.004 if zeitstufe <= NORMAL else 0.02)):
 		_planeten_stellen(_tag_rest)
 		_tag_rest = 0.0
+
+
+## In Echtzeit gilt die Uhr des Geraets. Ist die Uhr im Spiel nur etwas vorgelaufen, gleitet sie zurueck, sonst springt sie.
+func _uhr_stellen_auf_jetzt(delta: float) -> void:
+	var jetzt := Sonnensystem.jetzt()
+	var weit := jetzt - _uhr
+	if absf(weit) < 1.0:
+		_uhr += weit * (1.0 - exp(-3.0 * delta)) if absf(weit) > 1e-5 else weit
+		return
+	_uhr = jetzt
+	_tag = jetzt
+	_planeten_stellen(0.0)
 
 
 ## Wer bei normaler Zeit dicht bei einem Mond ist, bleibt bei ihm, auch wenn die Zeit dann schneller laeuft.
@@ -1418,16 +1513,82 @@ func _mit_suchen(delta: float) -> void:
 	_mit_anteil = minf(1.0, _mit_anteil + 2.0 * delta) if neu >= 0 else 0.0
 
 
-func _mond_schritt(i: int, stunden: float, delta: float) -> void:
+func _mond_schritt(i: int, sicht: Basis) -> void:
 	var k := koerper[i]
 	var nr: int = k["mond"]
-	var weiter := minf(stunden / float(Himmel.MONDE[himmel.art][nr][3]), Himmel.DREHUNGEN * delta)
-	_umlaeufe[k["name"]] = fposmod(_umlaeufe.get(k["name"], 0.0) + weiter, 1.0)
-	var neu := Himmel.mondort(himmel.art, nr, _umlaeufe[k["name"]])
+	var neu := Himmel.mondort(himmel.art, nr, _uhr, sicht)
 	if i == _mit:
 		ort += (neu - (k["ort"] as Vector3)) * smoothstep(0.0, 1.0, _mit_anteil)
 	k["ort"] = neu
-	himmel.mond_stellen(nr, neu)
+	himmel.mond_stellen(nr, neu, _uhr, sicht)
+
+
+## Naechste Finsternis nach diesem Tag: [Julianischer Tag der Mitte, Art]. sonne_: eine Sonnenfinsternis, bei der die Achse des Mondschattens
+## die Erde trifft, sonst eine Mondfinsternis, bei der der Mond ganz in den Kernschatten taucht.
+static func naechste_finsternis(ab: float, sonne_: bool) -> float:
+	var t := ab
+	for i in 60:
+		# Erst zum naechsten Neumond oder Vollmond, dann genau dorthin, wo der Abstand von der Achse am kleinsten ist.
+		for k in 6:
+			var m := Mondbahn.erdmond(t)
+			var s := Sonnensystem.sonne_von_erde(t) * (1.0 if sonne_ else -1.0)
+			var pol := Sonnensystem.sterne().transposed() * Vector3(0, 0, 1)
+			var w := (s - pol * s.dot(pol)).signed_angle_to(m - pol * m.dot(pol), pol)
+			t += fposmod(-w, TAU) / TAU * 29.53 if k == 0 else -w / TAU * 29.53
+		var schritt := 0.04
+		while schritt > 0.0002:
+			var hier := _neben(t)
+			if _neben(t + schritt) < hier:
+				t += schritt
+			elif _neben(t - schritt) < hier:
+				t -= schritt
+			else:
+				schritt *= 0.5
+		if t > ab and _neben(t) < (0.95 if sonne_ else 0.44):
+			return t
+		t += 20.0
+	return 0.0
+
+
+## Abstand des Monds von der Linie durch Sonne und Erde, in Erdradien
+static func _neben(t: float) -> float:
+	var m := Mondbahn.erdmond(t)
+	var s := Sonnensystem.sonne_von_erde(t)
+	return (m - s * m.dot(s)).length()
+
+
+## Dieselbe Rechnung fuer das Menue, nur einmal je Spieltag
+func _finsternis_am(sonne_: bool) -> float:
+	if _finster_am.is_empty() or _uhr + 0.5 > float(_finster_am[sonne_]) or _uhr + 0.5 < float(_finster_am["ab"]):
+		_finster_am = {"ab": _uhr + 0.5, true: naechste_finsternis(_uhr + 0.5, true), false: naechste_finsternis(_uhr + 0.5, false)}
+	return _finster_am[sonne_]
+
+
+## Stellt die Uhr kurz vor die naechste Finsternis und das Schiff dorthin, wo man sie gut sieht.
+func _zur_finsternis(sonne_: bool) -> void:
+	zeit_normal()
+	var t := _finsternis_am(sonne_)
+	if t == 0.0 or _wechsel >= 0.0:
+		return
+	_wechseln(func() -> void:
+		_uhr = t - (1.3 if sonne_ else 1.9) / 24.0
+		_tag = _uhr
+		system.stellen(_tag)
+		_himmel_stellen(himmel, "erde" if sonne_ else "mond")
+		_ankommen("erde" if sonne_ else "mond")
+		var k := koerper[0]
+		var ab := himmel.sonne.rotated(Vector3.UP, deg_to_rad(-24.0))
+		if sonne_: # Fast senkrecht ueber der Stelle, die der Kernschatten trifft, aber nicht dort, wo der Mond steht
+			var neben: Vector3 = Himmel.erdschatten(t, _sicht("erde"), himmel.sonne)[0]
+			ab = (neben + himmel.sonne * sqrt(maxf(1.0 - neben.length_squared(), 0.0))).normalized()
+			if ab.angle_to(himmel.sonne) < deg_to_rad(24.0):
+				ab = himmel.sonne.rotated(Vector3.UP, deg_to_rad(-24.0))
+		ab *= 3900.0 if sonne_ else float(k["radius"]) + 620.0
+		ort = (k["ort"] as Vector3) + ab
+		var hin := -ab.normalized()
+		_versetzen(ort, atan2(-hin.x, -hin.z) + 0.10, clampf(asin(hin.y) - 0.10, -1.2, 1.2))
+		_mit = -1)
+	print("FINSTERNIS %s %s" % ["Sonne" if sonne_ else "Mond", datum(t)])
 
 
 ## Alle Planeten stehen dort, wo sie an diesem Tag stehen. Das Schiff bleibt bei seinem Planeten. Die Sonne bleibt im Bild stehen, darum

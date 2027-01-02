@@ -15,6 +15,13 @@ vec2 gedreht(highp vec2 uv, highp float umlauf, highp float drehung) {
 	return vec2(uv.x - fract(spielzeit * umlauf) - drehung, uv.y);
 }
 
+// Ein Mond im Schatten seines Planeten. finster: Abstand des Monds von der Schattenachse und Radius des Kernschattens in Mondradien, w = 0: kein Schatten.
+vec3 verfinstern(vec3 n, vec4 finster, float aussen, vec3 rest) {
+	if (finster.w <= 0.0) return vec3(1.0);
+	float d = length(n - sonne * dot(n, sonne) + finster.xyz);
+	return mix(rest, vec3(1.0), smoothstep(finster.w * 0.97, aussen, d));
+}
+
 // Farben und Karten sind hier schon so abgestuft wie auf dem Bildschirm. Echte Lichtmengen muessen erst umgerechnet werden,
 // danach darf man sie mit der Karte malnehmen.
 vec3 wie_am_schirm(vec3 menge) { return pow(max(menge, vec3(0.0)), vec3(1.0 / 2.2)); }

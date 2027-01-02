@@ -288,6 +288,14 @@ Musik der Missionen: `musik_erzeugen.py toene [NAME …]`. Saturn: `saturn_backe
 - **Wunsch (wörtlich):** „die Anzeige für die zeit soll 1x 2x 3x 5x 7x 10x 20x bis 100x sein“
   Gebaut mit 0.1.67: Stufen Echtzeit, 1x, 2x, 3x, 5x, 7x, 10x, 20x, 30x, 50x, 70x, 100x. 1x ist das normale Spieltempo (1 s = 2,4 Minuten), nicht die Echtzeit, sonst sähe man auch bei 100x keinen Mond kreisen.
   Echtzeit bleibt darunter als langsamste Stufe (früherer Wunsch). 100x = 4 Stunden je Sekunde. Steuerkreuz halten schaltet weiter.
+- **Wunsch nach 0.1.67 (wörtlich):** „was ist alles noch nicht realistisch, was man eventuell umsetzen könnte?“ Auf die Liste: „1-6“, also alle sechs:
+  1 echte Uhrzeit der Erde und echte Mondstellung, 2 Finsternisse und Mondschatten, 3 fehlende Monde (Kallisto, Deimos, Triton, Uranusmonde), 4 Sonnenauf- und -untergang am Boden,
+  5 ziehende Wolken, Polarlichter und Blitze auf der Erde, 6 Kometen wie Halley auf echter Bahn. Angekündigte Reihenfolge: erst 1 bis 3, dann 5 und 6, dann 4, je eine Version.
+  Gebaut mit 0.1.68 (Punkte 1 bis 3): `skripte/flug/mondbahn.gd` rechnet den Erdmond (Meeus, auf 0,01 Grad mit PyEphem geprüft) und alle anderen Monde aus den IAU-Drehwerten. `himmel.gd` legt die Planeten auf ihre echte Achse,
+  dreht die Erde nach der Weltzeit (`uhr_stellen`) und wirft Mondschatten (`shader/mondschatten.gdshader`, eine Scheibe auf der Kugel, kostet nur dort Rechenzeit). Ausnahme Saturn: Die Ringe bleiben waagerecht, weil ihr Schatten ins Bild gebacken ist;
+  der Winkel Mond zu Sonne stimmt trotzdem. Erde und Mond: Finsternisse mit echten Abständen, also nur an den echten Tagen (Test: 6.2.2027, 2.8.2027 über Ägypten, 31.12.2028). Bei den anderen Planeten fällt der Schatten so, wie es die
+  verkleinerten Abstände im Bild zeigen, also öfter als in echt. Weil man auf Finsternisse sonst Monate warten müsste, gibt es bei Erde und Mond zwei Knöpfe in der Liste. Die Zeitzeile zeigt jetzt Datum und Uhrzeit; „Echtzeit“ stellt die Uhr auf jetzt.
+  Uhr (`_uhr`) und Planetentag (`_tag`) laufen getrennt, weil die Planeten beim Fliegen mit normaler Zeit warten. Neue Monde mit Landung: Deimos, Kallisto, Miranda, Ariel, Umbriel, Titania, Oberon, Triton. Tests laufen mit fester Uhrzeit (`PROBEZEIT`).
 - **Meldung während des Baus (wörtlich):** „wenn ich den Mond in der Liste auswählen und dann mit Warp hinfliege gibt es gar keine Erde“
   Ursache: Der Mond hatte einen eigenen Himmel, die Erde war dort nur eine winzige Kugel in echter Größe. Mit 0.1.66 stehen Erde und Mond im selben Raum wie Saturn und Enceladus (`Sonnensystem.MONDE`).
   Nach dem Warp steht die Erde groß schräg hinter dem Mond. Der Himmel `mond` gehört nur noch zur Mission.

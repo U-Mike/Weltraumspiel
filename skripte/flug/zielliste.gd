@@ -41,7 +41,7 @@ func _ordnen(titel: Dictionary) -> void:
 			gruppen.append(e["gruppe"])
 	for g in gruppen:
 		reihen += ceili(eintraege.filter(func(e: Dictionary) -> bool: return e["gruppe"] == g).size() / float(SPALTEN))
-	var hoch := minf((LINKS.size.y - gruppen.size() * KOPF - knoepfe * KNOPF) / maxf(reihen, 1.0) - LUECKE, KACHEL_HOCH)
+	var hoch := minf((LINKS.size.y - gruppen.size() * KOPF - minf(knoepfe, 1.0) * KNOPF) / maxf(reihen, 1.0) - LUECKE, KACHEL_HOCH)
 	var breit := (LINKS.size.x - LUECKE * (SPALTEN - 1)) / SPALTEN
 	var y := LINKS.position.y
 	_koepfe.clear()
@@ -54,10 +54,12 @@ func _ordnen(titel: Dictionary) -> void:
 				e["platz"] = Rect2(LINKS.position.x + (nr % SPALTEN) * (breit + LUECKE), y + nr / SPALTEN * (hoch + LUECKE), breit, hoch)
 				nr += 1
 		y += ceili(nr / float(SPALTEN)) * (hoch + LUECKE)
-	for e in eintraege:
+	var nr_ := 0
+	for e in eintraege: # Alle Knoepfe teilen sich eine Reihe.
 		if e["gruppe"] == "knopf":
-			e["platz"] = Rect2(LINKS.position.x, y + 8.0, LINKS.size.x, KNOPF - 8.0)
-			y += KNOPF
+			var b := (LINKS.size.x - LUECKE * (knoepfe - 1)) / knoepfe
+			e["platz"] = Rect2(LINKS.position.x + nr_ * (b + LUECKE), y + 8.0, b, KNOPF - 8.0)
+			nr_ += 1
 
 
 func zeigen(nr: int) -> void:
@@ -116,6 +118,9 @@ static func _eintrag(flug: Erkundung, w: Array) -> Dictionary:
 			e.merge({"gruppe": "sterne", "bild": "milchstrasse", "art": "Hunderttausende Sterne", "text": "Fahre mit dem Fadenkreuz über die ganze Milchstraße und fliege zu jedem Stern, der dir gefällt.", "ok": "OK: Karte öffnen"}, true)
 		"sterne":
 			e.merge({"gruppe": "sterne", "bild": "orion", "art": "Echte Sterne und Nebel", "text": w[2] + ". Alle gibt es wirklich.", "ok": "OK: Karte öffnen"}, true)
+		"sonnenfinsternis", "mondfinsternis":
+			e.merge({"gruppe": "knopf", "bild": "erde" if t[0] == "sonnenfinsternis" else "mond", "art": w[2], "text": "Tag, Uhrzeit und Ort sind echt berechnet. Zurück zu jetzt: Steuerkreuz nach unten bis Echtzeit.",
+				"ok": "OK: Uhr vorstellen und hinfliegen"}, true)
 		"pause":
 			e.merge({"gruppe": "knopf", "text": "Ansicht wechseln, Einstellungen ändern oder den Flug verlassen.", "ok": "OK: öffnen"}, true)
 	return e

@@ -18,20 +18,21 @@ const SATURN_RADIUS := 1455.0
 const STUNDEN := {"merkur": 4222.6, "venus": -2802.0, "erde": 24.0, "mars": 24.66, "ceres": 9.07, "jupiter": 9.93, "saturn": 10.66, "uranus": 17.24, "neptun": 16.11, "pluto": 153.3}
 ## So viel schneller laufen die Drehungen im Spiel: die Erde einmal in 10 Minuten.
 const ZEITRAFFER := 144.0
-## Auf diesem Laengengrad ist zu Beginn Mittag. So liegen Europa und Afrika vorn im Licht. Die Uhrzeit ist also nicht die echte.
+## Auf diesem Laengengrad ist in den Missionen zu Beginn Mittag. So liegen Europa und Afrika vorn im Licht. Im freien Flug gilt die echte Uhrzeit (uhr_stellen).
 const MITTAG := -20.0
 ## Oefter als so oft in der Sekunde dreht sich im Bild nichts, sonst flimmerte es nur noch.
 const DREHUNGEN := 0.75
-## Im freien Flug kreisen die Monde: [Radius, Abstand von der Mitte des Planeten, Winkel zu Beginn in Grad (0 = vorn beim Schiff, 180 = hinter
-## dem Planeten), Stunden fuer einen Umlauf]. Reihenfolge wie im Himmel. Die Umlaufzeiten sind echt. Die Abstaende sind bis auf den des Phobos
-## viel kleiner als in echt, und kleine Monde sind groesser, damit man sie sieht.
-## Der Erdmond braucht 655,7 Stunden fuer einen Umlauf vor den Sternen. Hier steht die Sonne still, von ihr aus gesehen sind es 708,7.
+## Im freien Flug kreisen die Monde: [Radius, Abstand von der Mitte des Planeten, Name, Stunden fuer einen Umlauf, echter Abstand in
+## Planetenradien, echter Radius in Planetenradien]. Wo sie stehen, rechnet mondbahn.gd fuer jeden Zeitpunkt echt aus. Die Abstaende im Spiel
+## sind bis auf den des Phobos viel kleiner als in echt, und kleine Monde sind groesser, damit man sie sieht.
 const MONDE := {
-	"erde": [[280.0, 3800.0, 240.0, 708.7]],
-	"mars": [[34.0, 3264.0, 236.0, 7.65]],
-	"jupiter": [[84.0, 2550.0, 264.0, 42.5], [72.0, 3500.0, 257.0, 85.2], [118.0, 4600.0, 239.0, 171.7]],
-	"saturn": [[90.0, 3900.0, 83.0, 32.9], [170.0, 5000.0, 236.0, 382.7], [110.0, 4450.0, 252.0, 108.4]],
-	"pluto": [[300.0, 4200.0, 226.0, 153.3]],
+	"erde": [[280.0, 3800.0, "Mond", 655.7, 60.3, 0.2725]],
+	"mars": [[34.0, 3264.0, "Phobos", 7.65, 2.77, 0.0032], [30.0, 4300.0, "Deimos", 30.3, 6.92, 0.0018]],
+	"jupiter": [[84.0, 2500.0, "Io", 42.5, 6.03, 0.0261], [72.0, 3200.0, "Europa", 85.2, 9.60, 0.0223], [118.0, 4050.0, "Ganymed", 171.7, 15.31, 0.0377], [108.0, 4950.0, "Kallisto", 400.5, 26.93, 0.0345]],
+	"saturn": [[150.0, 3900.0, "Enceladus", 32.9, 4.09, 0.0043], [66.0, 5000.0, "Titan", 382.7, 20.98, 0.0442], [90.0, 4450.0, "Rhea", 108.4, 9.05, 0.0131]],
+	"uranus": [[34.0, 2560.0, "Miranda", 33.9, 5.12, 0.0093], [48.0, 2860.0, "Ariel", 60.5, 7.53, 0.0228], [48.0, 3220.0, "Umbriel", 99.5, 10.49, 0.0231], [66.0, 3900.0, "Titania", 208.9, 17.20, 0.0311], [64.0, 4650.0, "Oberon", 323.1, 23.01, 0.0300]],
+	"neptun": [[92.0, 4300.0, "Triton", 141.0, 14.41, 0.0550]],
+	"pluto": [[300.0, 4200.0, "Charon", 153.3, 16.49, 0.5101]],
 }
 
 ## Blick aus der Umlaufbahn. karte, radius, hin (Richtung), sonne, dreh (Laengengrad vorn), dunst, dazu Monde als
@@ -40,19 +41,20 @@ const ORTE := {
 	"mond": {"karte": "mond", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.75, 0.35, 0.10), "dreh": 170.0, "hell": 0.80, "weich": 0.02,
 		"schein": Vector3(0.10, 0.10, 0.11), "stein_a": Vector3(0.44, 0.43, 0.42), "stein_b": Vector3(0.36, 0.36, 0.37)},
 	"mars": {"karte": "mars", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.55, 0.62, 0.30), "kippen": 20.0, "dunst": Color(0.75, 0.45, 0.30), "hell": 1.02,
-		"schein": Vector3(0.26, 0.15, 0.09), "stein_a": Vector3(0.52, 0.32, 0.22), "stein_b": Vector3(0.42, 0.29, 0.22), "monde": [["oberflaeche", 34.0, Vector3(-0.25, 0.22, -0.94), 2600.0]]},
+		"schein": Vector3(0.26, 0.15, 0.09), "stein_a": Vector3(0.52, 0.32, 0.22), "stein_b": Vector3(0.42, 0.29, 0.22), "monde": [["oberflaeche", 34.0, Vector3(-0.25, 0.22, -0.94), 2600.0]], "monde_frei": [["deimos", 30.0]]},
 	"guertel": {"sonne": Vector3(-0.62, 0.34, -0.52), "kern": 0.032, "schein": Vector3(0.07, 0.07, 0.08), "stein_a": Vector3(0.52, 0.44, 0.36), "stein_b": Vector3(0.36, 0.36, 0.39),
 		"monde": [["merkur", 230.0, Vector3(0.50, -0.20, -0.84), 3000.0, "ceres"]]},
 	"jupiter": {"karte": "jupiter", "radius": 1650.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.72, 0.30, 0.42), "dreh": 25.0, "dunst": Color(0.55, 0.42, 0.32), "hell": 0.92, "flach": 0.935, "kern": 0.022,
 		"schein": Vector3(0.30, 0.23, 0.17), "stein_a": Vector3(0.50, 0.44, 0.38), "stein_b": Vector3(0.42, 0.40, 0.40),
-		"monde": [["io", 120.0, Vector3(-0.34, 0.20, -0.92), 2300.0], ["europa", 62.0, Vector3(-0.62, 0.05, -0.78), 2500.0], ["ganymed", 46.0, Vector3(-0.10, 0.42, -0.90), 2900.0]]},
+		"monde": [["io", 120.0, Vector3(-0.34, 0.20, -0.92), 2300.0], ["europa", 62.0, Vector3(-0.62, 0.05, -0.78), 2500.0], ["ganymed", 46.0, Vector3(-0.10, 0.42, -0.90), 2900.0]], "monde_frei": [["kallisto", 108.0]]},
 	"merkur": {"karte": "merkur", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.78, 0.30, -0.35), "dreh": 60.0, "kippen": 33.0, "hell": 1.35, "weich": 0.02, "kern": 0.17,
 		"schein": Vector3(0.12, 0.10, 0.08), "stein_a": Vector3(0.46, 0.42, 0.37), "stein_b": Vector3(0.36, 0.34, 0.32)},
 	"venus": {"karte": "venus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.82, 0.30, 0.20), "kippen": 16.0, "dunst": Color(1.0, 0.85, 0.55), "hell": 0.80, "kern": 0.12,
 		"schein": Vector3(0.36, 0.30, 0.20), "stein_a": Vector3(0.50, 0.42, 0.30), "stein_b": Vector3(0.40, 0.36, 0.30)},
 	"uranus": {"karte": "uranus", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.66, 0.30, 0.52), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0, "ringe_fein": true,
+		"monde_frei": [["miranda", 34.0], ["ariel", 48.0], ["umbriel", 48.0], ["titania", 66.0], ["oberon", 64.0]],
 		"schein": Vector3(0.14, 0.24, 0.27), "stein_a": Vector3(0.42, 0.46, 0.50), "stein_b": Vector3(0.36, 0.38, 0.42)},
-	"neptun": {"karte": "neptun", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.70, 0.45, 0.40), "dunst": Color(0.35, 0.55, 1.0), "hell": 0.80, "kern": 0.010,
+	"neptun": {"karte": "neptun", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.70, 0.45, 0.40), "dunst": Color(0.35, 0.55, 1.0), "hell": 0.80, "kern": 0.010, "monde_frei": [["triton", 92.0]],
 		"schein": Vector3(0.08, 0.13, 0.32), "stein_a": Vector3(0.42, 0.46, 0.56), "stein_b": Vector3(0.36, 0.38, 0.46)},
 	"pluto": {"karte": "pluto", "radius": 1180.0, "hin": Vector3(0.40, -0.17, -0.90), "sonne": Vector3(-0.62, 0.45, 0.45), "dreh": -8.0, "dunst": Color(0.25, 0.42, 0.75), "hell": 0.95, "weich": 0.04, "kern": 0.008,
 		"schein": Vector3(0.10, 0.09, 0.09), "stein_a": Vector3(0.56, 0.50, 0.46), "stein_b": Vector3(0.42, 0.40, 0.42), "monde": [["merkur", 210.0, Vector3(-0.42, 0.24, -0.87), 3000.0]]},
@@ -88,6 +90,22 @@ const ORTE := {
 	"ceres_boden": {"sonne": Vector3(0.86, 0.34, -0.38), "kern": 0.032, "schein": Vector3(0.07, 0.07, 0.08), "stein_a": Vector3(0.34, 0.33, 0.33), "stein_b": Vector3(0.28, 0.28, 0.30)},
 	"charon_boden": {"karte": "pluto", "radius": 420.0, "hin": Vector3(0.36, 0.26, -0.88), "dreh": -8.0, "dunst": Color(0.25, 0.42, 0.75), "hell": 0.95, "weich": 0.04, "sonne": Vector3(-0.62, 0.36, -0.45), "kern": 0.008,
 		"schein": Vector3(0.10, 0.10, 0.13), "stein_a": Vector3(0.44, 0.40, 0.40), "stein_b": Vector3(0.36, 0.34, 0.36)},
+	"deimos_boden": {"karte": "mars", "radius": 470.0, "hin": Vector3(0.38, 0.15, -0.90), "dunst": Color(0.75, 0.45, 0.30), "hell": 1.02, "sonne": Vector3(-0.62, 0.36, -0.45),
+		"schein": Vector3(0.16, 0.11, 0.08), "stein_a": Vector3(0.44, 0.37, 0.31), "stein_b": Vector3(0.36, 0.31, 0.27)},
+	"kallisto_boden": {"karte": "jupiter", "radius": 260.0, "hin": Vector3(0.30, 0.11, -0.90), "dreh": 300.0, "dunst": Color(0.55, 0.42, 0.32), "hell": 0.92, "flach": 0.935, "kern": 0.022, "sonne": Vector3(-0.62, 0.36, -0.45),
+		"schein": Vector3(0.11, 0.09, 0.08), "stein_a": Vector3(0.36, 0.32, 0.28), "stein_b": Vector3(0.28, 0.25, 0.22)},
+	"miranda_boden": {"karte": "uranus", "radius": 620.0, "hin": Vector3(0.36, 0.15, -0.90), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0, "sonne": Vector3(-0.60, 0.40, 0.52),
+		"schein": Vector3(0.12, 0.17, 0.18), "stein_a": Vector3(0.58, 0.60, 0.62), "stein_b": Vector3(0.48, 0.50, 0.52)},
+	"ariel_boden": {"karte": "uranus", "radius": 427.0, "hin": Vector3(0.34, 0.15, -0.90), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0, "sonne": Vector3(-0.60, 0.40, 0.52),
+		"schein": Vector3(0.11, 0.15, 0.16), "stein_a": Vector3(0.64, 0.64, 0.63), "stein_b": Vector3(0.52, 0.52, 0.52)},
+	"umbriel_boden": {"karte": "uranus", "radius": 306.0, "hin": Vector3(0.32, 0.11, -0.90), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0, "sonne": Vector3(-0.62, 0.36, -0.45),
+		"schein": Vector3(0.08, 0.10, 0.11), "stein_a": Vector3(0.30, 0.30, 0.31), "stein_b": Vector3(0.24, 0.24, 0.25)},
+	"titania_boden": {"karte": "uranus", "radius": 186.0, "hin": Vector3(0.30, 0.11, -0.90), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0, "sonne": Vector3(-0.62, 0.36, -0.45),
+		"schein": Vector3(0.08, 0.10, 0.11), "stein_a": Vector3(0.48, 0.45, 0.43), "stein_b": Vector3(0.38, 0.36, 0.35)},
+	"oberon_boden": {"karte": "uranus", "radius": 139.0, "hin": Vector3(0.28, 0.11, -0.90), "dunst": Color(0.5, 0.85, 0.95), "hell": 0.78, "kern": 0.014, "kippen": 97.0, "sonne": Vector3(0.86, 0.34, -0.38),
+		"schein": Vector3(0.08, 0.10, 0.11), "stein_a": Vector3(0.44, 0.40, 0.38), "stein_b": Vector3(0.35, 0.32, 0.31)},
+	"triton_boden": {"karte": "neptun", "radius": 222.0, "hin": Vector3(0.30, 0.11, -0.90), "dunst": Color(0.35, 0.55, 1.0), "hell": 0.80, "kern": 0.010, "sonne": Vector3(-0.60, 0.40, 0.52),
+		"schein": Vector3(0.10, 0.12, 0.20), "stein_a": Vector3(0.72, 0.64, 0.60), "stein_b": Vector3(0.60, 0.54, 0.52)},
 	"saturn_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "dom": [Color(0.92, 0.82, 0.58), Color(0.42, 0.38, 0.34), Color(0.84, 0.74, 0.50), Color(1.0, 0.90, 0.66)],
 		"schein": Vector3(0.42, 0.36, 0.25), "stein_a": Vector3(0.78, 0.88, 1.0), "stein_b": Vector3(1.0, 0.95, 0.88)},
 	"uranus_wolken": {"sonne": Vector3(-0.70, 0.42, -0.30), "kern": 0.014, "dom": [Color(0.56, 0.86, 0.90), Color(0.10, 0.28, 0.38), Color(0.46, 0.76, 0.82), Color(0.80, 0.95, 0.95)],
@@ -122,6 +140,11 @@ var _stern: ShaderMaterial
 ## Zu jedem Mond seine Knoten und der Radius, mit dem er gebaut ist
 var _monde: Array[Array] = []
 var _erdball: MeshInstance3D
+## Luftsaum und feine Ringe des Planeten, sie neigen sich mit ihm.
+var _saum: MeshInstance3D
+var _reife: Array[MeshInstance3D] = []
+## Schatten der Monde auf ihrem Planeten, in der Reihenfolge von MONDE
+var _schatten: Array[MeshInstance3D] = []
 ## Was sich dreht: [Material, Umdrehungen je Stunde, Stand]. null = noch nicht gesucht.
 var _dreher: Variant = null
 
@@ -193,12 +216,14 @@ func _ort(o: Dictionary) -> void:
 		if o.get("ringe_fein", false):
 			for nah: bool in [false, true]:
 				var ring := _koerper(_scheibe(1.20, 2.35, nah), "kartenring", {"ringe": _feine_ringe()}, Vector3.ZERO, _planet)
+				_reife.append(ring)
 				ring.scale = Vector3.ONE * (o["radius"] as float)
 				ring.basis = _planet.basis.inverse() * Basis.from_euler(Vector3(0.32, 0.0, 1.38)).scaled(ring.scale)
 		if o.has("dunst"):
 			var luft := _koerper(_kugel(o["radius"] * 1.035, 80, 40), "luft", {"schaerfe": 3.6, "farbe": o["dunst"]}, _planet.position, self)
 			luft.scale = Vector3(1, o.get("flach", 1.0), 1)
 			luft.material_override.render_priority = -5
+			_saum = luft
 	if o.has("erde"):
 		_planet = _koerper(_kugel(300.0, 48, 24), "erde", erdwerte(), (o["erde"] as Vector3).normalized() * ERDE_WEIT, self)
 		_planet.basis = erdlage(_erdachse(sonne, _planet.position), sonne)
@@ -212,6 +237,9 @@ func _ort(o: Dictionary) -> void:
 			ring.scale = Vector3.ONE * 560.0
 	for m: Array in o.get("monde", []):
 		_monde.append([m[1], _kugelbild(m[0], m[1], (m[2] as Vector3).normalized() * m[3], 0.0, {"hell": 0.95, "weich": 0.05, "stunden": STUNDEN[m[4]] if m.size() > 4 else 0.0})])
+	for m: Array in o.get("monde_frei", []): # In den Missionen gab es sie nie, dort bleiben sie unsichtbar.
+		_monde.append([m[1], _kugelbild(m[0], m[1], Vector3(0.0, 1.0, 1.0) * 3000.0, 0.0, {"hell": 0.95, "weich": 0.05})])
+		_monde[-1][1].visible = false
 	_schein = [hin, o["schein"], o["stein_a"], o["stein_b"]]
 
 
@@ -423,33 +451,172 @@ static func mitte(wo: String) -> Vector3:
 	return (ERDE if wo == "erde" else werte(wo)["hin"] as Vector3).normalized() * ERDE_WEIT
 
 
-## Um diese Achse kreisen die Monde. Der Erdmond bleibt nahe der Erdbahn, alle anderen kreisen ueber dem Aequator ihres Planeten.
-static func achse(wo: String) -> Vector3:
+## Zu dieser Seite des Himmels zeigt die Drehachse eines Planeten. sicht dreht das Sternennetz in den Raum des Spiels, siehe festmachen.
+## Beim Saturn liegen die Ringe im Spiel immer waagerecht, denn ihr Schatten ist fest in sein Bild gerechnet.
+static func achse(wo: String, sicht: Basis) -> Vector3:
+	if wo == "saturn":
+		return Vector3.UP
+	return (sicht * (Mondbahn.pol(wo) if Mondbahn.ACHSEN.has(wo) else Vector3.UP)).normalized()
+
+
+## Achse, um die Mond nr kreist. Der Erdmond bleibt nahe der Erdbahn, Triton laeuft verkehrt herum und schraeg, alle anderen kreisen ueber dem Aequator.
+static func mondachse(wo: String, nr: int, tag: float, sicht: Basis) -> Vector3:
 	if wo == "saturn":
 		return Vector3.UP
 	if wo == "erde":
-		var s := SONNE_ERDE.normalized()
-		return (Vector3.UP - s * s.y).normalized()
-	var o := werte(wo)
-	return (Basis.looking_at(-mitte(wo)) * Basis(Vector3.UP, deg_to_rad(o.get("dreh", 0.0))) * Basis(Vector3.BACK, deg_to_rad(o.get("kippen", 8.0)))).y
+		return (sicht * Sonnensystem.sterne().transposed() * Vector3(0, 0, 1)).normalized()
+	return (sicht * Mondbahn.lage(MONDE[wo][nr][2], tag)[0]).normalized()
 
 
-## Wo Mond nr nach so vielen Umlaeufen steht. Er laeuft so herum, wie sich auch der Planet dreht.
-static func mondort(wo: String, nr: int, umlaeufe: float) -> Vector3:
-	var m: Array = MONDE[wo][nr]
-	var a := achse(wo)
-	var vorn := -mitte(wo)
-	vorn = (vorn - a * vorn.dot(a)).normalized()
-	return mitte(wo) + vorn.rotated(a, deg_to_rad(m[2]) + TAU * fposmod(umlaeufe, 1.0)) * float(m[1])
+## Richtung vom Planeten zu Mond nr an diesem Julianischen Tag
+static func mondrichtung(wo: String, nr: int, tag: float, sicht: Basis) -> Vector3:
+	if wo == "erde":
+		return (sicht * Mondbahn.erdmond(tag)).normalized()
+	var l := Mondbahn.lage(MONDE[wo][nr][2], tag)
+	if wo != "saturn":
+		return (sicht * l[1]).normalized()
+	# Die Ringe liegen anders als in echt. Der Winkel zwischen Mond und Sonne stimmt trotzdem.
+	var s := SONNE_SATURN.normalized()
+	var echt := sicht.transposed() * s
+	var w := (echt - l[0] * echt.dot(l[0])).signed_angle_to(l[1], l[0])
+	return Vector3(s.x, 0.0, s.z).normalized().rotated(Vector3.UP, w)
+
+
+## Wo Mond nr an diesem Julianischen Tag steht
+static func mondort(wo: String, nr: int, tag: float, sicht: Basis) -> Vector3:
+	return mitte(wo) + mondrichtung(wo, nr, tag, sicht) * float(MONDE[wo][nr][1])
 
 
 ## Der Mond zeigt dem Planeten immer dieselbe Seite, die Mitte seiner Karte.
-func mond_stellen(nr: int, wo: Vector3) -> void:
-	var b := Basis.looking_at(mitte(art) - wo, achse(art)).scaled(Vector3.ONE * float(MONDE[art][nr][0]) / float(_monde[nr][0]))
+func mond_stellen(nr: int, wo: Vector3, tag: float, sicht: Basis) -> void:
+	var b := Basis.looking_at(mitte(art) - wo, mondachse(art, nr, tag, sicht)).scaled(Vector3.ONE * float(MONDE[art][nr][0]) / float(_monde[nr][0]))
 	for k: Node3D in _monde[nr].slice(1):
 		k.transform = Transform3D(b, wo)
 	if art == "erde": # Auch aus der Naehe sollen die Krater zu sehen sein.
 		_monde[nr][1].material_override.set_shader_parameter("hell", 1.0)
+	_finster(nr, wo, tag, sicht)
+
+
+# ---------------------------------------------------------------- Finsternisse
+
+## Wie weit der Erdmond neben der Linie von der Sonne zur Erde steht, in Erdradien und im Raum des Spiels. Dahinter, ob er vor der Erde
+## steht (1, zur Sonne hin) oder hinter ihr (-1). Gerechnet mit den echten Abstaenden, so passen alle Finsternisse auf die Minute.
+static func erdschatten(tag: float, sicht: Basis, sonne_: Vector3) -> Array:
+	var m := Mondbahn.erdmond(tag)
+	var s := Sonnensystem.sonne_von_erde(tag)
+	var vor := m.dot(s)
+	var neben := sicht * (m - s * vor)
+	return [neben - sonne_ * neben.dot(sonne_), signf(vor)]
+
+
+## Mond nr wirft seinen Schatten auf den Planeten oder taucht selbst in dessen Schatten.
+func _finster(nr: int, wo: Vector3, tag: float, sicht: Basis) -> void:
+	var m: Array = MONDE[art][nr]
+	var r_mond: float = m[5]
+	var neben: Vector3
+	var vorn: bool
+	var echt: Vector3
+	var wurf: float # so gross ist der Schatten auf dem Planeten, in Planetenradien
+	if art == "erde":
+		var e := erdschatten(tag, sicht, sonne)
+		neben = e[0]
+		echt = neben
+		vorn = e[1] > 0.0
+		wurf = 0.545
+	else:
+		# Der Schatten faellt dorthin, wo er im Bild hingehoert, mit den Abstaenden des Spiels. In den Schatten des Planeten tauchen die
+		# Monde dagegen nur so lange wie in echt, sonst waeren sie sehr oft dunkel.
+		var zu := wo - mitte(art)
+		var r := _radius()
+		vorn = zu.dot(sonne) > 0.0
+		neben = (zu - sonne * zu.dot(sonne)) / r
+		echt = zu.normalized() * float(m[4])
+		echt -= sonne * echt.dot(sonne)
+		wurf = float(m[0]) / r * (1.0 if art != "mars" else 0.7)
+	var da := vorn and neben.length() < 1.0 + wurf
+	if da or nr < _schatten.size():
+		while _schatten.size() <= nr:
+			_schatten.append(_schattenfleck())
+		_schatten[nr].visible = da
+		if da:
+			var mat := _schatten[nr].material_override as ShaderMaterial
+			mat.set_shader_parameter("neben", neben)
+			mat.set_shader_parameter("gross", wurf)
+			# Beim Erdmond ist nur ein winziger Fleck ganz dunkel, ringsum verdeckt er die Sonne zum Teil. Phobos und Deimos sind zu klein dafuer.
+			mat.set_shader_parameter("kern", 0.0 if art == "erde" else 0.62)
+			mat.set_shader_parameter("punkt", 0.045 if art == "erde" else 0.0)
+			mat.set_shader_parameter("kraft", 0.85 if art == "erde" else (0.45 if art == "mars" else 0.94))
+	# Die Sonne ist kein Punkt: Am Mond misst der Kernschatten der Erde 0,72 Erdradien, der Halbschatten 1,28.
+	var innen := (0.72 if art == "erde" else 0.985) / r_mond
+	var aussen := 1.28 / r_mond if art == "erde" else 1.015 / r_mond + 0.2
+	var drin := not vorn and echt.length() / r_mond < aussen + 1.0
+	for k: Node3D in _monde[nr].slice(1, 2):
+		var mat := (k as MeshInstance3D).material_override as ShaderMaterial
+		mat.set_shader_parameter("finster", Vector4(echt.x, echt.y, echt.z, 0.0) / r_mond + Vector4(0, 0, 0, innen if drin else 0.0))
+		mat.set_shader_parameter("finster_aussen", aussen)
+		# Im Kernschatten der Erde leuchtet der Mond kupferrot, weil ihre Luft rotes Licht hineinlenkt.
+		mat.set_shader_parameter("finster_licht", Vector3(0.20, 0.065, 0.030) if art == "erde" else Vector3(0.015, 0.014, 0.013))
+	if (_monde[nr] as Array).size() > 2: # Titans Luft
+		_monde[nr][2].visible = not (drin and echt.length() / r_mond < innen)
+
+
+## Steht der Mond gerade ganz im Schatten seines Planeten?
+func verfinstert(nr: int) -> bool:
+	var f: Variant = ((_monde[nr][1] as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("finster") if nr < _monde.size() else null
+	return f != null and f.w > 0.0 and Vector3(f.x, f.y, f.z).length() < f.w
+
+
+## Anzahl der Mondschatten, die gerade auf dem Planeten liegen
+func schattenzahl() -> int:
+	return _schatten.filter(func(k: MeshInstance3D) -> bool: return k.visible).size()
+
+
+func _radius() -> float:
+	return 1650.0 if art == "erde" else (SATURN_RADIUS if art == "saturn" else float(werte(art)["radius"]))
+
+
+## Eine runde Scheibe, die der Shader auf die Kugel legt. So kostet der Schatten nur dort Zeit, wo er ist.
+func _schattenfleck() -> MeshInstance3D:
+	var p := PackedVector3Array([Vector3.ZERO])
+	var idx := PackedInt32Array()
+	for ring in 7:
+		for i in 32:
+			p.append(Vector3(cos(TAU * i / 32.0), sin(TAU * i / 32.0), 0.0) * (ring + 1) / 7.0)
+			var hier := 1 + ring * 32 + i
+			var da := 1 + ring * 32 + (i + 1) % 32
+			if ring == 0:
+				idx.append_array([0, hier, da])
+			else:
+				idx.append_array([hier - 32, hier, da, hier - 32, da, da - 32])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p
+	a[Mesh.ARRAY_INDEX] = idx
+	var netz := ArrayMesh.new()
+	netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var k := _koerper(netz, "mondschatten", {}, mitte(art), self)
+	k.material_override.render_priority = -6 # vor dem Luftsaum
+	k.custom_aabb = AABB(-Vector3.ONE * 1.1, Vector3.ONE * 2.2)
+	var b := _planet.basis.orthonormalized() if _planet != null else Basis.IDENTITY
+	var platt := 0.902 if art == "saturn" else float(werte(art).get("flach", 1.0))
+	k.basis = (b * Basis.from_scale(Vector3(1.0, platt, 1.0)) * b.transposed()).scaled(Vector3.ONE * _radius())
+	return k
+
+
+# ---------------------------------------------------------------- Drehung
+
+## Stellt die Erde auf die echte Uhrzeit: Ueber welchem Laengengrad steht die Sonne?
+func uhr_stellen(tag: float) -> void:
+	if _erdball == null:
+		return
+	(_erdball.material_override as ShaderMaterial).set_shader_parameter("umlauf", 0.0)
+	(_erdball.material_override as ShaderMaterial).set_shader_parameter("drehung", fposmod((MITTAG - rad_to_deg(sonnenlaenge(tag))) / 360.0, 1.0))
+
+
+## Laengengrad (Bogenmass, Osten positiv), auf dem gerade wahrer Mittag ist
+static func sonnenlaenge(tag: float) -> float:
+	var s := Sonnensystem.sonne_von_erde(tag)
+	return wrapf(atan2(-s.z, s.x) - Mondbahn.greenwich(tag), -PI, PI)
 
 
 ## Dreht alles weiter, was sich hier dreht. Ab jetzt laeuft es nicht mehr mit spielzeit.
@@ -459,7 +626,7 @@ func drehen(stunden_: float, delta: float) -> void:
 		for k: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 			var m := k.material_override as ShaderMaterial
 			var u: Variant = m.get_shader_parameter("umlauf") if m != null else null
-			if u != null and u != 0.0:
+			if u != null and u != 0.0 and k != _erdball: # Die Erde geht nach der Uhr.
 				_dreher.append([m, float(u) * 3600.0 / ZEITRAFFER, 0.0])
 				m.set_shader_parameter("umlauf", 0.0)
 	for d: Array in _dreher:
@@ -481,7 +648,7 @@ func leuchten() -> void:
 ## Fuer den freien Flug. Sterne und Sonne bleiben an ihrem Platz, auch wenn dieser Knoten verkleinert wird (siehe ziehen).
 func festmachen(sterne: Basis) -> void:
 	if not fest:
-		for m in _monde: # Rhea gibt es nur hier.
+		for m in _monde: # Manche Monde gibt es nur hier.
 			m[1].visible = true
 	fest = true
 	_fern.top_level = true
@@ -489,8 +656,24 @@ func festmachen(sterne: Basis) -> void:
 	sonnenfleck.top_level = true
 	if _erdball != null: # Die Erdachse zeigt immer zum Himmelspol. So stimmen Tag, Nacht und Jahreszeit.
 		_erdball.basis = erdlage(sterne.y, sonne)
+	if Mondbahn.ACHSEN.has(art) and _planet != null:
+		_neigen(sterne)
 	if werte(art).get("wunder", "") == "galaxie":
 		_planet.basis = sterne * Milchstrasse.scheibe()
+
+
+## Legt den Planeten so schraeg hin, wie er wirklich liegt. Zu Beginn zeigt die Mitte seiner Karte zum Schiff.
+func _neigen(sterne: Basis) -> void:
+	var a := achse(art, sterne)
+	var vorn := -mitte(art)
+	vorn -= a * vorn.dot(a)
+	var b := Basis.looking_at(vorn.normalized(), a) * Basis(Vector3.UP, deg_to_rad(float(werte(art).get("dreh", 0.0))))
+	var platt := Basis.from_scale(Vector3(1.0, float(werte(art).get("flach", 1.0)), 1.0))
+	_planet.basis = b * platt
+	if _saum != null:
+		_saum.basis = b * platt
+	for ring in _reife:
+		ring.basis = Basis.from_scale(Vector3.ONE * float(werte(art)["radius"]))
 
 
 ## Die Werte eines Himmels, auch fuer die Planeten anderer Sterne.

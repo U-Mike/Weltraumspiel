@@ -24,6 +24,9 @@ const SCHIEFE := 23.43928
 ## Diese Monde sind eigene Ziele. Auf der grossen Karte stehen sie dort, wo ihr Planet steht: [Planet, echter Abstand in km].
 const MONDE := {"mond": ["erde", 384400.0], "enceladus": ["saturn", 238000.0]}
 
+## Nur fuer Tests: feste Uhrzeit statt der echten (Sekunden seit 1970). 0 = aus
+static var probezeit := 0.0
+
 ## Julianischer Tag, fuer den gerechnet wird.
 var tag := 0.0
 ## Ort -> Kilometer [x, y, z]. Der Stern steht in der Mitte.
@@ -40,10 +43,8 @@ var _bahnen := {}
 
 
 ## unix: Sekunden seit 1970. Geht die Uhr des Geraets offensichtlich falsch, gilt der Tag, an dem das Spiel entstand.
-func _init(unix := Time.get_unix_time_from_system(), stern_ := "sonne") -> void:
-	if unix < 1767225600.0 or unix > 2524608000.0: # vor 2026 oder nach 2050
-		unix = 1798588800.0
-	tag = unix / 86400.0 + 2440587.5
+func _init(unix := -1.0, stern_ := "sonne") -> void:
+	tag = jetzt(unix)
 	stern = stern_
 	orte[stern] = PackedFloat64Array([0.0, 0.0, 0.0])
 	if stern != "sonne":
@@ -54,6 +55,21 @@ func _init(unix := Time.get_unix_time_from_system(), stern_ := "sonne") -> void:
 	stellen(tag)
 
 
+## Dieser Augenblick als Julianischer Tag
+static func jetzt(unix := -1.0) -> float:
+	if unix < 0.0:
+		unix = probezeit if probezeit > 0.0 else Time.get_unix_time_from_system()
+	if unix < 1767225600.0 or unix > 2524608000.0: # vor 2026 oder nach 2050
+		unix = 1798588800.0
+	return unix / 86400.0 + 2440587.5
+
+
+## Richtung von der Erde zur Sonne im Netz der Sterne (siehe mondbahn.gd), unabhaengig davon, wo die Planeten gerade stehen
+static func sonne_von_erde(tag_: float) -> Vector3:
+	var p := _kepler("erde", tag_)
+	return (sterne().transposed() * Vector3(-p[0], -p[1], -p[2])).normalized()
+
+
 ## Rechnet alle Orte fuer diesen Julianischen Tag neu.
 func stellen(neu: float) -> void:
 	tag = neu
@@ -62,7 +78,7 @@ func stellen(neu: float) -> void:
 			orte[id] = _kreisbahn(id)
 		return
 	for n: String in BAHNEN:
-		orte[n] = _kepler(n)
+		orte[n] = _kepler(n, tag)
 	for m: String in MONDE:
 		orte[m] = orte[MONDE[m][0]]
 
@@ -97,8 +113,8 @@ func jahr(id: String) -> float:
 	return _bahnen[id][1] if _bahnen.has(id) else 0.0
 
 
-func _kepler(n: String) -> PackedFloat64Array:
-	var t := (tag - 2451545.0) / 36525.0
+static func _kepler(n: String, tag_: float) -> PackedFloat64Array:
+	var t := (tag_ - 2451545.0) / 36525.0
 	var b: Array = BAHNEN[n]
 	var a: float = b[0] + b[6] * t
 	var e: float = b[1] + b[7] * t
@@ -107,7 +123,7 @@ func _kepler(n: String) -> PackedFloat64Array:
 	var perihel := deg_to_rad(b[4] + b[10] * t)
 	var m := deg_to_rad(b[3] + b[9] * t) - perihel
 	if n == "guertel":
-		m = deg_to_rad(CERES[1] + CERES[2] * (tag - CERES[0]))
+		m = deg_to_rad(CERES[1] + CERES[2] * (tag_ - CERES[0]))
 	m = wrapf(m, -PI, PI)
 	var u := m + e * sin(m)
 	for k in 8:

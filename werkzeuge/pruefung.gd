@@ -12,10 +12,27 @@ var _ordner := "user://"
 var _haupt: Haupt
 
 
+## Mond, Julianischer Tag, Rektaszension und Deklination vom Planeten aus (PyEphem)
+const MONDPROBE: Array[Array] = [
+	["Mond", 2461408.00000, 218.821, -20.585], ["Phobos", 2461407.99479, 335.251, -34.705], ["Deimos", 2461407.99479, 181.676, 25.711], ["Io", 2461407.97349, 22.386, 11.118], ["Europa", 2461407.97349, 348.981, -3.899],
+	["Ganymed", 2461407.97349, 58.866, 22.735], ["Kallisto", 2461407.97349, 73.309, 24.498], ["Enceladus", 2461407.94563, 342.345, -3.400], ["Rhea", 2461407.94563, 281.420, 3.440], ["Titan", 2461407.94563, 332.607, -2.738],
+	["Miranda", 2461407.89225, 4.130, -53.697], ["Ariel", 2461407.89225, 139.030, -60.199], ["Umbriel", 2461407.89225, 4.142, -47.491], ["Titania", 2461407.89225, 17.718, -61.909], ["Oberon", 2461407.89225, 353.202, -20.437],
+	["Mond", 2461619.92000, 132.004, 18.006], ["Phobos", 2461619.90970, 156.916, 35.707], ["Deimos", 2461619.90970, 124.041, 35.005], ["Io", 2461619.88348, 308.654, -19.933], ["Europa", 2461619.88348, 227.199, -19.712],
+	["Ganymed", 2461619.88348, 285.319, -24.627], ["Kallisto", 2461619.88348, 327.058, -13.705], ["Enceladus", 2461619.86757, 222.153, 6.452], ["Rhea", 2461619.86757, 249.493, 5.867], ["Titan", 2461619.86757, 81.645, -4.534],
+	["Miranda", 2461619.80529, 351.990, -29.301], ["Ariel", 2461619.80529, 157.387, -34.053], ["Umbriel", 2461619.80529, 105.981, -72.791], ["Titania", 2461619.80529, 169.736, 8.891], ["Oberon", 2461619.80529, 307.863, 67.153],
+	["Mond", 2463000.10000, 320.401, -9.942], ["Phobos", 2463000.09680, 85.206, 24.671], ["Deimos", 2463000.09680, 223.064, 1.399], ["Io", 2463000.07440, 359.307, 0.591], ["Europa", 2463000.07440, 110.597, 23.384],
+	["Ganymed", 2463000.07440, 249.889, -24.523], ["Kallisto", 2463000.07440, 214.194, -15.487], ["Enceladus", 2463000.04220, 318.324, -0.879], ["Rhea", 2463000.04220, 75.915, -5.583], ["Titan", 2463000.04220, 275.296, 3.326],
+	["Miranda", 2462999.98444, 169.142, 6.192], ["Ariel", 2462999.98444, 348.274, -3.102], ["Umbriel", 2462999.98444, 135.114, -62.929], ["Titania", 2462999.98444, 353.347, -20.471], ["Oberon", 2462999.98444, 135.997, -62.688],
+]
+## 15. Januar 2027, 8:20 Uhr Weltzeit: Europa und Afrika am Tag, der Mond halb voll. So sehen alle Bilder immer gleich aus.
+const PROBEZEIT := 1800001200.0
+
+
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0:
 		_ordner = a[0]
+	Sonnensystem.probezeit = PROBEZEIT
 	_haupt = load("res://haupt.tscn").instantiate()
 	add_child(_haupt)
 	await _bilder(3)
@@ -50,6 +67,8 @@ func _ready() -> void:
 		"motorton": _motorton()
 		"bremsen": _bremsen()
 		"drehung": await _drehung(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray())
+		"mondstand": _mondstand()
+		"finsternis": await _finsternis(was.size() > 1)
 		"zeitlauf": await _zeitlauf(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray())
 		"rechenzeit": await _rechenzeit(was[1])
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "blick")
@@ -68,6 +87,8 @@ func _ready() -> void:
 			_bremsen()
 			await _drehung(PackedStringArray(["erde"]))
 			await _zeitlauf(PackedStringArray())
+			_mondstand()
+			await _finsternis(false)
 			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "venus", "0.6"]), false)
 			await _fernwarp(false)
 			await _sterne(PackedStringArray(["proxima", "capella"]))
@@ -1348,6 +1369,12 @@ func _tempo() -> void:
 		_frei_bis(f, func() -> bool: return false, 0.5)
 		var nr := w._koerper_nr(x[1])
 		var hin: Vector3 = (w.koerper[nr]["ort"] - w.ort).normalized() if nr >= 0 else w.wegweiser.richtungen[x[1]]
+		for i in 60: # Ein Mond kann gerade hinter seinem Planeten stehen oder so nah am Schiff, dass OK gleich hinabfliegt.
+			if nr < 0 or w._im_weg(w.ort, hin, 1e9, nr) < 0 and w._ueber(w.koerper[nr], w.ort) > 900.0:
+				break
+			w._uhr += 0.05
+			_frei_bis(f, func() -> bool: return false, 0.02)
+			hin = (w.koerper[nr]["ort"] - w.ort).normalized()
 		if w._im_weg(w.ort, hin, 1e9, nr) >= 0:
 			w.ort = (w.koerper[0]["ort"] as Vector3) + hin * (float(w.koerper[0]["radius"]) + 300.0)
 			hin = (w.koerper[nr]["ort"] - w.ort).normalized() if nr >= 0 else hin
@@ -1787,8 +1814,6 @@ func _zielbilder(teil: int, von: int) -> void:
 		f._hud.visible = false
 		_haupt.stereo.stufe = 4
 		_haupt.stereo.ui_neu(3)
-		if n in ["erde", "mond"]:
-			w.himmel.drehen(19.0, 1e6) # Europa und Afrika nach vorn
 		RenderingServer.render_loop_enabled = true
 		await _bilder(5)
 		await RenderingServer.frame_post_draw
@@ -2592,9 +2617,9 @@ func _drehung(orte: PackedStringArray) -> void:
 	_soll(n == 1, "An der Erde dreht sich nur die Erde, der Mond steht")
 	h.free()
 	# Tag und Nacht: Die Sonne steht hoechstens so weit noerdlich oder suedlich wie in echt, und nach einem halben Tag ist es dunkel.
-	for z: Array in [["mars", 25.2], ["merkur", 1.0], ["venus", 3.0], ["jupiter", 6.0], ["saturn", 26.8], ["neptun", 28.4]]:
+	for z: Array in [["mars", 25.2], ["merkur", 1.0], ["venus", 3.0], ["jupiter", 3.5], ["saturn", 26.8], ["uranus", 97.8], ["neptun", 28.4]]:
 		h = Himmel.new(z[0])
-		var breite := rad_to_deg(asin(Himmel.achse(z[0]).dot(h.sonne)))
+		var breite := rad_to_deg(asin(Himmel.achse(z[0], Sonnensystem.new().lage(z[0], h.sonne) * Sonnensystem.sterne()).dot(h.sonne)))
 		_soll(absf(breite) <= z[1], "%s: Die Sonne steht ueber %.0f Grad Breite" % [z[0], breite])
 		h.free()
 	h = Himmel.new("erde")
@@ -2641,6 +2666,7 @@ func _drehung(orte: PackedStringArray) -> void:
 		var stand := 0.0
 		for s: float in [0.0, 5.0, 30.0, 150.0, 300.0]:
 			w.himmel.drehen((s - stand) * Himmel.ZEITRAFFER / 3600.0, 1e6)
+			w._uhr += (s - stand) * Himmel.ZEITRAFFER / 86400.0
 			stand = s
 			_frei_bis(f, func() -> bool: return false, 0.05)
 			await _foto("dreh_%s_%03d" % [id, int(s)], false)
@@ -2651,6 +2677,120 @@ func _kreuz(f: Seite, code: int) -> void:
 	for unten: bool in [true, false]:
 		Geraet.taste.emit(unten, code, "T", 0, 0, "Test", 0x01000010)
 	_frei_bis(f, func() -> bool: return false, 2.0)
+
+
+## Stehen die Monde wirklich dort, wo sie hingehoeren? Vergleichswerte aus PyEphem (Bretagnon, Chapront, Lieske, TASS), siehe PROJEKT.md.
+func _mondstand() -> void:
+	print("Mondstand und Finsternisse")
+	for z: Array in MONDPROBE:
+		var v := Mondbahn.erdmond(z[1]).normalized() if z[0] == "Mond" else Mondbahn.lage(z[0], z[1])[1]
+		var w := rad_to_deg(v.angle_to(Mondbahn._punkt(deg_to_rad(z[2]), deg_to_rad(z[3]))))
+		_soll(w < (0.02 if z[0] == "Mond" else 6.0), "%s, Tag %.2f: %.3f Grad daneben" % [z[0], z[1], w])
+	for z: Array in [["2026-06-21T12:00:00", 0.0], ["2027-01-02T00:00:00", 180.0], ["2027-01-15T08:20:00", 55.0]]:
+		var tag := Time.get_unix_time_from_datetime_string(z[0]) / 86400.0 + 2440587.5
+		var l := rad_to_deg(Himmel.sonnenlaenge(tag))
+		_soll(absf(wrapf(l - float(z[1]), -180.0, 180.0)) < 4.3, "%s Weltzeit: Mittag ist auf %.1f Grad Laenge" % [z[0], l])
+	# Zeitpunkte nach den Listen der NASA (F. Espenak)
+	for z: Array in [["2027-01-02T00:00:00", true, "2027-02-06T16:00:00"], ["2027-02-08T00:00:00", true, "2027-08-02T10:07:00"], ["2027-08-04T00:00:00", true, "2028-01-26T15:08:00"], ["2027-01-02T00:00:00", false, "2028-12-31T16:52:00"], ["2029-01-02T00:00:00", false, "2029-06-26T03:22:00"]]:
+		var ab := Time.get_unix_time_from_datetime_string(z[0]) / 86400.0 + 2440587.5
+		var soll := Time.get_unix_time_from_datetime_string(z[2]) / 86400.0 + 2440587.5
+		var ist := Erkundung.naechste_finsternis(ab, z[1])
+		_soll(absf(ist - soll) * 1440.0 < 8.0, "%s am %s, %.0f Minuten daneben" % ["Sonnenfinsternis" if z[1] else "Mondfinsternis", Erkundung.datum(ist), (ist - soll) * 1440.0])
+	# 2. August 2027: Der Kernschatten zieht ueber Luxor (25,5 Nord, 33,2 Ost), groesste Finsternis um 10:07 Uhr.
+	var h := Himmel.new("erde")
+	var sys := Sonnensystem.new()
+	var t := Time.get_unix_time_from_datetime_string("2027-08-02T10:07:00") / 86400.0 + 2440587.5
+	sys.stellen(t)
+	var sicht := sys.lage("erde", h.sonne) * Sonnensystem.sterne()
+	h.festmachen(sicht)
+	h.uhr_stellen(t)
+	h.mond_stellen(0, Himmel.mondort("erde", 0, t, sicht), t, sicht)
+	var neben: Vector3 = Himmel.erdschatten(t, sicht, h.sonne)[0]
+	var n := h._erdball.basis.transposed() * (neben + h.sonne * sqrt(1.0 - neben.length_squared()))
+	var breite := rad_to_deg(asin(n.y))
+	var laenge := rad_to_deg(wrapf(atan2(-n.x, -n.z) - TAU * float((h._erdball.material_override as ShaderMaterial).get_shader_parameter("drehung")), -PI, PI))
+	_soll(h.schattenzahl() == 1 and absf(breite - 25.5) < 1.5 and absf(laenge - 33.2) < 2.5, "Kernschatten am 2. August 2027 ueber %.1f Nord, %.1f Ost" % [breite, laenge])
+	h.free()
+	# Ankunft zu jeder Zeit: Der Mond ist von vorn beleuchtet, die Erde im Bild, und nirgends steht etwas im Weg.
+	for ort: String in ["mond", "enceladus", "jupiter", "uranus", "neptun", "mars", "pluto"]:
+		var w := Erkundung.new(7, {"ort": ort})
+		var nah := INF
+		var licht := INF
+		var schief := 0.0
+		for i in 120:
+			w._uhr = 2461400.0 + i * 1.2345
+			w._tag = w._uhr
+			var liste := w._koerper_lesen(ort)
+			var l := w._ankunftslage(ort, liste)
+			for k in liste:
+				nah = minf(nah, w._ueber(k, l["ort"]) - (float(k["radius"]) if k.has("mond") else 0.0))
+			var s: Vector3 = Himmel.werte(Erkundung.ORTE[ort]["himmel"]).get("sonne", Himmel.SONNE_SATURN if ort == "enceladus" else Himmel.SONNE_ERDE)
+			licht = minf(licht, ((l["ort"] as Vector3) - (liste[0]["ort"] as Vector3)).normalized().dot(s.normalized()))
+			if ort == "mond":
+				var b := Basis.from_euler(Vector3(l["nick"], l["gier"], 0))
+				for k in liste:
+					var zu := b.transposed() * ((k["ort"] as Vector3) - (l["ort"] as Vector3))
+					schief = maxf(schief, rad_to_deg(absf(atan2(zu.x, -zu.z))) - rad_to_deg(asin(float(k["radius"]) / zu.length())))
+		_soll(nah > 60.0 and licht > -0.40 and schief < 36.0, "%s: Platz %.0f m, Licht von vorn mindestens %.2f, am weitesten am Rand %.0f Grad" % [ort, nah, licht, schief])
+		w.free()
+
+
+## Uhr auf die naechste Finsternis stellen, wie es der Spieler im Menue tut. bilder: dabei fotografieren
+func _finsternis(bilder: bool) -> void:
+	print("Finsternisse im freien Flug")
+	Geraet.probe_sticks = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+	Eingabe.controller = true
+	var f := _frei_neu("erde")
+	var w: Erkundung = f._erkunden
+	f.automatik = false
+	w.automatik = false
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	for z: Array in [["sonnenfinsternis", "6. Feb. 2027", "erde"], ["sonnenfinsternis", "2. Aug. 2027", "erde"], ["mondfinsternis", "31. Dez. 2028", "mond"]]:
+		var da := w.wahl().filter(func(x: Array) -> bool: return x[0] == z[0])
+		_soll(da.size() == 1 and (da[0][2] as String).contains(z[1]), "Im Menue: %s" % [da[0][2] if da.size() == 1 else "fehlt"])
+		f._auswahl_an()
+		f._auswahl_nr = w.wahl().find_custom(func(x: Array) -> bool: return x[0] == z[0])
+		if bilder:
+			f._auswahl_zeichnen()
+			await _foto("menue_%s" % z[0].left(5), false)
+		f._ok_kurz()
+		_frei_bis(f, func() -> bool: return w._wechsel < 0.0 and w._uhr > Sonnensystem.jetzt() + 5.0, 10.0)
+		_soll(w.platz == z[2] and w.phase == Erkundung.FLUG and w.zeitstufe == Erkundung.NORMAL and Erkundung.datum(w._uhr).begins_with(z[1]), "%s: %s, %s" % [z[0], w.platz, Erkundung.datum(w._uhr)])
+		for i in 3:
+			_frei_bis(f, func() -> bool: return false, 16.0 if z[2] == "erde" else 22.0)
+			print("  %s  Schatten %d  verfinstert %s" % [Erkundung.datum(w._uhr), w.himmel.schattenzahl(), w.himmel.verfinstert(0)])
+			if bilder:
+				await _foto("finster_%s_%d_%d" % [z[0].left(5), int(w._uhr), i], false)
+			if i == 1:
+				_soll(w.himmel.schattenzahl() == 1 if z[2] == "erde" else w.himmel.verfinstert(0), "Schatten liegt richtig")
+	# Zurueck zur echten Zeit: Die Uhr springt, alles steht wieder wie jetzt.
+	_kreuz(f, 20)
+	_soll(w.zeitstufe == 0 and absf(w._uhr - Sonnensystem.jetzt()) < 0.001 and absf(w.system.tag - w._uhr) < 0.01, "Echtzeit: wieder %s" % Erkundung.datum(w._uhr))
+	_haupt.menue()
+	if bilder:
+		for x: Array in [["jupiter", 200], ["uranus", 1], ["neptun", 1], ["mars", 1], ["pluto", 1], ["erde", 1], ["mond", 1]]:
+			f = _frei_neu(x[0])
+			w = f._erkunden
+			f.automatik = false
+			w.automatik = false
+			_frei_bis(f, func() -> bool: return false, 1.0)
+			for i in x[1]: # vorspulen, bis ein Mondschatten vorn auf dem Planeten liegt
+				if i > 0 and w.himmel._schatten.any(func(k: MeshInstance3D) -> bool: return k.visible and ((k.material_override as ShaderMaterial).get_shader_parameter("neben") as Vector3).length() < 0.6):
+					break
+				w._uhr += 0.04 if i > 0 else 0.0
+				_frei_bis(f, func() -> bool: return false, 0.03)
+			if x[1] > 1: # von der Sonnenseite und ohne Schiff
+				var k := w.koerper[0]
+				w.ort = (k["ort"] as Vector3) + w.himmel.sonne.rotated(Vector3.UP, 0.35) * 4300.0
+				w.lage = Erkundung._blick(((k["ort"] as Vector3) - w.ort).normalized())
+				w._kamera_lage = w.lage
+				Einstellungen.ansicht = 1
+			_frei_bis(f, func() -> bool: return false, 0.5)
+			await _foto("ort_%s" % x[0], false)
+			Einstellungen.ansicht = 0
+			_haupt.menue()
+	Geraet.probe_sticks = PackedFloat32Array()
+	Eingabe.controller = false
 
 
 ## Steuerkreuz des Controllers stellt die Zeit: Monde kreisen, Planeten drehen sich und ziehen um die Sonne. orte: dort Bilder machen.
@@ -2667,10 +2807,11 @@ func _zeitlauf(orte: PackedStringArray) -> void:
 		var haupt := liste[0]
 		var nah := INF
 		var gut := true
+		var sicht := w._sicht(ort)
 		for k in liste.slice(1):
 			var innen := INF
 			for i in 360:
-				var p := Himmel.mondort(art, k["mond"], i / 360.0)
+				var p := Himmel.mondort(art, k["mond"], w._uhr + i / 360.0 * float(Himmel.MONDE[art][k["mond"]][3]) / 24.0, sicht)
 				nah = minf(nah, p.distance_to(halt["ort"]) - 3.0 * float(k["radius"]) - 190.0)
 				innen = minf(innen, p.distance_to(haupt["ort"]) - float(haupt["radius"]) * (2.35 if art == "saturn" else 1.0) - float(k["radius"]))
 			gut = gut and innen > 50.0
@@ -2686,16 +2827,16 @@ func _zeitlauf(orte: PackedStringArray) -> void:
 	f.automatik = false
 	w.automatik = false
 	_frei_bis(f, func() -> bool: return false, 1.0)
-	_soll(w.zeitstufe == Erkundung.NORMAL and f._zeit.text == "Zeit:  1x", "Beginnt mit %s" % f._zeit.text)
+	_soll(w.zeitstufe == Erkundung.NORMAL and f._zeit.text.begins_with("Zeit:  1x     15. Jan. 2027, "), "Beginnt mit %s" % f._zeit.text)
 	var lage := w.lage
 	_kreuz(f, 20)
-	_soll(w.zeitstufe == 0 and f._zeit.text == "Zeit:  Echtzeit", "Runter: %s" % f._zeit.text)
+	_soll(w.zeitstufe == 0 and f._zeit.text.begins_with("Zeit:  Echtzeit     15. Jan. 2027, ") and absf(w._uhr - Sonnensystem.jetzt()) < 0.001, "Runter: %s" % f._zeit.text)
 	_kreuz(f, 20)
 	_soll(w.zeitstufe == 0, "Langsamer als Echtzeit geht nicht")
 	var namen := PackedStringArray()
 	for i in 12:
 		_kreuz(f, 19)
-		namen.append(f._zeit.text.trim_prefix("Zeit:  "))
+		namen.append(f._zeit.text.trim_prefix("Zeit:  ").get_slice("     ", 0))
 	_soll(" ".join(namen) == "1x 2x 3x 5x 7x 10x 20x 30x 50x 70x 100x 100x", "Hoch: %s" % " ".join(namen))
 	_soll(w.lage.is_equal_approx(lage) and w.ort.is_equal_approx(w._ankunftslage("saturn", w.koerper)["ort"]), "Das Steuerkreuz lenkt dabei nicht")
 	_kreuz(f, 21)

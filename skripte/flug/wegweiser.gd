@@ -4,7 +4,8 @@ extends Node3D
 ## Haengt an der Kamera, denn die fernen Planeten sind unerreichbar weit weg.
 
 ## Reihenfolge wie im Bild grafik/schilder.png (werkzeuge/schilder_malen.gd).
-const NAMEN: Array[String] = ["Merkur", "Venus", "Erde", "Mond", "Mars", "Phobos", "Ceres", "Jupiter", "Io", "Europa", "Ganymed", "Saturn", "Enceladus", "Rhea", "Titan", "Uranus", "Neptun", "Pluto", "Charon", "Sonne"]
+const NAMEN: Array[String] = ["Merkur", "Venus", "Erde", "Mond", "Mars", "Phobos", "Ceres", "Jupiter", "Io", "Europa", "Ganymed", "Saturn", "Enceladus", "Rhea", "Titan", "Uranus", "Neptun", "Pluto", "Charon", "Sonne",
+	"Deimos", "Kallisto", "Miranda", "Ariel", "Umbriel", "Titania", "Oberon", "Triton"]
 ## Ziel: [Name, Farbe des Punkts, Groesse]
 const FERNE := {
 	"merkur": ["Merkur", Color(0.86, 0.80, 0.72), 0.75],
@@ -25,7 +26,7 @@ const SCHRIFT := 0.58
 const SCHRIFT_GEWAEHLT := 0.72
 const WEIT := 7500.0
 const PUNKT := 0.028
-const NAH := 4
+const NAH := 6
 const RUHIG := Color(0.74, 0.90, 1.0)
 const GEWAEHLT := Color(1.0, 0.86, 0.42)
 
@@ -71,7 +72,7 @@ func _init() -> void:
 		m.use_custom_data = true
 		m.use_colors = true
 		m.mesh = QuadMesh.new()
-		m.instance_count = 16 if m == _schilder else 24
+		m.instance_count = 18 if m == _schilder else 24
 		for i in m.instance_count:
 			m.set_instance_transform(i, Transform3D.IDENTITY)
 			m.set_instance_color(i, Color.WHITE)
