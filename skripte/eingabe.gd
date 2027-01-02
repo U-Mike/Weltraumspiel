@@ -96,6 +96,9 @@ func _jetzt() -> float:
 
 
 func _android_taste(gedrueckt: bool, code: int, _n: String, _s: int, _w: int, _g: String, quelle: int) -> void:
+	# Manche Geraete melden die Taste mit den zwei Quadraten als Zurueck. B hat einen eigenen Code.
+	if code == 4 and menuetaste and controller and (quelle & 0x01000000 != 0 or quelle & 0x400 != 0):
+		code = 109
 	if code >= 96 and code <= 109:
 		controller = true
 	if gedrueckt:

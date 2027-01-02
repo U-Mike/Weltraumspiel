@@ -124,6 +124,8 @@ const BILDER := {"erde": ["erde_orbit", "wolken", "mond"], "saturn": ["saturn", 
 ## NORMAL ist die Stufe, mit der jeder Flug beginnt.
 const ZEITSTUFEN: Array[int] = [0, 1, 2, 3, 5, 7, 10, 20, 30, 50, 70, 100]
 const NORMAL := 1
+## Bei 100x vergehen neben der Sonne 4 Tage je Sekunde: Der Merkur braucht 22 Sekunden fuer eine Runde, die Erde anderthalb Minuten.
+const BEI_DER_SONNE := 24.0
 
 var phase := FLUG
 var platz := "erde"
@@ -176,6 +178,8 @@ var _heiss_rest := 0.0
 var sternliste := false
 ## Stattdessen die Karte der ganzen Milchstrasse
 var galaxiekarte := false
+## Der Bildschirm "Umlaufbahnen" ist offen: "monde" oder "stern" (umlaufkarte.gd)
+var umlauf := ""
 var wegweiser: Wegweiser
 var _anvisiert := ""
 ## Gas-Stick, -1 bis 1. Ohne Controller stellt der Temporegler gas_fest ein, in Zehnteln.
@@ -766,6 +770,8 @@ func wahl() -> Array[Array]:
 	if Eingabe.controller: # Die Karten der Sterne liegen auf RB. B oeffnet hier keine Pause, darum steht sie in dieser Liste.
 		w.append(["pause", "Pause und Einstellungen", "Ansicht wechseln, Einstellungen, Flug verlassen"])
 	else:
+		if not Umlaufkarte.moeglich(self).is_empty():
+			w.append(["umlauf", "Umlaufbahnen", "So kreisen sie wirklich"])
 		w.append(["sterne", "Sternkarte", "%d echte Sterne, %d Nebel und ein Schwarzes Loch" % [Sterne.STERNE.size(), Sterne.WUNDER.size() - 1]])
 		w.append(["milchstrasse", "Karte der Milchstraße", "Hunderttausende Sterne zum Entdecken"])
 	return w
@@ -795,7 +801,7 @@ static func _lichtjahre(lj: float) -> String:
 
 ## Aendert sich, sobald eine schon geoeffnete Auswahl nicht mehr passt.
 func lage_kurz() -> String:
-	return "%s %d %d %d %s %s %s %s" % [platz, unter, ebene, phase, _wechsel >= 0.0, fern, sternliste, galaxiekarte]
+	return "%s %d %d %d %s %s %s %s %s" % [platz, unter, ebene, phase, _wechsel >= 0.0, fern, sternliste, galaxiekarte, umlauf]
 
 
 ## Welcher Eintrag beim Oeffnen vorgewaehlt ist: was vor der Nase liegt, sonst das naechste Warpziel oder das Naheliegende.
@@ -924,6 +930,7 @@ func waehlen(id: String) -> void:
 		"sonnennaehe": _zur_sonnennaehe()
 		"sterne": sternliste = true
 		"milchstrasse": galaxiekarte = true
+		"umlauf": umlauf = Umlaufkarte.moeglich(self)[0]
 		"warp":
 			ziel_id = t[1]
 			if ebene >= 0:
@@ -1441,7 +1448,8 @@ func zeit_normal() -> void:
 
 ## Spielsekunden je Sekunde in der eingestellten Stufe
 func zeit_soll() -> float:
-	return ZEITSTUFEN[zeitstufe] * Himmel.ZEITRAFFER if zeitstufe > 0 else 1.0
+	# Unsere Planeten brauchen Monate bis Jahrhunderte fuer eine Runde. Bei der Sonne laeuft die Zeit darum ab 2x noch viel schneller.
+	return ZEITSTUFEN[zeitstufe] * Himmel.ZEITRAFFER * (BEI_DER_SONNE if zeitstufe > NORMAL and am_stern and platz == "sonne" else 1.0) if zeitstufe > 0 else 1.0
 
 
 func zeit_worte() -> String:
@@ -1758,6 +1766,7 @@ func _fern_beginnen() -> void:
 	_p = _sternort(platz).duplicate()
 	_ruecken((ort - _hauptkoerper()) * _massstab())
 	fern = true
+	himmel.ferne_zeigen(true, true) # Auch wer seinen Flug bei einem Stern begonnen hat, sieht ihn von weitem.
 	_fern_von = _p.duplicate()
 	_fern_start = platz
 	_fern_weit = 0.0
@@ -1928,6 +1937,7 @@ func _fern_umsteigen(id: String) -> void:
 	am_stern = false
 	koerper = _koerper_lesen(id)
 	_himmel_tauschen(neu)
+	himmel.ferne_zeigen(true, true) # Bei einem Stern gehoert sein Schein dazu. Den schaltete sonst nur der Warp ein.
 	_dreh = dreh
 	lage = (r * lage).orthonormalized()
 	_kamera_lage = (r * _kamera_lage).orthonormalized()
@@ -2010,6 +2020,8 @@ func _fern_bild(delta: float) -> void:
 	wegweiser.sonne_w = atan(kern * 0.2)
 	# Ein Stern in der Mitte ist von weitem nur sein Lichtschein.
 	var ab := 0.0012 if platz != system.stern else maxf(wegweiser.sonne_w * 0.97, 0.02)
+	if platz == system.stern and Sterne.wunder(platz) != "":
+		ab = 0.0003 # Nebel und Schwarzes Loch haben keinen Schein, der fuer sie einspringt. Sie werden kleiner, bis sie nur noch ein Punkt sind.
 	if phase in [FLUG, WENDE, SPRUNG] and _koerper_an != (w > ab):
 		_koerper_an = w > ab
 		himmel.koerper_zeigen(_koerper_an)

@@ -19,6 +19,7 @@ var gewaehlt := 0
 var spalten := 3
 var bild := Bildfeld.new(BILD)
 var _koepfe: Array[Array] = []
+var _umlauf := false
 var _sammel: Texture2D = load("res://grafik/ziele.webp")
 
 
@@ -27,8 +28,9 @@ func fuellen(flug: Erkundung) -> void:
 	eintraege.clear()
 	for w in flug.wahl():
 		eintraege.append(_eintrag(flug, w))
+	_umlauf = not Umlaufkarte.moeglich(flug).is_empty()
 	spalten = 4 if flug.system.stern == "sonne" else 3
-	_ordnen({"hier": "Hier", "ziele": "Sonnensystem" if flug.system.stern == "sonne" else Erkundung.orts_werte(flug.system.stern)["name"], "sterne": "Andere Sterne"})
+	_ordnen({"hier": "Hier", "ziele": "Sonnensystem" if flug.system.stern == "sonne" else Erkundung.orts_werte(flug.system.stern)["name"], "sterne": "Karten"})
 
 
 ## Verteilt die Kacheln: jede Gruppe beginnt eine neue Reihe. Alles passt ohne Blaettern auf eine Seite.
@@ -118,6 +120,8 @@ static func _eintrag(flug: Erkundung, w: Array) -> Dictionary:
 			e.merge({"text": "Das Schiff hebt ab und schwebt dann über dem Boden.", "art": w[2], "ok": "OK: abheben"}, true)
 		"milchstrasse":
 			e.merge({"name": "Milchstraße", "gruppe": "sterne", "bild": "milchstrasse", "art": "Hunderttausende Sterne", "text": "Fahre mit dem Fadenkreuz über die ganze Milchstraße und fliege zu jedem Stern, der dir gefällt.", "ok": "OK: Karte öffnen"}, true)
+		"umlauf":
+			e.merge({"gruppe": "sterne", "bild": "umlauf", "art": w[2], "text": "Sieh zu, wie Monde und Planeten ihre Runden drehen. Die Zeit läuft dort so schnell, wie du willst.", "ok": "OK: ansehen"}, true)
 		"sterne":
 			e.merge({"gruppe": "sterne", "bild": "orion", "art": "Echte Sterne und Nebel", "text": w[2] + ". Alle gibt es wirklich.", "ok": "OK: Karte öffnen"}, true)
 		"sonnenfinsternis", "mondfinsternis":
@@ -162,7 +166,7 @@ func _draw() -> void:
 		y = o.y + 88.0
 	draw_multiline_string(schrift, Vector2(RECHTS, y), g["text"], HORIZONTAL_ALIGNMENT_LEFT, BREIT, 30, 3, Seite.TEXT)
 	draw_string(schrift, Vector2(RECHTS, 1030), g["ok"], HORIZONTAL_ALIGNMENT_LEFT, BREIT, 36, Seite.WARNUNG)
-	draw_string(schrift, Vector2(60, 1030), "B: schließen     RB: andere Sterne" if Eingabe.controller else "Steuerkreuz: ansehen     Zurück: schließen", HORIZONTAL_ALIGNMENT_LEFT, 900, 30, Seite.BLASS)
+	draw_string(schrift, Vector2(60, 1030), "B: schließen     RB: Sterne" + ("     Zwei Quadrate: Umlaufbahnen" if _umlauf else "") if Eingabe.controller else "Steuerkreuz: ansehen     Zurück: schließen", HORIZONTAL_ALIGNMENT_LEFT, 900, 30, Seite.BLASS)
 
 
 func _kachel(schrift: Font, e: Dictionary, an: bool) -> void:

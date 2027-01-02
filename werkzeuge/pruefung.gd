@@ -73,6 +73,8 @@ func _ready() -> void:
 		"finsternis": await _finsternis(was.size() > 1)
 		"erdnacht": await _erdnacht()
 		"kometen": await _kometen(was.size() > 1)
+		"sonnennah": await _sonnennah(was.size() > 1)
+		"umlauf": await _umlaufkarte(was[1].split(",") if was.size() > 1 else PackedStringArray())
 		"zeitlauf": await _zeitlauf(PackedStringArray(was[1].split(",")) if was.size() > 1 else PackedStringArray())
 		"rechenzeit": await _rechenzeit(was[1])
 		"warpfotos": await _warpfotos(was[1].split(","), was.size() > 2 and was[2] == "blick")
@@ -94,6 +96,8 @@ func _ready() -> void:
 			_mondstand()
 			await _finsternis(false)
 			await _kometen(false)
+			await _umlaufkarte(PackedStringArray())
+			await _sonnennah(false)
 			await _fernflug(PackedStringArray(["mars", "erde", "1", "mond", "venus", "0.6"]), false)
 			await _fernwarp(false)
 			await _sterne(PackedStringArray(["proxima", "capella"]))
@@ -2087,6 +2091,155 @@ func _ansichten(schiffe: PackedStringArray) -> void:
 		Einstellungen.ansicht = 0
 		_haupt.menue()
 	Spielstand.daten()["schiff"] = "pionier"
+
+
+## Langsam auf die Sonne zu und wieder weg: Sie muss die ganze Zeit zu sehen sein, mit Fotos bei diesen Abstaenden (Mio. km)
+func _sonnennah(fotos: bool) -> void:
+	print("Anflug auf die Sonne")
+	var f := _frei_neu("erde")
+	var w: Erkundung = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 0.3)
+	w._fern_beginnen()
+	for weg: Array in [[0.55, 0.30, 1.0], [-0.80, 0.15, 1.0]]:
+		for mio: float in [60.0, 40.0, 30.0, 26.0, 24.0, 23.0, 22.0, 21.0, 20.0, 19.0, 18.0, 16.0, 12.0, 8.0, 12.0, 18.0, 20.0, 21.0, 22.0, 24.0, 30.0, 40.0]:
+			var r := Vector3(weg[0], weg[2], weg[1]).normalized() * mio * 1e6
+			w._p = PackedFloat64Array([r.x, r.y, r.z])
+			_frei_bis(f, func() -> bool: return false, 0.1)
+			_frei_zeigen(f, w._nach(w._sternort("sonne")).normalized())
+			_frei_bis(f, func() -> bool: return false, 0.1)
+			_soll(w._koerper_an and w.platz == "sonne" or w.himmel.sonnenfleck.visible, "Die Sonne ist zu sehen")
+			print("  %.0f Mio. km: %s Kugel %s Fleck %s w %.4f kern %.4f" % [mio, w.platz, w._koerper_an, w.himmel.sonnenfleck.visible, w._scheinbar(), w.wegweiser.sonne_w])
+			if fotos:
+				await _foto("sonne_%02d_%d" % [_nr, mio], false)
+				_nr += 1
+		_nr = 50
+	_haupt.menue()
+	# Dasselbe bei anderen Sternen, beim Schwarzen Loch und bei den Nebeln. w: halber Winkel, unter dem sie erscheinen
+	for s: String in ["sgra", "proxima", "rigel", "orion", "ring"]:
+		f = _frei_neu(s)
+		w = f._erkunden
+		_frei_bis(f, func() -> bool: return false, 0.3)
+		w._fern_beginnen()
+		var gut := true
+		_nr = 0
+		for winkel: float in [0.2, 0.1, 0.05, 0.035, 0.03, 0.025, 0.021, 0.019, 0.015, 0.01, 0.005, 0.002, 0.001, 0.005, 0.019, 0.021, 0.05]:
+			var r := Vector3(0.55, 1.0, 0.3).normalized() * w._radius_km(s) / winkel
+			w._p = PackedFloat64Array([r.x, r.y, r.z])
+			_frei_bis(f, func() -> bool: return false, 0.05)
+			_frei_zeigen(f, w._nach(w._sternort(s)).normalized())
+			var da := w._koerper_an and w.platz == s or w.himmel.sonnenfleck.visible and w.system.stern == s
+			gut = gut and da
+			if not da:
+				print("  %s fehlt bei %s (Winkel %.3f)" % [s, w.anzeige(), winkel])
+			if fotos and _nr < 13:
+				await _foto("%s_%02d" % [s, _nr], false)
+			_nr += 1
+		_soll(gut, "%s ist aus jeder Entfernung zu sehen" % s)
+		_haupt.menue()
+
+
+var _nr := 0
+
+
+## Bildschirm "Umlaufbahnen". fotos: Orte, von denen es Bilder geben soll ("jupiter", "sonne", "erde+" = zweiter Druck auf die Taste)
+func _umlaufkarte(fotos: PackedStringArray) -> void:
+	print("Umlaufbahnen")
+	for o in fotos:
+		Eingabe.controller = o.ends_with("!") # mit Controller, von oben, naeher heran und in 3D
+		Einstellungen.stereo = Eingabe.controller
+		_haupt.stereo.anwenden()
+		var f := _frei_neu(o.trim_suffix("!").trim_suffix("+"))
+		_frei_bis(f, func() -> bool: return false, 0.5)
+		f._knopf("ansicht")
+		if o.contains("+"):
+			f._knopf("ansicht")
+		if f._umlauf == null:
+			print("  FEHLER %s: geht nicht auf" % o)
+			continue
+		_frei_bis(f, func() -> bool: return false, 2.0)
+		if Eingabe.controller:
+			f._umlauf.hoehe = deg_to_rad(62.0)
+			f._umlauf.zoom = 2.5
+			f._umlauf._blicken()
+			_frei_bis(f, func() -> bool: return false, 0.1)
+		await _foto("umlauf_" + o.replace("+", "_2").replace("!", "_c"), Einstellungen.stereo)
+		_haupt.menue()
+	Eingabe.controller = false
+	if not fotos.is_empty():
+		return
+	# Nur wo etwas kreist, geht der Bildschirm auf. Beim Planeten kommen erst seine Monde, dann alle Planeten.
+	for p: Array in [["erde", "monde stern"], ["enceladus", "monde stern"], ["merkur", "stern"], ["sonne", "stern"], ["halley", "stern"], ["barnard", "stern"], ["sgra", "stern"], ["orion", ""], ["aussen", ""]]:
+		var f := _frei_neu(p[0])
+		_frei_bis(f, func() -> bool: return false, 0.3)
+		var folge := PackedStringArray()
+		for i in 4:
+			f._knopf("ansicht")
+			if f._umlauf == null:
+				break
+			folge.append(f._umlauf.ansicht)
+			_soll(not _haupt.stereo.szene_an, "%s: das Weltall ruht solange" % p[0]) if i == 0 else null
+			_frei_bis(f, func() -> bool: return false, 0.2)
+		_soll(" ".join(folge) == p[1] and f._auswahl == null and _haupt.stereo.szene_an, "%s: %s" % [p[0], folge])
+		_haupt.menue()
+	var f := _frei_neu("jupiter")
+	var w: Erkundung = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 0.3)
+	f._knopf("ansicht")
+	var u: Umlaufkarte = f._umlauf
+	# Nach genau einem Umlauf steht jeder Mond wieder am selben Platz, auf halbem Weg gegenueber.
+	for z in u.ziele:
+		var v := u._echt(z, u.tag)
+		_soll(v.angle_to(u._echt(z, u.tag + z["tage"])) < 0.02 and v.angle_to(u._echt(z, u.tag + z["tage"] * 0.5)) > 3.10 and absf(v.length() - z["abstand"]) < 0.01, "%s kreist richtig" % z["name"])
+	var uhr := w._uhr
+	var stand := u.tag
+	u.stufe = 9 # 1 Tag je Sekunde
+	_frei_bis(f, func() -> bool: return false, 1.0)
+	_soll(absf(u.tag - stand - 1.0) < 0.03 and w._uhr - uhr < 0.01, "1 Sekunde = 1 Tag (%.2f), die Uhr des Flugs laeuft normal weiter" % (u.tag - stand))
+	for n: String in ["hoch", "hoch", "hoch", "hoch", "hoch", "hoch", "hoch", "hoch"]:
+		f.aktion(n)
+	_soll(u.stufe == u.hoechste, "schneller als %s geht es nicht" % Umlaufkarte.STUFENNAMEN[u.hoechste])
+	for i in 30:
+		f.aktion("runter")
+	_soll(u.stufe == 0, "langsamer als Echtzeit auch nicht")
+	while u.ziele[u.gewaehlt]["name"] != "Europa":
+		f.aktion("rechts")
+	f._ok_kurz()
+	_frei_bis(f, func() -> bool: return w.ebene == 0 and w._wechsel < 0.0, 15.0)
+	_soll(w.ebene == 0 and w.koerper[w.unter]["name"] == "Europa" and _haupt.stereo.szene_an, "OK auf Europa fliegt dort hinab")
+	_haupt.menue()
+	f = _frei_neu("sonne")
+	w = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 0.3)
+	f._knopf("ansicht")
+	u = f._umlauf
+	for z in u.ziele:
+		var l: PackedVector3Array = z["linie"]
+		var v := u._in_karte(u._echt(z, u.tag + z["tage"] * 0.37))
+		var nah := INF
+		for i in l.size():
+			nah = minf(nah, Geometry3D.get_closest_point_to_segment(v, l[i], l[(i + 1) % l.size()]).distance_to(v))
+		_soll(nah < 0.006, "%s bleibt auf seiner Bahn (%.4f)" % [z["name"], nah])
+	u.stufe = 15
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		u.bewegen(1.0 / 60.0)
+	print("  Rechenzeit je Bild: %.2f ms" % ((Time.get_ticks_usec() - t0) / 200000.0))
+	while u.ziele[u.gewaehlt]["id"] != "saturn":
+		f.aktion("rechts")
+	f._ok_kurz()
+	_soll(w.phase == Erkundung.WENDE and w.ziel_id == "saturn", "OK auf Saturn startet den Warp")
+	_haupt.menue()
+	# Bei der Sonne muessen die Planeten sichtbar wandern.
+	f = _frei_neu("sonne")
+	w = f._erkunden
+	_frei_bis(f, func() -> bool: return false, 0.5)
+	var vorher := w.system.richtung("sonne", "erde")
+	for i in 20:
+		w.zeit_schalten(1)
+	_frei_bis(f, func() -> bool: return false, 10.0)
+	var grad := rad_to_deg(vorher.angle_to(w.system.richtung("sonne", "erde")))
+	_soll(grad > 25.0 and grad < 50.0, "Die Erde wandert in 10 Sekunden bei 100x um %.0f Grad" % grad)
+	_haupt.menue()
 
 
 func _galaxiefotos() -> void:

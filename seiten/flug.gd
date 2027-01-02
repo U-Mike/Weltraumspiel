@@ -74,6 +74,8 @@ var _auswahl_nr := 0
 var _karte: Sternkarte
 ## Karte der ganzen Milchstrasse, statt der Sternkarte
 var _galaxie: Galaxiekarte
+## Umlaufbahnen rund um den Planeten oder Stern, bei dem das Schiff ist
+var _umlauf: Umlaufkarte
 var _auswahl_lage := ""
 ## Temporegler im freien Flug. Die Fernbedienung meldet nur eine Taste zur Zeit, darum bleibt er nach "OK halten" offen.
 var _regler: Control
@@ -321,8 +323,8 @@ func _process(delta: float) -> void:
 	if _auswahl != null and _auswahl_lage != _erkunden.lage_kurz():
 		_auswahl_aus() # Das Schiff ist inzwischen woanders, zum Beispiel im Sinkflug. Die Liste gilt nicht mehr.
 	if _auswahl != null:
-		var b: Bildfeld = _liste.bild if _liste != null else (_karte.bild if _karte != null else _galaxie.bild)
-		if b.nachsehen():
+		var b: Bildfeld = _liste.bild if _liste != null else (_karte.bild if _karte != null else (_galaxie.bild if _galaxie != null else null))
+		if b != null and b.nachsehen():
 			haupt.stereo.ui_neu()
 	if _regler != null:
 		_regler_rest = 3.0 if Eingabe.gehalten("ok") else _regler_rest - delta
@@ -337,9 +339,13 @@ func _process(delta: float) -> void:
 	# Im Vorspann bleibt die Aufloesung stehen, ein Wechsel waere dort als Haenger zu sehen.
 	if _erkunden != null and _gegend != ("boden" if _erkunden.ebene >= 0 else "all"):
 		_gegend_wechseln()
-	if not welt.im_vorspann and not welt.im_abspann and (_erkunden == null or _erkunden._wechsel < 0.0):
+	# Die Karte der Umlaufbahnen zeichnet kein Weltall. Ihre Bildzeit sagt nichts ueber die passende Aufloesung.
+	if _umlauf == null and not welt.im_vorspann and not welt.im_abspann and (_erkunden == null or _erkunden._wechsel < 0.0):
 		_schaerfe.bild(delta)
 	if _galaxie != null and _galaxie.bewegen(delta):
+		haupt.stereo.ui_neu(1)
+	if _umlauf != null:
+		_umlauf.bewegen(delta)
 		haupt.stereo.ui_neu(1)
 	_streifen_melden()
 	var s := welt.himmel
@@ -558,6 +564,8 @@ func _knopf(n: String) -> void:
 		Einstellungen.verstellen("pfeile", 1)
 		Klang.effekt("klick", 1.2 if Einstellungen.pfeile else 0.9)
 		print("PFEILE %s" % ("AN" if Einstellungen.pfeile else "AUS"))
+	elif _erkunden != null and n == "ansicht":
+		_umlaufbahnen()
 	elif n in ["lb", "y", "ansicht"]:
 		Einstellungen.verstellen("ansicht", 1)
 
@@ -626,6 +634,9 @@ func aktion(n: String) -> void:
 		elif _galaxie != null:
 			_galaxie.schritt(n)
 			haupt.stereo.ui_neu(1)
+		elif _umlauf != null: # Die Sticks drehen hier den Blick.
+			if not Eingabe.vom_stick and _umlauf.schritt(n):
+				Klang.effekt("klick", 0.7 + 0.05 * _umlauf.stufe if n in ["hoch", "runter"] else 1.0)
 		elif n in Eingabe.RICHTUNGEN:
 			_auswahl_nr = _karte.nachbar(_auswahl_nr, n) if _karte != null else _liste.nachbar(_auswahl_nr, n)
 			Klang.effekt("klick")
@@ -718,6 +729,16 @@ func _auswahl_an() -> void:
 	_regler_aus()
 	_auswahl = Control.new()
 	_hud.add_child(_auswahl)
+	if _erkunden.umlauf != "":
+		_umlauf = Umlaufkarte.new()
+		_auswahl.add_child(_umlauf)
+		_umlauf.fuellen(_erkunden, _erkunden.umlauf)
+		haupt.stereo.szene_an = false # Das Weltall dahinter ist ganz verdeckt und muss nicht gezeichnet werden.
+		_auswahl_lage = _erkunden.lage_kurz()
+		Klang.effekt("klick", 1.3)
+		haupt.stereo.ui_neu()
+		print("UMLAUF-AN %s %s" % [_erkunden.umlauf, _umlauf._mitte])
+		return
 	if _erkunden.galaxiekarte:
 		_galaxie = Galaxiekarte.new()
 		_auswahl.add_child(_galaxie)
@@ -756,6 +777,16 @@ func _sternkarten() -> void:
 	_auswahl_an()
 
 
+## Taste mit den zwei Quadraten: erst die Monde dieses Planeten, dann die Planeten des Sterns, dann wieder zu.
+func _umlaufbahnen() -> void:
+	var l := Umlaufkarte.moeglich(_erkunden)
+	var nr := l.find(_umlauf.ansicht) + 1 if _umlauf != null else 0
+	_auswahl_aus()
+	if nr < l.size() and not _erkunden.wahl().is_empty():
+		_erkunden.umlauf = l[nr]
+		_auswahl_an()
+
+
 func _auswahl_zeichnen() -> void:
 	var w := _erkunden.wahl()
 	if w.is_empty():
@@ -780,6 +811,13 @@ func _auswahl_nehmen() -> void:
 			Klang.effekt("klick", 1.6)
 			_ziel_nehmen(ziel)
 		return
+	if _umlauf != null:
+		var tat := _umlauf.tat()
+		if tat != "":
+			_auswahl_aus()
+			Klang.effekt("klick", 1.6)
+			_ziel_nehmen(tat)
+		return
 	var w := _erkunden.wahl()
 	var nr := _auswahl_nr
 	_auswahl_aus()
@@ -787,7 +825,7 @@ func _auswahl_nehmen() -> void:
 		if w[nr][0] == "pause":
 			_pause_an()
 			return
-		if w[nr][0] in ["sterne", "milchstrasse"]: # Eine Karte geht auf
+		if w[nr][0] in ["sterne", "milchstrasse", "umlauf"]: # Eine Karte geht auf
 			_erkunden.waehlen(w[nr][0])
 			_auswahl_an()
 			return
@@ -811,9 +849,13 @@ func _auswahl_aus() -> void:
 	_auswahl = null
 	_karte = null
 	_galaxie = null
+	if _umlauf != null:
+		_umlauf = null
+		haupt.stereo.szene_an = true
 	_liste = null
 	_erkunden.sternliste = false
 	_erkunden.galaxiekarte = false
+	_erkunden.umlauf = ""
 	_erkunden.gas_sperre = true
 	# Eine noch gedrueckte Richtung soll nicht gleich lenken.
 	Eingabe.verwerfen()

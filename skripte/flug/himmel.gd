@@ -143,6 +143,7 @@ var sonnenmass := 1.0
 ## Leuchtet dieser Himmel selbst, weil hier ein Stern steht? Dazu der Schein um einen Begleitstern.
 var _glut: ShaderMaterial
 var _korona: MeshInstance3D
+var _nebelsterne: ShaderMaterial
 ## Schwarzes Loch: seine Scheibe und die Sterne dahinter
 var _loch: ShaderMaterial
 ## In der Mitte steht kein Stern, der leuchtet.
@@ -315,7 +316,8 @@ func _wunder(o: Dictionary, wo: Vector3) -> void:
 	a[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	_koerper(m, "sterne", {}, wo, self).material_override.render_priority = 7
+	_nebelsterne = _koerper(m, "sterne", {}, wo, self).material_override
+	_nebelsterne.render_priority = 7
 
 
 ## Die ganze Milchstrasse: drei duenne Schichten mit der Karte der NASA, dazwischen Tausende Lichtpunkte im Raum und in der Mitte
@@ -865,6 +867,9 @@ func _sonne_malen(k: float) -> void:
 
 ## Von weitem ist ein Stern nur weiss und hell, erst nah sieht man seine Koerner. w: halber Winkel, unter dem er erscheint.
 func stern_nah(w: float) -> void:
+	if _nebelsterne != null: # Die Sterne in einem Nebel sind immer gleich gross. Von weitem waere er sonst ein weisser Klumpen.
+		_nebelsterne.set_shader_parameter("groesse", 0.0055 * clampf(w / 0.25, 0.15, 1.0))
+		_nebelsterne.set_shader_parameter("hell", clampf(w / 0.20, 0.03, 1.0))
 	if _glut != null:
 		_glut.set_shader_parameter("weiss", 1.0 - smoothstep(0.03, 0.14, w))
 		if _korona == null:

@@ -113,14 +113,50 @@ func _anderer_stern() -> void:
 
 
 func _kreisbahn(id: String) -> PackedFloat64Array:
+	return ort_am_tag(id, tag)
+
+
+## Ort eines fremden Planeten an irgendeinem Tag, in km
+func ort_am_tag(id: String, tag_: float) -> PackedFloat64Array:
 	var b: Array = _bahnen[id]
-	var w := TAU * (fposmod(tag / (b[1] as float), 1.0) + (b[2] as float))
+	var w := TAU * (fposmod(tag_ / (b[1] as float), 1.0) + (b[2] as float))
 	return PackedFloat64Array([b[0] * cos(w), b[0] * sin(w), 0.0])
+
+
+## Ort eines Planeten oder Kometen unserer Sonne an irgendeinem Tag, in AE
+static func ort_am(n: String, tag_: float) -> Vector3:
+	var p := _komet(n, tag_) if KOMETEN.has(n) else _kepler(n, tag_)
+	return Vector3(p[0] / AE, p[1] / AE, p[2] / AE)
 
 
 ## So viele Tage dauert hier ein Jahr. 0 = unsere Planeten oder ein Stern.
 func jahr(id: String) -> float:
 	return _bahnen[id][1] if _bahnen.has(id) else 0.0
+
+
+## Die ganze Bahn als Punkte in AE, in Flugrichtung, gleichmaessig verteilt auch dort, wo ein Komet schnell ist
+static func bahnlinie(n: String, tag_: float, zahl: int) -> PackedVector3Array:
+	var l := PackedVector3Array()
+	var a: float
+	var e: float
+	var lage_: Array[float] # Winkel vom Knoten zum Perihel, Knoten, Neigung
+	if KOMETEN.has(n):
+		var k: Array = KOMETEN[n]
+		a = pow(float(k[5]) / 365.256898, 2.0 / 3.0)
+		e = 1.0 - float(k[0]) / a
+		lage_ = [deg_to_rad(k[3]), deg_to_rad(k[2]), deg_to_rad(k[1])]
+	else:
+		var t := (tag_ - 2451545.0) / 36525.0
+		var b: Array = BAHNEN[n]
+		a = b[0] + b[6] * t
+		e = b[1] + b[7] * t
+		lage_ = [deg_to_rad(b[4] + b[10] * t - b[5] - b[11] * t), deg_to_rad(b[5] + b[11] * t), deg_to_rad(b[2] + b[8] * t)]
+	for i in zahl:
+		var u := TAU * i / zahl
+		u -= 0.75 * e * sin(u) # Nahe der Sonne biegt sich die Bahn am staerksten, dort liegen die Punkte dichter.
+		var p := _im_raum(a * (cos(u) - e), a * sqrt(1.0 - e * e) * sin(u), lage_[0], lage_[1], lage_[2])
+		l.append(Vector3(p[0], p[1], p[2]))
+	return l
 
 
 static func _kepler(n: String, tag_: float) -> PackedFloat64Array:

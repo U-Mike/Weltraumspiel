@@ -42,7 +42,7 @@ static func alle() -> Array[String]:
 			_namen.append("art_" + a)
 		for w: String in WELTEN:
 			_namen.append("welt_" + w)
-		_namen.append_array(["milchstrasse", "schiff"])
+		_namen.append_array(["milchstrasse", "schiff", "umlauf"])
 		for i in _namen.size():
 			_nummern[_namen[i]] = i
 	return _namen
